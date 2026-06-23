@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time-Shift & Linear Phase — Interactive</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --accent: #0066cc;
+    --signal: #d94e6e;
+    --phase: #2a8f3d;
+    --axis: #888888;
+    --grid: #e6e6e6;
+    --border: #d8d8d8;
+    --shadow: rgba(0, 0, 0, 0.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --accent: #4cc2ff;
+      --signal: #ff7894;
+      --phase: #5fd17a;
+      --axis: #6a6a6a;
+      --grid: #2a2e36;
+      --border: #2a2e36;
+      --shadow: rgba(0, 0, 0, 0.3);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.5;
+  }
+  h1 {
+    font-size: 1.5rem;
+    margin: 0 0 4px;
+    font-weight: 700;
+  }
+  .sub {
+    color: var(--muted);
+    font-size: 0.875rem;
+    margin-bottom: 20px;
+  }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", "Consolas", monospace;
+    background: var(--grid);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 0.9em;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 880px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    box-shadow: 0 1px 3px var(--shadow);
+  }
+  .panel h2 {
+    font-size: 1rem;
+    margin: 0 0 12px;
+    color: var(--accent);
+  }
+  svg { display: block; width: 100%; height: auto; }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .grid-line { stroke: var(--grid); stroke-width: 0.5; }
+  .signal-line { fill: none; stroke: var(--signal); stroke-width: 2; }
+  .phase-line { fill: none; stroke: var(--phase); stroke-width: 2; }
+  .ref-line { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3,3; opacity: 0.6; }
+  .label { font-size: 12px; fill: var(--text); }
+  .axis-label { font-size: 11px; fill: var(--muted); }
+  .control {
+    margin-bottom: 14px;
+  }
+  .control label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: 0.9rem;
+  }
+  .value {
+    font-family: "JetBrains Mono", monospace;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  input[type=range] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .stat {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px dashed var(--border);
+    font-size: 0.9rem;
+  }
+  .stat:last-child { border-bottom: none; }
+  .stat-key { color: var(--muted); }
+  .stat-val { font-family: "JetBrains Mono", monospace; color: var(--text); }
+  .formula {
+    background: var(--grid);
+    padding: 10px 12px;
+    border-radius: 6px;
+    margin: 10px 0;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.85rem;
+    overflow-x: auto;
+  }
+  .key { color: var(--signal); font-weight: 700; }
+  .note {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-left: 3px solid var(--accent);
+    background: var(--grid);
+    border-radius: 4px;
+  }
+</style>
+</head>
+<body>
+  <h1>Time-Shift &amp; Linear Phase</h1>
+  <div class="sub">
+    출처: <code>9주차_2교시_정리노트.md</code> §3 ·
+    <span class="key">x(t-t₀) ↔ e^(-jωt₀) X(ω)</span> — magnitude 불변, phase는 직선 <code>-ωt₀</code>로만 변한다.
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>스펙트럼 — 진폭 |X(ω)| / 위상 ∠X(ω)</h2>
+      <svg id="plot" viewBox="0 0 560 420" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+
+    <div class="panel">
+      <h2>제어 &amp; 상태</h2>
+      <div class="control">
+        <label>시간 시프트 <code>t₀</code> <span class="value" id="t0v">0.000</span></label>
+        <input type="range" id="t0" min="-1" max="1" step="0.01" value="0.25">
+      </div>
+
+      <div class="control">
+        <label>대역폭 <code>B</code> (참고용 삼각 신호의 폭) <span class="value" id="Bv">1.0</span></label>
+        <input type="range" id="B" min="0.5" max="2.0" step="0.1" value="1.0">
+      </div>
+
+      <div class="stat"><span class="stat-key">phase slope</span><span class="stat-val" id="slope">-0.25 rad/(rad/s)</span></div>
+      <div class="stat"><span class="stat-key">phase @ ω = 2πB</span><span class="stat-val" id="pAtB">…</span></div>
+      <div class="stat"><span class="stat-key">phase @ ω = -2πB</span><span class="stat-val" id="pAtMB">…</span></div>
+      <div class="stat"><span class="stat-key">|X(0)|</span><span class="stat-val" id="magAt0">1.000</span></div>
+
+      <div class="formula">
+        |e^(-jωt₀) X(ω)| = |X(ω)| <span style="color:var(--phase)">↦ 변하지 않음</span><br>
+        ∠{e^(-jωt₀) X(ω)} = ∠X(ω) − ωt₀ <span style="color:var(--phase)">↦ slope -t₀</span>
+      </div>
+
+      <div class="note">
+        ★ <b>모양 보존</b> ⇔ <b>위상이 ω에 대해 선형</b>.
+        t₀를 양수로 키우면 phase 직선이 시계방향 회전, 음수로 키우면 반시계방향. magnitude는 절대 변하지 않는다.
+      </div>
+    </div>
+  </div>
+
+<script>
+(function() {
+  const svg = document.getElementById('plot');
+  const t0In = document.getElementById('t0');
+  const BIn = document.getElementById('B');
+  const t0v = document.getElementById('t0v');
+  const Bv = document.getElementById('Bv');
+  const slopeOut = document.getElementById('slope');
+  const pAtB = document.getElementById('pAtB');
+  const pAtMB = document.getElementById('pAtMB');
+  const magAt0 = document.getElementById('magAt0');
+
+  const W = 560, H = 420;
+  const PAD_L = 50, PAD_R = 20;
+  // 위쪽: magnitude, 아래쪽: phase
+  const MAG_Y = 30, MAG_H = 150;
+  const PHASE_Y = 230, PHASE_H = 150;
+
+  function ns(tag, attrs, parent) {
+    const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  function clear() { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+
+  function omegaToX(omega, omegaMax) {
+    const pw = W - PAD_L - PAD_R;
+    return PAD_L + (omega + omegaMax) / (2 * omegaMax) * pw;
+  }
+  function magToY(m) { return MAG_Y + MAG_H - m * MAG_H; }
+  function phaseToY(p, pMax) {
+    return PHASE_Y + PHASE_H / 2 - (p / pMax) * (PHASE_H / 2 - 5);
+  }
+
+  function draw() {
+    const t0 = parseFloat(t0In.value);
+    const B = parseFloat(BIn.value);
+    const omegaMax = 2 * Math.PI * B * 1.4;
+    const A = 1;
+
+    clear();
+
+    // === Magnitude region ===
+    // Background
+    ns('rect', { x: PAD_L, y: MAG_Y, width: W - PAD_L - PAD_R, height: MAG_H, fill: 'var(--bg)', stroke: 'var(--border)', 'stroke-width': '0.5' }, svg);
+
+    // Grid lines
+    for (let i = -1; i <= 1; i += 0.5) {
+      const x = omegaToX(i * omegaMax, omegaMax);
+      ns('line', { x1: x, y1: MAG_Y, x2: x, y2: MAG_Y + MAG_H, class: 'grid-line' }, svg);
+    }
+    // Axis
+    ns('line', { x1: PAD_L, y1: MAG_Y + MAG_H, x2: W - PAD_R, y2: MAG_Y + MAG_H, class: 'axis-line' }, svg);
+
+    // Triangle |X(ω)| from -2πB to 2πB, peak A at 0
+    const twoPiB = 2 * Math.PI * B;
+    const pts = [];
+    for (let i = 0; i <= 100; i++) {
+      const omega = -omegaMax + (2 * omegaMax * i / 100);
+      let m = 0;
+      if (omega >= -twoPiB && omega <= twoPiB) {
+        m = A * (1 - Math.abs(omega) / twoPiB);
+      }
+      pts.push([omegaToX(omega, omegaMax), magToY(m)]);
+    }
+    let pathD = '';
+    pts.forEach((p, i) => { pathD += (i === 0 ? 'M' : 'L') + p[0].toFixed(2) + ',' + p[1].toFixed(2); });
+    ns('path', { d: pathD, class: 'signal-line' }, svg);
+
+    // Labels
+    ns('text', { x: PAD_L - 6, y: MAG_Y + 12, class: 'label', 'text-anchor': 'end' }, svg).textContent = '|X(ω)|';
+    ns('text', { x: omegaToX(twoPiB, omegaMax), y: MAG_Y + MAG_H + 14, class: 'axis-label', 'text-anchor': 'middle' }, svg).textContent = '+2πB';
+    ns('text', { x: omegaToX(-twoPiB, omegaMax), y: MAG_Y + MAG_H + 14, class: 'axis-label', 'text-anchor': 'middle' }, svg).textContent = '-2πB';
+    ns('text', { x: omegaToX(0, omegaMax), y: MAG_Y + MAG_H + 14, class: 'axis-label', 'text-anchor': 'middle' }, svg).textContent = '0';
+    ns('text', { x: PAD_L - 6, y: magToY(A) + 4, class: 'axis-label', 'text-anchor': 'end' }, svg).textContent = 'A';
+
+    // === Phase region ===
+    ns('rect', { x: PAD_L, y: PHASE_Y, width: W - PAD_L - PAD_R, height: PHASE_H, fill: 'var(--bg)', stroke: 'var(--border)', 'stroke-width': '0.5' }, svg);
+
+    // Center axis (phase = 0)
+    const zeroY = PHASE_Y + PHASE_H / 2;
+    ns('line', { x1: PAD_L, y1: zeroY, x2: W - PAD_R, y2: zeroY, class: 'axis-line' }, svg);
+    // Vertical axis at omega=0
+    ns('line', { x1: omegaToX(0, omegaMax), y1: PHASE_Y, x2: omegaToX(0, omegaMax), y2: PHASE_Y + PHASE_H, class: 'grid-line' }, svg);
+
+    // Phase line: -ω*t0 from -omegaMax to +omegaMax
+    // Max abs phase value
+    const pMaxAbs = Math.max(Math.abs(-t0 * twoPiB), 0.5);
+    const pScale = Math.max(pMaxAbs, Math.PI / 4);
+    const phasePts = [];
+    for (let i = 0; i <= 100; i++) {
+      const omega = -omegaMax + (2 * omegaMax * i / 100);
+      let phase = -omega * t0;
+      // Only show phase where |X(ω)| > 0 (i.e., signal exists)
+      // For triangle, support is [-2πB, 2πB]
+      if (omega < -twoPiB || omega > twoPiB) continue;
+      phasePts.push([omegaToX(omega, omegaMax), phaseToY(phase, pScale)]);
+    }
+    let phaseD = '';
+    phasePts.forEach((p, i) => { phaseD += (i === 0 ? 'M' : 'L') + p[0].toFixed(2) + ',' + p[1].toFixed(2); });
+    ns('path', { d: phaseD, class: 'phase-line' }, svg);
+
+    // Reference markers at omega = ±2πB
+    const phaseAtB = -t0 * twoPiB;
+    const phaseAtMB = -t0 * (-twoPiB);
+    ns('line', {
+      x1: omegaToX(twoPiB, omegaMax), y1: zeroY,
+      x2: omegaToX(twoPiB, omegaMax), y2: phaseToY(phaseAtB, pScale),
+      class: 'ref-line'
+    }, svg);
+    ns('line', {
+      x1: omegaToX(-twoPiB, omegaMax), y1: zeroY,
+      x2: omegaToX(-twoPiB, omegaMax), y2: phaseToY(phaseAtMB, pScale),
+      class: 'ref-line'
+    }, svg);
+    ns('circle', { cx: omegaToX(twoPiB, omegaMax), cy: phaseToY(phaseAtB, pScale), r: 3, fill: 'var(--phase)' }, svg);
+    ns('circle', { cx: omegaToX(-twoPiB, omegaMax), cy: phaseToY(phaseAtMB, pScale), r: 3, fill: 'var(--phase)' }, svg);
+
+    // Labels
+    ns('text', { x: PAD_L - 6, y: PHASE_Y + 12, class: 'label', 'text-anchor': 'end' }, svg).textContent = '∠X(ω)';
+    ns('text', { x: omegaToX(twoPiB, omegaMax), y: PHASE_Y + PHASE_H + 14, class: 'axis-label', 'text-anchor': 'middle' }, svg).textContent = '+2πB';
+    ns('text', { x: omegaToX(-twoPiB, omegaMax), y: PHASE_Y + PHASE_H + 14, class: 'axis-label', 'text-anchor': 'middle' }, svg).textContent = '-2πB';
+    ns('text', { x: omegaToX(0, omegaMax), y: PHASE_Y + PHASE_H + 14, class: 'axis-label', 'text-anchor': 'middle' }, svg).textContent = '0';
+    ns('text', { x: PAD_L - 6, y: zeroY + 4, class: 'axis-label', 'text-anchor': 'end' }, svg).textContent = '0';
+    ns('text', { x: PAD_L - 6, y: phaseToY(pScale, pScale) + 4, class: 'axis-label', 'text-anchor': 'end' }, svg).textContent = '+' + pScale.toFixed(2);
+    ns('text', { x: PAD_L - 6, y: phaseToY(-pScale, pScale) + 4, class: 'axis-label', 'text-anchor': 'end' }, svg).textContent = '-' + pScale.toFixed(2);
+
+    // Title for phase
+    const slopeText = (-t0).toFixed(2);
+    ns('text', { x: W / 2, y: PHASE_Y + 12, class: 'label', 'text-anchor': 'middle', fill: 'var(--phase)' }, svg).textContent = '∠X(ω) = -ωt₀  (slope ' + slopeText + ')';
+
+    // === Update HUD ===
+    t0v.textContent = t0.toFixed(3);
+    Bv.textContent = B.toFixed(1);
+    slopeOut.textContent = (-t0).toFixed(3) + ' rad/(rad/s)';
+    pAtB.textContent = phaseAtB.toFixed(3) + ' rad (= ' + (phaseAtB * 180 / Math.PI).toFixed(1) + '°)';
+    pAtMB.textContent = phaseAtMB.toFixed(3) + ' rad (= ' + (phaseAtMB * 180 / Math.PI).toFixed(1) + '°)';
+    magAt0.textContent = A.toFixed(3) + '  (불변)';
+  }
+
+  t0In.addEventListener('input', draw);
+  BIn.addEventListener('input', draw);
+  draw();
+})();
+</script>
+</body>
+</html>

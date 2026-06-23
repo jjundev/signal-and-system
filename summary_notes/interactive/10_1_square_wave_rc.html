@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사각파 → RC 채널 — FS 가중 (10주차 1교시)</title>
+<style>
+  :root {
+    --bg: #f7f7f8;
+    --panel: #ffffff;
+    --panel-border: #e3e4e8;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --accent: #0066cc;
+    --grid: #d8dade;
+    --axis: #999ca3;
+    --c-in: #1f7a8c;
+    --c-out: #c9405b;
+    --c-h: #7b3f99;
+    --in-curve: #1f7a8c;
+    --out-curve: #c9405b;
+    --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --panel-border: #2a2e38;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --accent: #4cc2ff;
+      --grid: #2a2e38;
+      --axis: #5a5e68;
+      --c-in: #4dc1d8;
+      --c-out: #ff7a92;
+      --c-h: #c98aff;
+      --in-curve: #4dc1d8;
+      --out-curve: #ff7a92;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 12px rgba(0,0,0,0.4);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.5;
+  }
+  h1 { font-size: 1.4rem; font-weight: 700; margin: 0 0 4px 0; }
+  .sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 18px; }
+  code {
+    font-family: "JetBrains Mono", "Consolas", monospace;
+    background: var(--panel);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 0.85em;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr);
+    gap: 16px;
+  }
+  @media (max-width: 880px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+  }
+  .panel h2 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin: 0 0 8px 0;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .controls { margin-bottom: 14px; }
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+  .ctrl-row label { font-size: 0.9rem; min-width: 70px; }
+  input[type="range"] { flex: 1; min-width: 140px; accent-color: var(--accent); }
+  .val {
+    font-family: "JetBrains Mono", "Consolas", monospace;
+    font-size: 0.85rem;
+    color: var(--accent);
+    min-width: 90px;
+    text-align: right;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .subpanel {
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    background: var(--bg);
+  }
+  .subpanel .title {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .card {
+    background: var(--bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .card .title {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .card .eq {
+    font-family: "JetBrains Mono", "Consolas", monospace;
+    font-size: 0.9rem;
+  }
+  .legend {
+    display: flex;
+    gap: 14px;
+    font-size: 0.8rem;
+    margin-top: 4px;
+    color: var(--muted);
+    flex-wrap: wrap;
+  }
+  .legend span::before { content: "■"; margin-right: 4px; }
+  .legend .in::before { color: var(--c-in); }
+  .legend .out::before { color: var(--c-out); }
+  .legend .h::before { color: var(--c-h); }
+  .legend .incurve::before { color: var(--in-curve); }
+  .legend .outcurve::before { color: var(--out-curve); }
+  /* SVG element classes */
+  .grid-line { stroke: var(--grid); stroke-width: 1; }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .axis-label { fill: var(--muted); font-size: 10px; font-family: "JetBrains Mono", monospace; }
+  .stem-in { stroke: var(--c-in); stroke-width: 1.6; }
+  .dot-in { fill: var(--c-in); }
+  .stem-out { stroke: var(--c-out); stroke-width: 1.6; }
+  .dot-out { fill: var(--c-out); }
+  .curve-h { fill: none; stroke: var(--c-h); stroke-width: 1.8; }
+  .sig-in { fill: none; stroke: var(--in-curve); stroke-width: 1.4; opacity: 0.85; }
+  .sig-out { fill: none; stroke: var(--out-curve); stroke-width: 1.8; }
+  .zero-line { stroke: var(--axis); stroke-width: 1; stroke-dasharray: 2,2; opacity: 0.5; }
+</style>
+</head>
+<body>
+  <h1>사각파 → RC 채널 — FS 계수 가중</h1>
+  <div class="sub">
+    출처: <code>10주차_1교시_정리노트.md</code> §5.3 (슬라이드 p.25~30)
+    · 입력 = 1 Hz 사각파 (duty 50%)
+    · 채널 H(ω) = 1/(1+jωRC)
+    · 출력 c<sub>k</sub><sup>y</sup> = H(kω₀)·c<sub>k</sub><sup>x</sup>
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>주파수 영역 (FS 계수)</h2>
+      <div class="grid2">
+        <div class="subpanel">
+          <div class="title">Input |c<sub>k</sub><sup>x</sup>|</div>
+          <svg id="stemIn" viewBox="0 0 360 170"></svg>
+        </div>
+        <div class="subpanel">
+          <div class="title">Channel |H(f)|</div>
+          <svg id="hPlot" viewBox="0 0 360 170"></svg>
+        </div>
+      </div>
+      <div class="subpanel" style="margin-top: 10px;">
+        <div class="title">Output |c<sub>k</sub><sup>y</sup>| = |H(kω₀)|·|c<sub>k</sub><sup>x</sup>|</div>
+        <svg id="stemOut" viewBox="0 0 600 170"></svg>
+      </div>
+
+      <h2 style="margin-top: 16px;">시간 영역</h2>
+      <div class="subpanel">
+        <svg id="timePlot" viewBox="0 0 600 220"></svg>
+        <div class="legend">
+          <span class="incurve">x(t) 입력 사각파 (절단 FS)</span>
+          <span class="outcurve">y(t) 출력</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>컨트롤·값</h2>
+      <div class="controls">
+        <div class="ctrl-row">
+          <label>RC (s)</label>
+          <input type="range" id="rc" min="-3" max="0.5" step="0.01" value="-1">
+          <span class="val" id="rcVal">0.100</span>
+        </div>
+        <div class="ctrl-row">
+          <label>N (고조파)</label>
+          <input type="range" id="nh" min="3" max="50" step="1" value="25">
+          <span class="val" id="nhVal">25</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="title">현재 RC = <span id="rcText"></span> s</div>
+        <div class="eq">cutoff f<sub>c</sub> = 1/(2πRC) = <span id="fcText"></span> Hz</div>
+        <div class="eq">|H(1)| = <span id="h1"></span></div>
+        <div class="eq">|H(3)| = <span id="h3"></span></div>
+        <div class="eq">|H(5)| = <span id="h5"></span></div>
+      </div>
+
+      <div class="card">
+        <div class="title">슬라이드 p.28~30 비교 모드</div>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
+          <button data-rc="0.01" class="preset">RC=0.01 (Decent)</button>
+          <button data-rc="0.1" class="preset">RC=0.1 (Moderate)</button>
+          <button data-rc="1" class="preset">RC=1 (Poor)</button>
+        </div>
+      </div>
+
+      <div class="card" style="background: transparent; border: 1px dashed var(--panel-border);">
+        <div class="title">관찰 포인트</div>
+        <ul style="margin:4px 0 0 16px; padding:0; font-size:0.85rem; color: var(--muted);">
+          <li>RC↑ → |H(f)| 좁아짐 → 고조파 사라짐 → 사각 → 톱니</li>
+          <li>RC↓ → 거의 모든 고조파 통과 → 사각파 형태 유지</li>
+          <li>N↑ → 입력 사각파 모서리가 더 날카로움 (Gibbs)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+<style>
+  button.preset {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--panel-border);
+    padding: 5px 9px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  button.preset:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+</style>
+
+<script>
+(function() {
+  const $ = (id) => document.getElementById(id);
+  function svgEl(tag, attrs) {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+
+  // Square wave FS: x(t) = sum c_k e^{jk ω0 t}, period 1s, ω0 = 2π
+  //   c_0 = 1/2
+  //   c_k = 1/(kπ)   for k=±1,±5,±9,...
+  //   c_k = -1/(kπ)  for k=±3,±7,±11,...
+  //   c_k = 0        for k even (≠0)
+  function ckx(k) {
+    if (k === 0) return 0.5;
+    if (k % 2 === 0) return 0;
+    const m = ((Math.abs(k) - 1) / 2) | 0;   // 0,1,2,...
+    const sign = (m % 2 === 0) ? 1 : -1;
+    return sign / (k * Math.PI);
+  }
+
+  // === Stem plot helper (positive k, |c_k|) ===
+  function drawStem(svgId, vals, options) {
+    const svg = $(svgId);
+    svg.innerHTML = "";
+    const opts = options || {};
+    const W = svg.viewBox.baseVal.width;
+    const H = svg.viewBox.baseVal.height;
+    const m = opts.margin || { l: 38, r: 8, t: 12, b: 26 };
+    const pW = W - m.l - m.r, pH = H - m.t - m.b;
+    const maxK = opts.maxK || (vals.length - 1);
+    const yMax = opts.yMax !== undefined ? opts.yMax : Math.max(...vals.map(v => Math.abs(v)), 1e-6);
+
+    // axes
+    svg.appendChild(svgEl("rect", { fill: "none", x: m.l, y: m.t, width: pW, height: pH, stroke: "var(--axis)" }));
+    // y grid
+    for (let i = 0; i <= 4; i++) {
+      const y = m.t + pH * (1 - i/4);
+      svg.appendChild(svgEl("line", { class: "grid-line", x1: m.l, y1: y, x2: m.l + pW, y2: y }));
+      svg.appendChild(svgEl("text", { class: "axis-label", x: m.l - 4, y: y + 3, "text-anchor": "end" }))
+        .textContent = (yMax * i/4).toFixed(yMax < 0.3 ? 2 : 1);
+    }
+    // x labels
+    const stride = Math.max(1, Math.round(maxK / 8));
+    for (let k = 0; k <= maxK; k += stride) {
+      const x = m.l + pW * (k / maxK);
+      svg.appendChild(svgEl("text", { class: "axis-label", x: x, y: m.t + pH + 14, "text-anchor": "middle" })).textContent = k;
+    }
+    svg.appendChild(svgEl("text", { class: "axis-label", x: m.l + pW/2, y: H - 4, "text-anchor": "middle" })).textContent = "k (harmonic index)";
+
+    // stems
+    for (let k = 0; k <= maxK; k++) {
+      const x = m.l + pW * (k / maxK);
+      const yTop = m.t + pH * (1 - Math.abs(vals[k]) / yMax);
+      const yBot = m.t + pH;
+      svg.appendChild(svgEl("line", { class: opts.cls || "stem-in", x1: x, y1: yBot, x2: x, y2: yTop }));
+      svg.appendChild(svgEl("circle", { class: opts.dotCls || "dot-in", cx: x, cy: yTop, r: 2.6 }));
+    }
+  }
+
+  // === H(f) continuous plot ===
+  function drawH(RC, maxFreq, kHarmonics) {
+    const svg = $("hPlot");
+    svg.innerHTML = "";
+    const W = svg.viewBox.baseVal.width, H = svg.viewBox.baseVal.height;
+    const m = { l: 38, r: 8, t: 12, b: 26 };
+    const pW = W - m.l - m.r, pH = H - m.t - m.b;
+
+    svg.appendChild(svgEl("rect", { fill: "none", x: m.l, y: m.t, width: pW, height: pH, stroke: "var(--axis)" }));
+    for (let i = 0; i <= 4; i++) {
+      const y = m.t + pH * (1 - i/4);
+      svg.appendChild(svgEl("line", { class: "grid-line", x1: m.l, y1: y, x2: m.l + pW, y2: y }));
+      svg.appendChild(svgEl("text", { class: "axis-label", x: m.l - 4, y: y + 3, "text-anchor": "end" })).textContent = (i/4).toFixed(2);
+    }
+    const stride = Math.max(1, Math.round(maxFreq / 6));
+    for (let f = 0; f <= maxFreq; f += stride) {
+      const x = m.l + pW * (f / maxFreq);
+      svg.appendChild(svgEl("text", { class: "axis-label", x: x, y: m.t + pH + 14, "text-anchor": "middle" })).textContent = f;
+    }
+    svg.appendChild(svgEl("text", { class: "axis-label", x: m.l + pW/2, y: H - 4, "text-anchor": "middle" })).textContent = "f (Hz)";
+
+    // |H(f)| curve
+    let d = "";
+    const N = 200;
+    for (let i = 0; i <= N; i++) {
+      const f = maxFreq * i / N;
+      const w = 2 * Math.PI * f;
+      const v = 1 / Math.sqrt(1 + (w*RC)**2);
+      const x = m.l + pW * (i / N);
+      const y = m.t + pH * (1 - v);
+      d += (i === 0 ? "M" : "L") + x.toFixed(1) + "," + y.toFixed(1);
+    }
+    svg.appendChild(svgEl("path", { class: "curve-h", d: d }));
+
+    // Mark harmonics k=1,3,5,... on H curve
+    for (let k = 1; k <= kHarmonics; k += 2) {
+      const f = k;   // f0 = 1 Hz
+      if (f > maxFreq) break;
+      const w = 2 * Math.PI * f;
+      const v = 1 / Math.sqrt(1 + (w*RC)**2);
+      const x = m.l + pW * (f / maxFreq);
+      const y = m.t + pH * (1 - v);
+      svg.appendChild(svgEl("circle", { cx: x, cy: y, r: 2.2, fill: "var(--c-h)", opacity: 0.7 }));
+    }
+  }
+
+  // === Time domain ===
+  function drawTime(RC, N) {
+    const svg = $("timePlot");
+    svg.innerHTML = "";
+    const W = svg.viewBox.baseVal.width, H = svg.viewBox.baseVal.height;
+    const m = { l: 38, r: 8, t: 12, b: 30 };
+    const pW = W - m.l - m.r, pH = H - m.t - m.b;
+
+    // y range -0.2 to 1.2
+    const yMin = -0.2, yMax = 1.2;
+    const yToPx = (v) => m.t + pH * (1 - (v - yMin) / (yMax - yMin));
+    svg.appendChild(svgEl("rect", { fill: "none", x: m.l, y: m.t, width: pW, height: pH, stroke: "var(--axis)" }));
+
+    // y grid
+    [-0.0, 0.5, 1.0].forEach(v => {
+      const y = yToPx(v);
+      svg.appendChild(svgEl("line", { class: "grid-line", x1: m.l, y1: y, x2: m.l + pW, y2: y }));
+      svg.appendChild(svgEl("text", { class: "axis-label", x: m.l - 4, y: y + 3, "text-anchor": "end" })).textContent = v.toFixed(1);
+    });
+    // x grid (time from -2 to 2 → 4 seconds)
+    const tMin = -2, tMax = 2;
+    const tToPx = (t) => m.l + pW * (t - tMin) / (tMax - tMin);
+    for (let t = -2; t <= 2; t++) {
+      const x = tToPx(t);
+      svg.appendChild(svgEl("line", { class: "grid-line", x1: x, y1: m.t, x2: x, y2: m.t + pH }));
+      svg.appendChild(svgEl("text", { class: "axis-label", x: x, y: m.t + pH + 14, "text-anchor": "middle" })).textContent = t;
+    }
+    svg.appendChild(svgEl("text", { class: "axis-label", x: m.l + pW/2, y: H - 4, "text-anchor": "middle" })).textContent = "t (s)";
+
+    // Build input/output time series (real form)
+    // x(t) = c_0 + sum_{k=1}^{N} 2 c_k cos(k ω0 t)
+    // y(t) = c_0 + sum_{k=1}^{N} 2 c_k |H(kω0)| cos(k ω0 t + ∠H(kω0))
+    const omega0 = 2 * Math.PI;
+    const NP = 800;
+    let dIn = "", dOut = "";
+    for (let i = 0; i <= NP; i++) {
+      const t = tMin + (tMax - tMin) * i / NP;
+      let xv = ckx(0);
+      let yv = ckx(0);    // H(0) = 1
+      for (let k = 1; k <= N; k++) {
+        const c = ckx(k);
+        if (c === 0) continue;
+        const wk = k * omega0;
+        const magH = 1 / Math.sqrt(1 + (wk*RC)**2);
+        const phaH = -Math.atan(wk*RC);
+        xv += 2 * c * Math.cos(wk * t);
+        yv += 2 * c * magH * Math.cos(wk * t + phaH);
+      }
+      const x = tToPx(t);
+      dIn += (i === 0 ? "M" : "L") + x.toFixed(1) + "," + yToPx(xv).toFixed(1);
+      dOut += (i === 0 ? "M" : "L") + x.toFixed(1) + "," + yToPx(yv).toFixed(1);
+    }
+    svg.appendChild(svgEl("path", { class: "sig-in", d: dIn }));
+    svg.appendChild(svgEl("path", { class: "sig-out", d: dOut }));
+  }
+
+  function update() {
+    const RC = Math.pow(10, parseFloat($("rc").value));
+    const N = parseInt($("nh").value);
+    $("rcVal").textContent = RC.toFixed(RC < 0.01 ? 4 : 3);
+    $("nhVal").textContent = N;
+    $("rcText").textContent = RC.toFixed(RC < 0.01 ? 4 : 3);
+    $("fcText").textContent = (1/(2*Math.PI*RC)).toFixed(3);
+
+    const h1 = 1/Math.sqrt(1 + (2*Math.PI*RC)**2);
+    const h3 = 1/Math.sqrt(1 + (6*Math.PI*RC)**2);
+    const h5 = 1/Math.sqrt(1 + (10*Math.PI*RC)**2);
+    $("h1").textContent = h1.toFixed(4);
+    $("h3").textContent = h3.toFixed(4);
+    $("h5").textContent = h5.toFixed(4);
+
+    // Stem arrays |c_k|
+    const Kmax = Math.min(N, 20);
+    const inAbs = [];
+    const outAbs = [];
+    for (let k = 0; k <= Kmax; k++) {
+      const c = ckx(k);
+      const wk = k * 2 * Math.PI;
+      const magH = 1 / Math.sqrt(1 + (wk*RC)**2);
+      inAbs.push(Math.abs(c));
+      outAbs.push(Math.abs(c) * magH);
+    }
+    drawStem("stemIn", inAbs, { yMax: 0.55, cls: "stem-in", dotCls: "dot-in", maxK: Kmax });
+    drawStem("stemOut", outAbs, { yMax: 0.55, cls: "stem-out", dotCls: "dot-out", maxK: Kmax });
+    drawH(RC, Math.min(Kmax + 2, 22), Kmax);
+    drawTime(RC, N);
+  }
+
+  $("rc").addEventListener("input", update);
+  $("nh").addEventListener("input", update);
+  document.querySelectorAll("button.preset").forEach(btn => {
+    btn.addEventListener("click", () => {
+      $("rc").value = Math.log10(parseFloat(btn.dataset.rc));
+      update();
+    });
+  });
+  update();
+})();
+</script>
+</body>
+</html>

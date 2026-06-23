@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cosine Modulation 스펙트럼 — Interactive</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --border: #e0e0e0;
+    --accent: #0066cc;
+    --grid: #d4d4d4;
+    --axis: #5a5a5a;
+    --orig: #6a6a6a;
+    --shift: #2c8a4f;        /* up-shift, green */
+    --shift2: #c44545;       /* down-shift, red */
+    --carrier: #c97a1f;
+    --highlight: #e8a43a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --border: #2c303a;
+      --accent: #4cc2ff;
+      --grid: #2c303a;
+      --axis: #707683;
+      --orig: #c4c8d0;
+      --shift: #5fc481;
+      --shift2: #ff7a7a;
+      --carrier: #f1a960;
+      --highlight: #f1c64a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.55;
+    font-size: 14px;
+  }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .sub code { background: var(--panel); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border); font-size: 12px; }
+  .layout { display: grid; grid-template-columns: 1fr 360px; gap: 20px; }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px;
+  }
+  .panel h2 { font-size: 15px; margin: 0 0 12px; font-weight: 600; }
+  .panel h3 { font-size: 13px; margin: 16px 0 6px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  svg { display: block; width: 100%; height: auto; }
+  .controls { margin-bottom: 12px; }
+  .ctl-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+  .ctl-row label { font-size: 13px; min-width: 70px; }
+  .ctl-row input[type=range] { flex: 1; accent-color: var(--accent); }
+  .ctl-row .val { font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; font-size: 13px; color: var(--accent); font-weight: 600; }
+  .mode-tabs { display: flex; gap: 4px; margin: 6px 0 14px; padding: 3px; background: var(--bg); border-radius: 6px; border: 1px solid var(--border); }
+  .mode-tabs button {
+    flex: 1; border: none; background: transparent; color: var(--muted);
+    padding: 7px 8px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 600;
+    font-family: inherit;
+  }
+  .mode-tabs button.active { background: var(--accent); color: #fff; }
+  .stat { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px 12px; background: var(--bg); border-radius: 6px; border: 1px solid var(--border); font-size: 13px; margin: 8px 0; }
+  .stat .key { color: var(--muted); }
+  .stat .val { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .legend { display: flex; gap: 14px; font-size: 12px; margin: 4px 0 8px; flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { display: inline-block; width: 14px; height: 8px; border-radius: 2px; }
+  .formula { background: var(--bg); border: 1px solid var(--border); padding: 10px 12px; border-radius: 6px; font-family: "JetBrains Mono", "Consolas", monospace; font-size: 12.5px; margin: 8px 0; line-height: 1.7; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 8px; padding: 10px 12px; background: var(--bg); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; }
+  .axis-label { fill: var(--axis); font-size: 11px; }
+  .grid-line { stroke: var(--grid); stroke-width: 1; }
+  .axis-line { stroke: var(--axis); stroke-width: 1.2; }
+  .tick-text { fill: var(--axis); font-size: 11px; }
+  .tri-orig { fill: var(--orig); opacity: 0.35; stroke: var(--orig); stroke-width: 1.5; }
+  .tri-shift-up { fill: var(--shift); opacity: 0.5; stroke: var(--shift); stroke-width: 1.5; }
+  .tri-shift-down { fill: var(--shift2); opacity: 0.5; stroke: var(--shift2); stroke-width: 1.5; }
+  .impulse-arrow { stroke: var(--carrier); stroke-width: 2.5; }
+  .impulse-head { fill: var(--carrier); }
+</style>
+</head>
+<body>
+  <h1>Modulation Property — 스펙트럼 시프트 시각화</h1>
+  <div class="sub">
+    출처: <code>9주차_1교시_정리노트.md</code> §6 — Modulation Property (P5, P5-1)
+    · 슬라이드 p.22~26 (★ Super Important)
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <h2 id="title">Cosine Modulation: x(t)·cos(ω₀t) ↔ ½[X(ω−ω₀) + X(ω+ω₀)]</h2>
+      <div class="legend">
+        <span><i style="background: var(--orig);"></i>원본 X(ω)</span>
+        <span><i style="background: var(--shift);"></i>+ω₀ 시프트 (X(ω−ω₀))</span>
+        <span id="legend-down"><i style="background: var(--shift2);"></i>−ω₀ 시프트 (X(ω+ω₀))</span>
+        <span><i style="background: var(--carrier);"></i>캐리어 임펄스</span>
+      </div>
+
+      <h3 style="margin-top: 0;">캐리어 C(ω)</h3>
+      <svg id="carrier-svg" viewBox="0 0 720 130" preserveAspectRatio="xMidYMid meet"></svg>
+
+      <h3>입력 X(ω) (대역폭 2πB의 삼각)</h3>
+      <svg id="input-svg" viewBox="0 0 720 130" preserveAspectRatio="xMidYMid meet"></svg>
+
+      <h3>출력 (modulated) 스펙트럼</h3>
+      <svg id="output-svg" viewBox="0 0 720 180" preserveAspectRatio="xMidYMid meet"></svg>
+
+      <div class="note">
+        ★ <b>복소 캐리어</b> e<sup>jω₀t</sup>는 <b>한쪽으로만</b> 시프트 (단방향), magnitude 보존.<br>
+        ★ <b>실수 캐리어</b> cos(ω₀t)는 <b>양쪽 모두</b> 시프트 + 절반 크기. ← AM/FM 통신의 출발점.
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>제어판</h2>
+      <div class="mode-tabs" role="tablist">
+        <button id="modeComplex">복소 e<sup>jω₀t</sup></button>
+        <button id="modeCos" class="active">실수 cos(ω₀t)</button>
+        <button id="modeSin">실수 sin(ω₀t)</button>
+      </div>
+
+      <div class="controls">
+        <div class="ctl-row">
+          <label for="omega0">ω₀</label>
+          <input type="range" id="omega0" min="2" max="14" step="0.1" value="8">
+          <span class="val" id="omega0-val">8.0</span>
+        </div>
+        <div class="ctl-row">
+          <label for="bw">B</label>
+          <input type="range" id="bw" min="0.5" max="3" step="0.1" value="1.5">
+          <span class="val" id="bw-val">1.5</span>
+        </div>
+      </div>
+
+      <h3>현재 상태</h3>
+      <div class="stat">
+        <span class="key">캐리어 위치</span>
+        <span class="val" id="carrier-pos">±8.0</span>
+        <span class="key">신호 폭 (2πB)</span>
+        <span class="val" id="bw-info">±2π·1.5 ≈ ±9.42</span>
+        <span class="key">스펙트럼 크기</span>
+        <span class="val" id="amp">A/2</span>
+        <span class="key">중첩 여부</span>
+        <span class="val" id="overlap">분리 ✓</span>
+      </div>
+
+      <h3>수식 (현재 모드)</h3>
+      <div class="formula" id="formula">
+        F{x(t)·cos ω₀t} =<br>
+        &nbsp;&nbsp;½[X(ω−ω₀) + X(ω+ω₀)]
+      </div>
+
+      <h3>관찰 포인트</h3>
+      <div class="note" style="border-color: var(--shift);">
+        <b>ω₀ 가 작아져 2πB 보다 작아지면</b>: ±ω₀ 시프트된 두 카피가
+        ω = 0 근처에서 <b>중첩(overlap)</b> 이 발생. → AM 통신에서
+        "ω₀ &gt; 2πB" 가 필요한 조건.
+      </div>
+    </div>
+  </div>
+
+<script>
+(function() {
+  const PI = Math.PI;
+  const slider = document.getElementById('omega0');
+  const sliderVal = document.getElementById('omega0-val');
+  const bwSlider = document.getElementById('bw');
+  const bwVal = document.getElementById('bw-val');
+  const carrierPos = document.getElementById('carrier-pos');
+  const bwInfo = document.getElementById('bw-info');
+  const ampEl = document.getElementById('amp');
+  const overlapEl = document.getElementById('overlap');
+  const titleEl = document.getElementById('title');
+  const formulaEl = document.getElementById('formula');
+  const legendDown = document.getElementById('legend-down');
+
+  const btnComplex = document.getElementById('modeComplex');
+  const btnCos = document.getElementById('modeCos');
+  const btnSin = document.getElementById('modeSin');
+
+  const carrierSvg = document.getElementById('carrier-svg');
+  const inputSvg = document.getElementById('input-svg');
+  const outputSvg = document.getElementById('output-svg');
+
+  let mode = 'cos'; // 'complex', 'cos', 'sin'
+
+  // omega axis range
+  const wMin = -18, wMax = 18;
+
+  function svgEl(name, attrs) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  function clearSvg(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+
+  function makeAxes(svg, W, H, padL, padR, padT, padB, yMin, yMax, opts) {
+    opts = opts || {};
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    function wx(w) { return padL + (w - wMin) / (wMax - wMin) * plotW; }
+    function vy(v) { return padT + (yMax - v) / (yMax - yMin) * plotH; }
+
+    // grid vertical
+    for (let w = -16; w <= 16; w += 4) {
+      svg.appendChild(svgEl('line', { class: 'grid-line', x1: wx(w), y1: padT, x2: wx(w), y2: padT + plotH, opacity: w === 0 ? 0 : 0.4 }));
+    }
+    // x-axis
+    svg.appendChild(svgEl('line', { class: 'axis-line', x1: padL, y1: vy(0), x2: padL + plotW, y2: vy(0) }));
+    // y-axis
+    svg.appendChild(svgEl('line', { class: 'axis-line', x1: wx(0), y1: padT, x2: wx(0), y2: padT + plotH }));
+    // ticks
+    for (let w = -16; w <= 16; w += 4) {
+      if (w === 0) continue;
+      const tk = svgEl('text', { class: 'tick-text', x: wx(w), y: padT + plotH + 14, 'text-anchor': 'middle' });
+      tk.textContent = w;
+      svg.appendChild(tk);
+    }
+    if (opts.xLabel) {
+      const lab = svgEl('text', { class: 'axis-label', x: padL + plotW, y: padT + plotH + 28, 'text-anchor': 'end' });
+      lab.textContent = opts.xLabel;
+      svg.appendChild(lab);
+    }
+    return { wx, vy, plotW, plotH };
+  }
+
+  function drawTriangle(svg, axes, center, B, height, cls, label) {
+    const { wx, vy } = axes;
+    const halfW = 2 * PI * B;
+    // triangle vertices: (center-halfW, 0), (center, height), (center+halfW, 0)
+    const points = [
+      [wx(center - halfW), vy(0)],
+      [wx(center), vy(height)],
+      [wx(center + halfW), vy(0)]
+    ].map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ');
+    svg.appendChild(svgEl('polygon', { class: cls, points }));
+    if (label) {
+      const lab = svgEl('text', { class: 'tick-text', x: wx(center), y: vy(height) - 6, 'text-anchor': 'middle', style: 'font-weight: 600;' });
+      lab.textContent = label;
+      svg.appendChild(lab);
+    }
+  }
+
+  function drawImpulse(svg, axes, w, height, cls) {
+    const { wx, vy } = axes;
+    const X = wx(w);
+    const Y0 = vy(0);
+    const Y1 = vy(height);
+    svg.appendChild(svgEl('line', { class: cls, x1: X, y1: Y0, x2: X, y2: Y1, stroke: 'var(--carrier)', 'stroke-width': '2.5' }));
+    // arrowhead
+    const head = svgEl('polygon', {
+      class: 'impulse-head',
+      points: `${X},${Y1 - 1} ${X-5},${Y1 + 8} ${X+5},${Y1 + 8}`
+    });
+    svg.appendChild(head);
+  }
+
+  function setActive(activeBtn) {
+    [btnComplex, btnCos, btnSin].forEach(b => b.classList.remove('active'));
+    activeBtn.classList.add('active');
+  }
+
+  btnComplex.addEventListener('click', () => { mode = 'complex'; setActive(btnComplex); render(); });
+  btnCos.addEventListener('click', () => { mode = 'cos'; setActive(btnCos); render(); });
+  btnSin.addEventListener('click', () => { mode = 'sin'; setActive(btnSin); render(); });
+  slider.addEventListener('input', render);
+  bwSlider.addEventListener('input', render);
+
+  function render() {
+    const w0 = parseFloat(slider.value);
+    const B = parseFloat(bwSlider.value);
+    sliderVal.textContent = w0.toFixed(1);
+    bwVal.textContent = B.toFixed(1);
+
+    // === Carrier C(ω) ===
+    clearSvg(carrierSvg);
+    const cAxes = makeAxes(carrierSvg, 720, 130, 50, 16, 16, 30, -0.3, 1.4, { xLabel: 'ω' });
+    if (mode === 'complex') {
+      // Single impulse at +ω0 (height proxy 1, label as 2πδ(ω-ω0))
+      drawImpulse(carrierSvg, cAxes, w0, 1.0);
+      const lab = svgEl('text', { class: 'tick-text', x: cAxes.wx(w0) + 8, y: cAxes.vy(1.0) + 4, style: 'fill: var(--carrier); font-weight: 600;' });
+      lab.textContent = '2πδ(ω−ω₀)';
+      carrierSvg.appendChild(lab);
+    } else if (mode === 'cos') {
+      drawImpulse(carrierSvg, cAxes, w0, 1.0);
+      drawImpulse(carrierSvg, cAxes, -w0, 1.0);
+      const lab1 = svgEl('text', { class: 'tick-text', x: cAxes.wx(w0) + 8, y: cAxes.vy(1.0) + 4, style: 'fill: var(--carrier); font-weight: 600;' });
+      lab1.textContent = 'πδ(ω−ω₀)';
+      carrierSvg.appendChild(lab1);
+      const lab2 = svgEl('text', { class: 'tick-text', x: cAxes.wx(-w0) - 8, y: cAxes.vy(1.0) + 4, 'text-anchor': 'end', style: 'fill: var(--carrier); font-weight: 600;' });
+      lab2.textContent = 'πδ(ω+ω₀)';
+      carrierSvg.appendChild(lab2);
+    } else if (mode === 'sin') {
+      drawImpulse(carrierSvg, cAxes, w0, 1.0);
+      drawImpulse(carrierSvg, cAxes, -w0, 1.0);
+      const lab1 = svgEl('text', { class: 'tick-text', x: cAxes.wx(w0) + 8, y: cAxes.vy(1.0) + 4, style: 'fill: var(--carrier); font-weight: 600;' });
+      lab1.textContent = '(π/j)δ(ω−ω₀)';
+      carrierSvg.appendChild(lab1);
+      const lab2 = svgEl('text', { class: 'tick-text', x: cAxes.wx(-w0) - 8, y: cAxes.vy(1.0) + 4, 'text-anchor': 'end', style: 'fill: var(--carrier); font-weight: 600;' });
+      lab2.textContent = '−(π/j)δ(ω+ω₀)';
+      carrierSvg.appendChild(lab2);
+    }
+    // ω₀ marker text on axis
+    const wText = svgEl('text', { class: 'tick-text', x: cAxes.wx(w0), y: cAxes.vy(0) + 14, 'text-anchor': 'middle', style: 'fill: var(--carrier); font-weight: 600;' });
+    wText.textContent = '+ω₀';
+    carrierSvg.appendChild(wText);
+    if (mode !== 'complex') {
+      const wText2 = svgEl('text', { class: 'tick-text', x: cAxes.wx(-w0), y: cAxes.vy(0) + 14, 'text-anchor': 'middle', style: 'fill: var(--carrier); font-weight: 600;' });
+      wText2.textContent = '−ω₀';
+      carrierSvg.appendChild(wText2);
+    }
+
+    // === Input X(ω) ===
+    clearSvg(inputSvg);
+    const iAxes = makeAxes(inputSvg, 720, 130, 50, 16, 16, 30, -0.2, 1.3, { xLabel: 'ω' });
+    drawTriangle(inputSvg, iAxes, 0, B, 1.0, 'tri-orig', 'A');
+
+    // === Output ===
+    clearSvg(outputSvg);
+    const oAxes = makeAxes(outputSvg, 720, 180, 50, 16, 16, 36, -0.2, 1.3, { xLabel: 'ω' });
+
+    // Plot original (faded) for reference
+    drawTriangle(outputSvg, oAxes, 0, B, 1.0, 'tri-orig');
+
+    let amp;
+    if (mode === 'complex') {
+      // Single shift to +ω0, full amplitude
+      drawTriangle(outputSvg, oAxes, w0, B, 1.0, 'tri-shift-up', 'A');
+      amp = 'A (보존)';
+      legendDown.style.display = 'none';
+      titleEl.textContent = 'Complex Exponential Modulation: x(t)·e^(jω₀t) ↔ X(ω−ω₀)';
+      formulaEl.innerHTML = 'F{x(t)·e<sup>jω₀t</sup>} =<br>&nbsp;&nbsp;X(ω − ω₀)<br><br>(한 방향 시프트, magnitude 보존)';
+    } else if (mode === 'cos') {
+      drawTriangle(outputSvg, oAxes, w0, B, 0.5, 'tri-shift-up', 'A/2');
+      drawTriangle(outputSvg, oAxes, -w0, B, 0.5, 'tri-shift-down', 'A/2');
+      amp = 'A/2';
+      legendDown.style.display = '';
+      titleEl.textContent = 'Cosine Modulation: x(t)·cos(ω₀t) ↔ ½[X(ω−ω₀) + X(ω+ω₀)]';
+      formulaEl.innerHTML = 'F{x(t)·cos ω₀t} =<br>&nbsp;&nbsp;½[X(ω − ω₀) + X(ω + ω₀)]<br><br>(양 방향 시프트 + 절반 크기)';
+    } else if (mode === 'sin') {
+      // Magnitude same as cos for visualization (1/2j affects phase)
+      drawTriangle(outputSvg, oAxes, w0, B, 0.5, 'tri-shift-up', 'A/2');
+      drawTriangle(outputSvg, oAxes, -w0, B, 0.5, 'tri-shift-down', 'A/2');
+      amp = 'A/2 (위상 부호 반대)';
+      legendDown.style.display = '';
+      titleEl.textContent = 'Sine Modulation: x(t)·sin(ω₀t) ↔ (1/2j)[X(ω−ω₀) − X(ω+ω₀)]';
+      formulaEl.innerHTML = 'F{x(t)·sin ω₀t} =<br>&nbsp;&nbsp;(1/2j)[X(ω − ω₀) − X(ω + ω₀)]<br><br>(양 방향 시프트, 한쪽 부호 반대)';
+    }
+
+    // Stats
+    if (mode === 'complex') {
+      carrierPos.textContent = '+' + w0.toFixed(1);
+    } else {
+      carrierPos.textContent = '±' + w0.toFixed(1);
+    }
+    const halfW = 2 * PI * B;
+    bwInfo.textContent = '±2π·' + B.toFixed(1) + ' ≈ ±' + halfW.toFixed(2);
+    ampEl.textContent = amp;
+
+    // Overlap detection
+    if (mode !== 'complex' && w0 < halfW) {
+      overlapEl.textContent = '중첩! (ω₀ < 2πB)';
+      overlapEl.style.color = 'var(--shift2)';
+    } else {
+      overlapEl.textContent = '분리 ✓';
+      overlapEl.style.color = 'var(--accent)';
+    }
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2차 시스템 영입력 응답 — Interactive</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --accent: #0066cc;
+    --axis: #333;
+    --grid: #d0d0d0;
+    --signal: #d92e2e;
+    --envelope: rgba(217, 46, 46, 0.3);
+    --formula-bg: #f4f6fb;
+    --border: #e0e0e0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --accent: #4cc2ff;
+      --axis: #cdd3da;
+      --grid: #2a2f38;
+      --signal: #ff6b6b;
+      --envelope: rgba(255, 107, 107, 0.35);
+      --formula-bg: #1e2230;
+      --border: #2a2f38;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.55;
+  }
+  h1 { font-size: 22px; margin: 0 0 4px 0; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .sub code { background: var(--formula-bg); padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 20px;
+  }
+  @media (max-width: 880px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+  }
+  .control-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .control-row label {
+    min-width: 80px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  input[type="range"] {
+    flex: 1;
+    accent-color: var(--accent);
+  }
+  .val {
+    min-width: 56px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .formula {
+    background: var(--formula-bg);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin: 12px 0;
+    font-family: "Menlo", "Consolas", monospace;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .case-tag {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    background: var(--accent);
+    color: white;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  canvas { display: block; width: 100%; height: auto; background: transparent; }
+  .desc { color: var(--muted); font-size: 13px; line-height: 1.6; }
+  .desc strong { color: var(--text); }
+  hr.sep { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
+  .stat-grid {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 14px;
+    font-size: 13px;
+    font-family: "Menlo", "Consolas", monospace;
+  }
+  .stat-grid .lbl { color: var(--muted); }
+  .stat-grid .v { color: var(--text); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+  <h1>2차 시스템 영입력 응답 y<sub>zi</sub>(t)</h1>
+  <div class="sub">
+    출처: <code>13주차_1교시_정리노트.md</code> §4.4 · 영입력 응답 = re<sup>−αt</sup>cos(βt + θ)
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <canvas id="plot" width="700" height="520"></canvas>
+    </div>
+
+    <div class="panel">
+      <div class="control-row">
+        <label for="zeta">감쇠비 ζ</label>
+        <input type="range" id="zeta" min="0" max="2" step="0.01" value="0.2">
+        <span class="val" id="zetaVal">0.20</span>
+      </div>
+      <div class="control-row">
+        <label for="wn">ωₙ</label>
+        <input type="range" id="wn" min="2" max="15" step="0.1" value="10">
+        <span class="val" id="wnVal">10.0</span>
+      </div>
+      <div class="control-row">
+        <label for="y0">y(0⁻)</label>
+        <input type="range" id="y0" min="-3" max="3" step="0.1" value="2">
+        <span class="val" id="y0Val">2.0</span>
+      </div>
+      <div class="control-row">
+        <label for="yd0">ẏ(0⁻)</label>
+        <input type="range" id="yd0" min="-10" max="10" step="0.5" value="4">
+        <span class="val" id="yd0Val">4.0</span>
+      </div>
+
+      <hr class="sep">
+
+      <div class="case-tag" id="caseTag">underdamped</div>
+      <div class="formula" id="formula">...</div>
+
+      <div class="stat-grid">
+        <span class="lbl">α (감쇠율)</span><span class="v" id="alphaV">−</span>
+        <span class="lbl">β (진동주파수)</span><span class="v" id="betaV">−</span>
+        <span class="lbl">진폭 r</span><span class="v" id="rV">−</span>
+        <span class="lbl">위상 θ</span><span class="v" id="thetaV">−</span>
+        <span class="lbl">y(0)</span><span class="v" id="y0check">−</span>
+      </div>
+
+      <hr class="sep">
+
+      <p class="desc">
+        <strong>관찰 포인트</strong><br>
+        • ζ=0: 감쇠 없는 순수 진동 cos(ωₙt)<br>
+        • 0&lt;ζ&lt;1: 감쇠 진동, 점선 envelope = ±r·e<sup>−αt</sup><br>
+        • ζ=1: 중근 → (a + bt)e<sup>−ωₙt</sup> 형태<br>
+        • ζ&gt;1: 두 실수 지수의 합, 진동 없음
+      </p>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('plot');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  function getCSS(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function compute() {
+    const zeta = parseFloat(document.getElementById('zeta').value);
+    const wn = parseFloat(document.getElementById('wn').value);
+    const y0 = parseFloat(document.getElementById('y0').value);
+    const yd0 = parseFloat(document.getElementById('yd0').value);
+    return { zeta, wn, y0, yd0 };
+  }
+
+  // y_zi(t) for 2nd-order with characteristic s² + 2ζωₙs + ωₙ² = 0
+  // Y_zi(s) = (y0 s + yd0 + 2ζωₙ y0) / (s² + 2ζωₙ s + ωₙ²)
+  // ζ < 1: y_zi(t) = e^(-αt) [y0 cos(βt) + ((yd0 + α y0)/β) sin(βt)]
+  //   where α = ζωₙ, β = ωₙ√(1-ζ²)
+  // ζ = 1: y_zi(t) = e^(-ωₙ t) [y0 + (yd0 + ωₙ y0) t]
+  // ζ > 1: y_zi(t) = A e^(s1 t) + B e^(s2 t) with s1,s2 = -ζωₙ ± ωₙ√(ζ²-1)
+  function yzi(t, p) {
+    const { zeta, wn, y0, yd0 } = p;
+    if (zeta < 0.999) {
+      const a = zeta * wn;
+      const b = wn * Math.sqrt(Math.max(0, 1 - zeta * zeta));
+      if (b < 1e-9) return y0 * Math.exp(-a * t);
+      return Math.exp(-a * t) * (y0 * Math.cos(b * t) + ((yd0 + a * y0) / b) * Math.sin(b * t));
+    } else if (zeta < 1.001) {
+      return Math.exp(-wn * t) * (y0 + (yd0 + wn * y0) * t);
+    } else {
+      const d = wn * Math.sqrt(zeta * zeta - 1);
+      const s1 = -zeta * wn + d;
+      const s2 = -zeta * wn - d;
+      // y0 = A + B
+      // yd0 = A s1 + B s2
+      const A = (yd0 - s2 * y0) / (s1 - s2);
+      const B = y0 - A;
+      return A * Math.exp(s1 * t) + B * Math.exp(s2 * t);
+    }
+  }
+
+  function envelopeFun(p) {
+    const { zeta, wn, y0, yd0 } = p;
+    if (zeta >= 1) return null;
+    const a = zeta * wn;
+    const b = wn * Math.sqrt(Math.max(1e-12, 1 - zeta * zeta));
+    const c1 = y0;
+    const c2 = (yd0 + a * y0) / b;
+    const r = Math.sqrt(c1 * c1 + c2 * c2);
+    return { r, a };
+  }
+
+  function draw() {
+    const p = compute();
+    const T = 4.0; // seconds
+    const padL = 60, padR = 20, padT = 20, padB = 50;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    // find amplitude
+    const samples = 600;
+    let yMax = 0;
+    const data = [];
+    for (let i = 0; i <= samples; i++) {
+      const t = (i / samples) * T;
+      const y = yzi(t, p);
+      data.push([t, y]);
+      yMax = Math.max(yMax, Math.abs(y));
+    }
+    yMax = Math.max(yMax * 1.15, 0.5);
+
+    ctx.clearRect(0, 0, W, H);
+
+    const ax = getCSS('--axis');
+    const gd = getCSS('--grid');
+    const sig = getCSS('--signal');
+    const env = getCSS('--envelope');
+    const mu = getCSS('--muted');
+
+    function px(t) { return padL + (t / T) * plotW; }
+    function py(y) { return padT + plotH / 2 - (y / yMax) * (plotH / 2); }
+
+    // grid
+    ctx.strokeStyle = gd;
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    for (let i = 0; i <= 8; i++) {
+      const x = padL + (i / 8) * plotW;
+      ctx.moveTo(x, padT);
+      ctx.lineTo(x, padT + plotH);
+    }
+    for (let i = 0; i <= 6; i++) {
+      const y = padT + (i / 6) * plotH;
+      ctx.moveTo(padL, y);
+      ctx.lineTo(padL + plotW, y);
+    }
+    ctx.stroke();
+
+    // axes
+    ctx.strokeStyle = ax;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    // x-axis at y=0
+    ctx.moveTo(padL, py(0));
+    ctx.lineTo(padL + plotW, py(0));
+    // y-axis at t=0
+    ctx.moveTo(padL, padT);
+    ctx.lineTo(padL, padT + plotH);
+    ctx.stroke();
+
+    // labels
+    ctx.fillStyle = mu;
+    ctx.font = '12px "Menlo", "Consolas", monospace';
+    ctx.textAlign = 'center';
+    for (let i = 0; i <= 8; i++) {
+      const tval = (i / 8) * T;
+      ctx.fillText(tval.toFixed(1), padL + (i / 8) * plotW, padT + plotH + 18);
+    }
+    ctx.textAlign = 'right';
+    for (let i = 0; i <= 6; i++) {
+      const yv = yMax - (i / 6) * (2 * yMax);
+      ctx.fillText(yv.toFixed(2), padL - 6, padT + (i / 6) * plotH + 4);
+    }
+    ctx.textAlign = 'center';
+    ctx.fillStyle = ax;
+    ctx.font = '13px sans-serif';
+    ctx.fillText('t (sec)', padL + plotW / 2, padT + plotH + 40);
+    ctx.save();
+    ctx.translate(20, padT + plotH / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText('y_zi(t)', 0, 0);
+    ctx.restore();
+
+    // envelope (if underdamped)
+    const env_p = envelopeFun(p);
+    if (env_p) {
+      ctx.strokeStyle = env;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      for (let i = 0; i <= samples; i++) {
+        const t = (i / samples) * T;
+        const ev = env_p.r * Math.exp(-env_p.a * t);
+        const x = px(t);
+        if (i === 0) ctx.moveTo(x, py(ev));
+        else ctx.lineTo(x, py(ev));
+      }
+      ctx.stroke();
+      ctx.beginPath();
+      for (let i = 0; i <= samples; i++) {
+        const t = (i / samples) * T;
+        const ev = -env_p.r * Math.exp(-env_p.a * t);
+        const x = px(t);
+        if (i === 0) ctx.moveTo(x, py(ev));
+        else ctx.lineTo(x, py(ev));
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // signal
+    ctx.strokeStyle = sig;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i <= samples; i++) {
+      const [t, y] = data[i];
+      if (i === 0) ctx.moveTo(px(t), py(y));
+      else ctx.lineTo(px(t), py(y));
+    }
+    ctx.stroke();
+
+    // IC markers at t=0
+    ctx.fillStyle = sig;
+    ctx.beginPath();
+    ctx.arc(px(0), py(p.y0), 4, 0, 2 * Math.PI);
+    ctx.fill();
+
+    // status
+    let caseName, formula;
+    if (p.zeta < 0.999) {
+      const a = p.zeta * p.wn;
+      const b = p.wn * Math.sqrt(1 - p.zeta * p.zeta);
+      const c2 = (p.yd0 + a * p.y0) / b;
+      const r = Math.sqrt(p.y0 * p.y0 + c2 * c2);
+      const theta = Math.atan2(-c2, p.y0);
+      caseName = (p.zeta < 0.001 ? 'undamped (ζ = 0)' : 'underdamped (0 < ζ < 1)');
+      formula = 'y_zi(t) = ' + r.toFixed(2) + ' · e^(−' + a.toFixed(2) + 't) · cos(' + b.toFixed(2) + 't + ' + theta.toFixed(2) + ')';
+      document.getElementById('alphaV').textContent = a.toFixed(3);
+      document.getElementById('betaV').textContent = b.toFixed(3);
+      document.getElementById('rV').textContent = r.toFixed(3);
+      document.getElementById('thetaV').textContent = theta.toFixed(3) + ' rad';
+    } else if (p.zeta < 1.001) {
+      caseName = 'critically damped (ζ = 1)';
+      formula = 'y_zi(t) = e^(−' + p.wn.toFixed(2) + 't) · [' + p.y0.toFixed(2) + ' + ' + (p.yd0 + p.wn * p.y0).toFixed(2) + ' t]';
+      document.getElementById('alphaV').textContent = p.wn.toFixed(3);
+      document.getElementById('betaV').textContent = '0 (중근)';
+      document.getElementById('rV').textContent = '−';
+      document.getElementById('thetaV').textContent = '−';
+    } else {
+      const d = p.wn * Math.sqrt(p.zeta * p.zeta - 1);
+      const s1 = -p.zeta * p.wn + d;
+      const s2 = -p.zeta * p.wn - d;
+      const A = (p.yd0 - s2 * p.y0) / (s1 - s2);
+      const B = p.y0 - A;
+      caseName = 'overdamped (ζ > 1)';
+      formula = 'y_zi(t) = ' + A.toFixed(2) + ' · e^(' + s1.toFixed(2) + 't) + ' + B.toFixed(2) + ' · e^(' + s2.toFixed(2) + 't)';
+      document.getElementById('alphaV').textContent = (-s1).toFixed(3) + ', ' + (-s2).toFixed(3);
+      document.getElementById('betaV').textContent = '0 (실수근)';
+      document.getElementById('rV').textContent = '−';
+      document.getElementById('thetaV').textContent = '−';
+    }
+    document.getElementById('caseTag').textContent = caseName;
+    document.getElementById('formula').textContent = formula;
+    document.getElementById('y0check').textContent = yzi(0, p).toFixed(3) + ' (입력값 ' + p.y0.toFixed(2) + ')';
+  }
+
+  function updateLabels() {
+    document.getElementById('zetaVal').textContent = parseFloat(document.getElementById('zeta').value).toFixed(2);
+    document.getElementById('wnVal').textContent = parseFloat(document.getElementById('wn').value).toFixed(1);
+    document.getElementById('y0Val').textContent = parseFloat(document.getElementById('y0').value).toFixed(1);
+    document.getElementById('yd0Val').textContent = parseFloat(document.getElementById('yd0').value).toFixed(1);
+  }
+
+  ['zeta', 'wn', 'y0', 'yd0'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => { updateLabels(); draw(); });
+  });
+
+  // Redraw on theme change
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  if (mq.addEventListener) mq.addEventListener('change', draw);
+
+  updateLabels();
+  draw();
+})();
+</script>
+</body>
+</html>

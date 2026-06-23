@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>폴딩(Folding) — 6Hz가 1Hz처럼 보이는 현상</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --border: #e2e2e2;
+    --accent: #0066cc;
+    --orig: #cf3a3a;
+    --alias: #ff8800;
+    --sample: #1a1a1a;
+    --copy: #4a8de0;
+    --lpf: #4caf50;
+    --axis: #888;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --border: #2a2e36;
+      --accent: #4cc2ff;
+      --orig: #ff6b6b;
+      --alias: #ffb547;
+      --sample: #f0f0f0;
+      --copy: #6fb1ff;
+      --lpf: #69d97a;
+      --axis: #6a7180;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { padding: 24px; max-width: 1280px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 700; }
+  .sub { color: var(--muted); margin-bottom: 18px; font-size: 13px; }
+  .sub code { background: var(--panel); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); }
+  .layout {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 880px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .panel h2 {
+    margin: 0 0 12px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .panel + .panel { margin-top: 0; }
+  .double-svg .panel { margin-bottom: 12px; }
+  svg { display: block; width: 100%; height: auto; }
+  .control-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 10px 0;
+    font-size: 13px;
+  }
+  .control-row label { flex: 0 0 130px; color: var(--muted); }
+  .control-row input[type=range] { flex: 1; }
+  .control-row .val { flex: 0 0 80px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .dot { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
+  .legend .pt { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .status-card {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .status-card .row { display: flex; justify-content: space-between; align-items: baseline; }
+  .status-card .row .label { color: var(--muted); }
+  .status-card .row .num { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .status-card .row .num.alias { color: var(--alias); }
+  .status-card .row .num.ok { color: var(--lpf); }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .axis-label { font-size: 11px; fill: var(--muted); }
+  text { fill: var(--text); font-family: inherit; }
+</style>
+</head>
+<body>
+  <h1>폴딩(Folding) — fₛ = 5 Hz로 샘플링한 사인파</h1>
+  <div class="sub">
+    출처: <code>11주차_2교시_정리노트.md</code> §8.2 · 슬라이드 p.28–29 · "1 Hz와 6 Hz는 5 Hz로 샘플링하면 구분할 수 없다"
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="panel" style="margin-bottom: 12px;">
+        <h2>시간 영역 — 두 코사인이 동일한 샘플을 만든다</h2>
+        <svg id="timeSvg" viewBox="0 0 720 240" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="legend">
+          <span><span class="dot" style="background: var(--orig)"></span>원본 cos(2π f t)</span>
+          <span><span class="dot" style="background: var(--alias); height: 3px; border: 1px dashed var(--alias);"></span>알리아스 cos(2π f_alias t)</span>
+          <span><span class="pt" style="background: var(--sample)"></span>샘플 (Tₛ 간격)</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>주파수 영역 — ±f의 카피들이 fₛ 간격으로 반복</h2>
+        <svg id="freqSvg" viewBox="0 0 720 220" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="legend">
+          <span><span class="pt" style="background: var(--orig)"></span>원래 ±f</span>
+          <span><span class="pt" style="background: var(--copy)"></span>±f ± nfₛ 카피</span>
+          <span><span class="dot" style="background: var(--lpf); border: 1px dashed var(--lpf);"></span>LPF 통과대 (±fₛ/2)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>제어 &amp; 상태</h2>
+
+      <div class="control-row">
+        <label>신호 주파수 f</label>
+        <input id="f" type="range" min="0.2" max="12" step="0.1" value="6">
+        <span class="val" id="fval"></span>
+      </div>
+
+      <div class="control-row">
+        <label>샘플링 fₛ</label>
+        <input id="fs" type="range" min="2" max="15" step="0.1" value="5">
+        <span class="val" id="fsval"></span>
+      </div>
+
+      <div class="status-card" id="status"></div>
+
+      <div style="margin-top: 14px; font-size: 12.5px; color: var(--muted); line-height: 1.6;">
+        <strong>관찰 포인트</strong><br>
+        ① f = 6, fₛ = 5에서 시작 — 빨간 6 Hz 코사인의 샘플들이 주황색 1 Hz 알리아스와 정확히 일치.<br>
+        ② f를 0.2 → 12로 천천히 끌어보세요. fₛ/2 = 2.5 Hz를 넘는 순간부터 알리아스 주파수가 발생.<br>
+        ③ 알리아스 공식: f_alias = |f − round(f / fₛ) · fₛ|. (fₛ/2 이내로 접혀 들어옴.)
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function() {
+    const tSvg = document.getElementById('timeSvg');
+    const fSvg = document.getElementById('freqSvg');
+    const fel = document.getElementById('f');
+    const fsel = document.getElementById('fs');
+    const fval = document.getElementById('fval');
+    const fsval = document.getElementById('fsval');
+    const status = document.getElementById('status');
+
+    // Time plot params
+    const tW = 720, tH = 240;
+    const tPadL = 50, tPadR = 20, tPadT = 20, tPadB = 40;
+    const tPlotW = tW - tPadL - tPadR;
+    const tPlotH = tH - tPadT - tPadB;
+    const tMin = 0, tMax = 1; // 1 second window
+
+    function tToX(t) { return tPadL + (t - tMin) / (tMax - tMin) * tPlotW; }
+    function yToYt(y) { return tPadT + tPlotH/2 - y * (tPlotH/2 - 4); }
+
+    // Freq plot params
+    const fW = 720, fH = 220;
+    const fPadL = 50, fPadR = 20, fPadT = 25, fPadB = 50;
+    const fPlotW = fW - fPadL - fPadR;
+    const fPlotH = fH - fPadT - fPadB;
+    const freqMin = -18, freqMax = 18;
+
+    function freqToX(ff) { return fPadL + (ff - freqMin) / (freqMax - freqMin) * fPlotW; }
+    function ampToY(a) { return fPadT + fPlotH - a * fPlotH * 0.85; }
+
+    function foldFreq(f, fs) {
+      // fold f into [-fs/2, +fs/2]
+      const k = Math.round(f / fs);
+      return f - k * fs;
+    }
+
+    function render() {
+      const f = parseFloat(fel.value);
+      const fs = parseFloat(fsel.value);
+      const Ts = 1 / fs;
+      fval.textContent = f.toFixed(1) + ' Hz';
+      fsval.textContent = fs.toFixed(1) + ' Hz';
+
+      const fa = Math.abs(foldFreq(f, fs)); // alias frequency in [0, fs/2]
+
+      // ========== TIME PLOT ==========
+      while (tSvg.firstChild) tSvg.removeChild(tSvg.firstChild);
+
+      // Axis
+      const tAx = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      tAx.setAttribute('x1', tPadL); tAx.setAttribute('x2', tW - tPadR);
+      tAx.setAttribute('y1', yToYt(0)); tAx.setAttribute('y2', yToYt(0));
+      tAx.setAttribute('class', 'axis-line');
+      tSvg.appendChild(tAx);
+
+      for (let tk = 0; tk <= 1.01; tk += 0.2) {
+        const xt = tToX(tk);
+        const tick = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        tick.setAttribute('x1', xt); tick.setAttribute('x2', xt);
+        tick.setAttribute('y1', yToYt(0) - 3); tick.setAttribute('y2', yToYt(0) + 3);
+        tick.setAttribute('class', 'axis-line');
+        tSvg.appendChild(tick);
+        const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        lbl.setAttribute('x', xt);
+        lbl.setAttribute('y', yToYt(0) + 16);
+        lbl.setAttribute('class', 'axis-label');
+        lbl.setAttribute('text-anchor', 'middle');
+        lbl.textContent = tk.toFixed(1);
+        tSvg.appendChild(lbl);
+      }
+      const tlbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      tlbl.setAttribute('x', tW - tPadR);
+      tlbl.setAttribute('y', yToYt(0) + 32);
+      tlbl.setAttribute('class', 'axis-label');
+      tlbl.setAttribute('text-anchor', 'end');
+      tlbl.textContent = 't (s)';
+      tSvg.appendChild(tlbl);
+
+      // Original cos(2π f t)
+      const N = 800;
+      const origPts = [];
+      for (let i = 0; i < N; i++) {
+        const t = tMin + (tMax - tMin) * i / (N - 1);
+        const y = Math.cos(2*Math.PI*f*t);
+        origPts.push(tToX(t) + ',' + yToYt(y));
+      }
+      const orig = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      orig.setAttribute('points', origPts.join(' '));
+      orig.setAttribute('fill', 'none');
+      orig.setAttribute('stroke', 'var(--orig)');
+      orig.setAttribute('stroke-width', '1.5');
+      orig.setAttribute('opacity', '0.9');
+      tSvg.appendChild(orig);
+
+      // Alias cos(2π fa t) - only if different from f
+      if (Math.abs(fa - f) > 1e-3 && fa > 1e-3) {
+        const aliasPts = [];
+        for (let i = 0; i < N; i++) {
+          const t = tMin + (tMax - tMin) * i / (N - 1);
+          const y = Math.cos(2*Math.PI*fa*t);
+          aliasPts.push(tToX(t) + ',' + yToYt(y));
+        }
+        const al = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+        al.setAttribute('points', aliasPts.join(' '));
+        al.setAttribute('fill', 'none');
+        al.setAttribute('stroke', 'var(--alias)');
+        al.setAttribute('stroke-width', '2');
+        al.setAttribute('stroke-dasharray', '5 3');
+        tSvg.appendChild(al);
+      } else if (fa < 1e-3) {
+        // DC alias
+        const dc = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        dc.setAttribute('x1', tPadL); dc.setAttribute('x2', tW - tPadR);
+        dc.setAttribute('y1', yToYt(1)); dc.setAttribute('y2', yToYt(1));
+        dc.setAttribute('stroke', 'var(--alias)');
+        dc.setAttribute('stroke-width', '2');
+        dc.setAttribute('stroke-dasharray', '5 3');
+        tSvg.appendChild(dc);
+      }
+
+      // Samples
+      const sampleCount = Math.ceil(fs * (tMax - tMin)) + 1;
+      for (let k = 0; k <= sampleCount; k++) {
+        const t = k * Ts;
+        if (t > tMax) break;
+        const y = Math.cos(2*Math.PI*f*t);
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', tToX(t));
+        c.setAttribute('cy', yToYt(y));
+        c.setAttribute('r', '4');
+        c.setAttribute('fill', 'var(--sample)');
+        c.setAttribute('stroke', 'var(--panel)');
+        c.setAttribute('stroke-width', '1.5');
+        tSvg.appendChild(c);
+      }
+
+      // ========== FREQ PLOT ==========
+      while (fSvg.firstChild) fSvg.removeChild(fSvg.firstChild);
+
+      const fAx = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      fAx.setAttribute('x1', fPadL); fAx.setAttribute('x2', fW - fPadR);
+      fAx.setAttribute('y1', ampToY(0)); fAx.setAttribute('y2', ampToY(0));
+      fAx.setAttribute('class', 'axis-line');
+      fSvg.appendChild(fAx);
+
+      for (let ff = freqMin; ff <= freqMax; ff += 2) {
+        const fx = freqToX(ff);
+        const tick = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        tick.setAttribute('x1', fx); tick.setAttribute('x2', fx);
+        tick.setAttribute('y1', ampToY(0) - 3); tick.setAttribute('y2', ampToY(0) + 3);
+        tick.setAttribute('class', 'axis-line');
+        fSvg.appendChild(tick);
+        if (ff !== 0 && ff % 4 === 0) {
+          const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          lbl.setAttribute('x', fx);
+          lbl.setAttribute('y', ampToY(0) + 16);
+          lbl.setAttribute('class', 'axis-label');
+          lbl.setAttribute('text-anchor', 'middle');
+          lbl.textContent = ff;
+          fSvg.appendChild(lbl);
+        }
+      }
+      const flbl2 = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      flbl2.setAttribute('x', fW - fPadR);
+      flbl2.setAttribute('y', ampToY(0) + 32);
+      flbl2.setAttribute('class', 'axis-label');
+      flbl2.setAttribute('text-anchor', 'end');
+      flbl2.textContent = 'f (Hz)';
+      fSvg.appendChild(flbl2);
+
+      // LPF window ±fs/2
+      const lpfX1 = freqToX(-fs/2), lpfX2 = freqToX(fs/2);
+      const lpfY = ampToY(0.95);
+      const lpf = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      lpf.setAttribute('d', `M ${lpfX1} ${ampToY(0)} L ${lpfX1} ${lpfY} L ${lpfX2} ${lpfY} L ${lpfX2} ${ampToY(0)}`);
+      lpf.setAttribute('fill', 'none');
+      lpf.setAttribute('stroke', 'var(--lpf)');
+      lpf.setAttribute('stroke-width', '1.5');
+      lpf.setAttribute('stroke-dasharray', '5 3');
+      fSvg.appendChild(lpf);
+      // ±fs/2 labels
+      [-fs/2, fs/2].forEach(v => {
+        const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        lbl.setAttribute('x', freqToX(v));
+        lbl.setAttribute('y', lpfY - 4);
+        lbl.setAttribute('class', 'axis-label');
+        lbl.setAttribute('fill', 'var(--lpf)');
+        lbl.setAttribute('text-anchor', 'middle');
+        lbl.textContent = (v > 0 ? '+' : '') + v.toFixed(1);
+        fSvg.appendChild(lbl);
+      });
+
+      // Draw spectral lines: original ±f and copies ±f ± n·fs for n = ±1, ±2
+      function drawLine(freq, color, opacity, isOriginal) {
+        if (freq < freqMin || freq > freqMax) return;
+        const fx = freqToX(freq);
+        const stem = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        stem.setAttribute('x1', fx); stem.setAttribute('x2', fx);
+        stem.setAttribute('y1', ampToY(0)); stem.setAttribute('y2', ampToY(0.6));
+        stem.setAttribute('stroke', color);
+        stem.setAttribute('stroke-width', isOriginal ? '2.5' : '1.5');
+        stem.setAttribute('opacity', opacity);
+        fSvg.appendChild(stem);
+        // arrowhead
+        const tri = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+        const y = ampToY(0.6);
+        tri.setAttribute('points', `${fx-4},${y+5} ${fx+4},${y+5} ${fx},${y-2}`);
+        tri.setAttribute('fill', color);
+        tri.setAttribute('opacity', opacity);
+        fSvg.appendChild(tri);
+      }
+
+      const baseFreqs = [f, -f];
+      // Draw copies
+      for (let n = -3; n <= 3; n++) {
+        for (const f0 of baseFreqs) {
+          const fc = f0 + n * fs;
+          if (n === 0) {
+            drawLine(fc, 'var(--orig)', 1, true);
+          } else {
+            drawLine(fc, 'var(--copy)', 0.55, false);
+          }
+        }
+      }
+
+      // After LPF — show alias result emphasized
+      if (Math.abs(fa) > 1e-3) {
+        drawLine(fa, 'var(--alias)', 1, true);
+        drawLine(-fa, 'var(--alias)', 1, true);
+      }
+
+      // ========== STATUS ==========
+      const nyq = fs / 2;
+      const safe = f <= nyq;
+      let html = '';
+      html += `<div class="row"><span class="label">신호 주파수 f</span><span class="num">${f.toFixed(2)} Hz</span></div>`;
+      html += `<div class="row"><span class="label">샘플링 fₛ</span><span class="num">${fs.toFixed(2)} Hz</span></div>`;
+      html += `<div class="row"><span class="label">Nyquist 한계 fₛ/2</span><span class="num">${nyq.toFixed(2)} Hz</span></div>`;
+      html += `<div class="row"><span class="label">알리아스 주파수 f_alias</span><span class="num ${safe ? 'ok' : 'alias'}">${fa.toFixed(2)} Hz</span></div>`;
+      if (safe) {
+        html += `<div class="row" style="margin-top:6px"><span class="num ok">✓ f ≤ fₛ/2 — 폴딩 없음</span></div>`;
+      } else {
+        const k = Math.round(f / fs);
+        html += `<div class="row" style="margin-top:6px"><span class="num alias">⚠ Aliasing: ${f.toFixed(1)} − ${k} · ${fs.toFixed(1)} = ${(f - k*fs).toFixed(2)} Hz로 접힘</span></div>`;
+      }
+      status.innerHTML = html;
+    }
+
+    fel.addEventListener('input', render);
+    fsel.addEventListener('input', render);
+    render();
+  })();
+  </script>
+</body>
+</html>

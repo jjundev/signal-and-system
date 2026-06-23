@@ -1,0 +1,159 @@
+=== PAGE 1 ===
+Signals & Systems
+진도고사 4-2 (종합과제4 발췌 — 연습)
+2026
+본 문제는 종합과제4 발췌 연습용 시험지입니다 (3차 ODE / 샘플링 / 복소극 역변환). 각 문항은 종합과제 원본의 번호·소문항을 그대로 사용하며, 대응
+해설(진도고사4_2_해설.pdf)과 원본 번호 기준 1:1 대응합니다.
+공통 채점 지시. (1) 최소한의 풀이과정 없이는 정답 불인정. (2) 모든 phase 값은 -π ≤ θ < π (또는 ≤ π) 범위로 표기. (3) 증명·plot 문항은 단계/축·크기 표기 없이는 부분점수 불가.
+(4) 배점은 소문항 수 기준 임시 배분이며 실제 시험과 다를 수 있음.
+【문항 목차】
+A. LTI 주파수응답 · 합성곱 · 출력
+[11] (8분, 15점) 3차 미분방정식 LTI 시스템의 주파수응답
+[12] (8분, 15점) 3차 미분방정식 LTI 시스템의 주파수응답
+[10] (8분, 15점) FT 컨볼루션 성질 (주기·비주기 혼합 입력)
+B. Impulse 샘플링 · 복원 · Anti-aliasing
+[27] (20분, 40점) 샘플링/복원 (LPF만)
+[27-1] (20분, 40점) 샘플링/복원 (LPF 이득 Ts)
+C. Laplace 변환 종합
+[36] (8분, 15점) 역 Laplace 변환 (cos+sin 형태)
+[37] (8분, 15점) 역 Laplace 변환 (cos 위상 형태)
+[38] (8분, 15점) 차분 신호의 Laplace 변환
+[44] (8분, 15점) 역 Laplace 변환 (중근)
+총점 185점, 권장 시간 96분
+인쇄 안내. 소문항 (a)/(b)/... 별로 페이지가 분리되며 공통부(제목·intro·그림)는 반복 표시됩니다. 총 18페이지 (양면 권장 9장, 마지막 2면은 추가 풀이 공간).
+
+=== PAGE 2 ===
+[11] (8분, 15점) 3차 미분방정식 LTI 시스템의 주파수응답
+ [11] · / 총 1문항
+Consider the following LTI system as d3y(t)/dt3 + 6 d2y(t)/dt2 + 11 dy(t)/dt + 6 y(t) = 2 dx(t)/dt + 8 x(t). Find
+the frequency response H(ω) of the LTI system, and then find the magnitude and phase responses,
+respectively. (Hint: The output-side polynomial includes a factor of (1 + jω).)
+ +15
+
+=== PAGE 3 ===
+[12] (8분, 15점) 3차 미분방정식 LTI 시스템의 주파수응답
+ [12] · / 총 1문항
+Consider the following LTI system as d3y(t)/dt3 + 6 d2y(t)/dt2 + 11 dy(t)/dt + 6 y(t) = 2 dx(t)/dt + 4 x(t). Find
+the frequency response H(ω) of the LTI system, and then find the magnitude and phase responses,
+respectively. (Hint: The output-side polynomial includes a factor of (1 + jω).)
+ +15
+
+=== PAGE 4 ===
+[10] (8분, 15점) FT 컨볼루션 성질 (주기·비주기 혼합 입력)
+ [10] · / 총 1문항
+Consider an LTI system with the impulse response h(t) = e-t/2u(t) and the input signal x(t) = 4 + 8 cos(t +
+π/4) + 10 cos(3t - π/4) + e-t/2u(t). Find the output signal y(t) of the LTI system to the input signal x(t). [Use
+the FT convolution property.]
+ +15
+
+=== PAGE 5 ===
+[27] (20분, 40점) 샘플링/복원 (LPF만)
+ [27] (a) / 총 4문항
+Consider a signal x(t) with its spectrum X(f) = {1, |f| ≤ 20Hz; 0, otherwise}. Answer the following questions. (Use the ideal low-pass filter (LPF)
+with its frequency response HLPF(f) = {1, |f| ≤ fs/2; 0, otherwise} for reconstruction filtering from its discrete-time samples. fs stands for the
+sampling frequency.)
+(a) Find the minimum sampling frequency fsmin for perfect reconstruction without any information loss from
+its discrete-time samples after sampling of x(t).
+ +10
+
+=== PAGE 6 ===
+[27] (20분, 40점) 샘플링/복원 (LPF만)
+ [27] (b) / 총 4문항
+Consider a signal x(t) with its spectrum X(f) = {1, |f| ≤ 20Hz; 0, otherwise}. Answer the following questions. (Use the ideal low-pass filter (LPF)
+with its frequency response HLPF(f) = {1, |f| ≤ fs/2; 0, otherwise} for reconstruction filtering from its discrete-time samples. fs stands for the
+sampling frequency.)
+(b) Given the sampling frequency fs = 80 Hz, plot the impulse-sampled signal's spectrum X~(f) and the
+reconstructed signal's spectrum X^(f).
+ +10
+
+=== PAGE 7 ===
+[27] (20분, 40점) 샘플링/복원 (LPF만)
+ [27] (c) / 총 4문항
+Consider a signal x(t) with its spectrum X(f) = {1, |f| ≤ 20Hz; 0, otherwise}. Answer the following questions. (Use the ideal low-pass filter (LPF)
+with its frequency response HLPF(f) = {1, |f| ≤ fs/2; 0, otherwise} for reconstruction filtering from its discrete-time samples. fs stands for the
+sampling frequency.)
+(c) Given the sampling frequency fs = 40 Hz, plot the impulse-sampled signal's spectrum X~(f) and the
+reconstructed signal's spectrum X^(f).
+ +10
+
+=== PAGE 8 ===
+[27] (20분, 40점) 샘플링/복원 (LPF만)
+ [27] (d) / 총 4문항
+Consider a signal x(t) with its spectrum X(f) = {1, |f| ≤ 20Hz; 0, otherwise}. Answer the following questions. (Use the ideal low-pass filter (LPF)
+with its frequency response HLPF(f) = {1, |f| ≤ fs/2; 0, otherwise} for reconstruction filtering from its discrete-time samples. fs stands for the
+sampling frequency.)
+(d) Given the sampling frequency fs = 20 Hz, plot the impulse-sampled signal's spectrum X~(f) and the
+reconstructed signal's spectrum X^(f).
+ +10
+
+=== PAGE 9 ===
+[27-1] (20분, 40점) 샘플링/복원 (LPF 이득 Ts)
+ [27-1] (a) / 총 4문항
+Consider a signal x(t) with its spectrum X(f) = {1, |f| ≤ 20Hz; 0, otherwise}. Answer the following questions. (Use the ideal low-pass filter (LPF)
+with its frequency response HLPF(f) = {Ts, |f| ≤ fs/2; 0, otherwise} for reconstruction filtering from its discrete-time samples. fs stands for the
+sampling frequency. Note Ts = 1/fs stand for the sampling interval.)
+(a) Find the minimum sampling frequency fsmin for perfect reconstruction without any information loss from
+its discrete-time samples after sampling of x(t).
+ +10
+
+=== PAGE 10 ===
+[27-1] (20분, 40점) 샘플링/복원 (LPF 이득 Ts)
+ [27-1] (b) / 총 4문항
+Consider a signal x(t) with its spectrum X(f) = {1, |f| ≤ 20Hz; 0, otherwise}. Answer the following questions. (Use the ideal low-pass filter (LPF)
+with its frequency response HLPF(f) = {Ts, |f| ≤ fs/2; 0, otherwise} for reconstruction filtering from its discrete-time samples. fs stands for the
+sampling frequency. Note Ts = 1/fs stand for the sampling interval.)
+(b) Given the sampling frequency fs = 80 Hz, plot the impulse-sampled signal's spectrum X~(f) and the
+reconstructed signal's spectrum X^(f).
+ +10
+
+=== PAGE 11 ===
+[27-1] (20분, 40점) 샘플링/복원 (LPF 이득 Ts)
+ [27-1] (c) / 총 4문항
+Consider a signal x(t) with its spectrum X(f) = {1, |f| ≤ 20Hz; 0, otherwise}. Answer the following questions. (Use the ideal low-pass filter (LPF)
+with its frequency response HLPF(f) = {Ts, |f| ≤ fs/2; 0, otherwise} for reconstruction filtering from its discrete-time samples. fs stands for the
+sampling frequency. Note Ts = 1/fs stand for the sampling interval.)
+(c) Given the sampling frequency fs = 40 Hz, plot the impulse-sampled signal's spectrum X~(f) and the
+reconstructed signal's spectrum X^(f).
+ +10
+
+=== PAGE 12 ===
+[27-1] (20분, 40점) 샘플링/복원 (LPF 이득 Ts)
+ [27-1] (d) / 총 4문항
+Consider a signal x(t) with its spectrum X(f) = {1, |f| ≤ 20Hz; 0, otherwise}. Answer the following questions. (Use the ideal low-pass filter (LPF)
+with its frequency response HLPF(f) = {Ts, |f| ≤ fs/2; 0, otherwise} for reconstruction filtering from its discrete-time samples. fs stands for the
+sampling frequency. Note Ts = 1/fs stand for the sampling interval.)
+(d) Given the sampling frequency fs = 20 Hz, plot the impulse-sampled signal's spectrum X~(f) and the
+reconstructed signal's spectrum X^(f).
+ +10
+
+=== PAGE 13 ===
+[36] (8분, 15점) 역 Laplace 변환 (cos+sin 형태)
+ [36] · / 총 1문항
+Find the inverse Laplace transform of H(s) = (4s+20)/(s2+6s+25) in the form of Ae-αtcos(ω0t)u(t) +
+Be-αtsin(ω0t)u(t).
+ +15
+
+=== PAGE 14 ===
+[37] (8분, 15점) 역 Laplace 변환 (cos 위상 형태)
+ [37] · / 총 1문항
+Find the inverse Laplace transform of H(s) = (4s+20)/(s2+6s+25) in the form of Ae-αtcos(ω0t + θ)u(t).
+ +15
+
+=== PAGE 15 ===
+[38] (8분, 15점) 차분 신호의 Laplace 변환
+ [38] · / 총 1문항
+Given y(t) = x(t) - x(t - t0), express the Laplace transform Y(s) of y(t), with respect to the Laplace transform
+X(s) of x(t).
+ +15
+
+=== PAGE 16 ===
+[44] (8분, 15점) 역 Laplace 변환 (중근)
+ [44] · / 총 1문항
+Find the time-domain signal of the Laplace transform (s+4)/((s2+2s+5)2).
+ +15
+
+=== PAGE 17 ===
+【추가 풀이 공간 — 1】
+
+=== PAGE 18 ===
+【추가 풀이 공간 — 2】

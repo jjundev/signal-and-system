@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pole-Zero Plot in s-plane — Interactive (12주차 2교시)</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --panel-border: #e2e4e8;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --accent: #0066cc;
+    --grid: #d8d8d8;
+    --axis: #333;
+    --pole: #cc3344;
+    --zero: #0066cc;
+    --conj: rgba(170, 170, 170, 0.5);
+    --lhp: rgba(0, 153, 102, 0.10);
+    --rhp: rgba(204, 51, 68, 0.10);
+    --jomega: #ff8800;
+    --ok: #009966;
+    --bad: #cc3344;
+    --warn: #cc8800;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --panel-border: #2a2d35;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --accent: #4cc2ff;
+      --grid: #2c3038;
+      --axis: #c0c0c0;
+      --pole: #ff6b7a;
+      --zero: #4cc2ff;
+      --conj: rgba(140, 140, 140, 0.5);
+      --lhp: rgba(43, 217, 154, 0.10);
+      --rhp: rgba(255, 107, 122, 0.10);
+      --jomega: #ffb14e;
+      --ok: #2bd99a;
+      --bad: #ff6b7a;
+      --warn: #ffb14e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  h1 { font-size: 22px; margin: 0 0 6px 0; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .sub code { background: var(--panel); padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+  .layout {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 880px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .panel h2 {
+    font-size: 14px;
+    margin: 0 0 12px 0;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .control { margin-bottom: 14px; }
+  .control label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+  .control label .val { color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .control input[type=range] { width: 100%; }
+  .preset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .preset button {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .preset button:hover { border-color: var(--accent); }
+  .preset button.active { background: var(--accent); color: white; border-color: var(--accent); }
+  .formula {
+    font-family: "JetBrains Mono", "SF Mono", Consolas, monospace;
+    background: var(--bg);
+    padding: 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.6;
+    overflow-x: auto;
+    border: 1px solid var(--panel-border);
+  }
+  .info-grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 12px;
+    font-size: 12.5px;
+  }
+  .info-grid .k { color: var(--muted); }
+  .info-grid .v { font-variant-numeric: tabular-nums; }
+  .legend { display: flex; gap: 18px; font-size: 12px; margin-top: 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .marker-x { color: var(--pole); font-weight: 700; }
+  .marker-o { color: var(--zero); }
+  svg { display: block; width: 100%; height: auto; }
+  .axis-line { stroke: var(--axis); stroke-width: 1.5; }
+  .grid-line { stroke: var(--grid); stroke-width: 0.5; }
+  .jomega-line { stroke: var(--jomega); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .axis-label { fill: var(--muted); font-size: 11px; font-family: inherit; }
+  .pole-marker { stroke: var(--pole); stroke-width: 2.5; fill: none; }
+  .zero-marker { stroke: var(--zero); stroke-width: 2; fill: none; }
+  .conj-dash { stroke: var(--conj); stroke-width: 1; stroke-dasharray: 3 3; }
+  .pole-label, .zero-label { fill: var(--text); font-size: 11px; font-family: inherit; }
+  .multiplicity { fill: var(--text); font-size: 10px; font-weight: 700; font-family: inherit; }
+  .lhp-shade { fill: var(--lhp); }
+  .rhp-shade { fill: var(--rhp); }
+</style>
+</head>
+<body>
+  <h1>Pole-Zero Plot in s-plane</h1>
+  <div class="sub">출처: <code>12주차_2교시_정리노트.md</code> §7 + slides 6-1a p.36~37 (Fig 12.17)</div>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>s-plane (σ + jω)</h2>
+      <div class="preset" id="preset"></div>
+      <svg id="plot" viewBox="0 0 480 480" aria-label="s-plane pole-zero plot"></svg>
+      <div class="legend">
+        <span><svg width="18" height="18" viewBox="0 0 18 18"><line x1="3" y1="3" x2="15" y2="15" class="pole-marker"/><line x1="15" y1="3" x2="3" y2="15" class="pole-marker"/></svg> Pole (×)</span>
+        <span><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="5" class="zero-marker"/></svg> Zero (○)</span>
+        <span style="color:var(--jomega);">━ ━ jω축</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>F(s) — 인수 형태</h2>
+      <div class="formula" id="formula"></div>
+
+      <h2 style="margin-top:18px;">폴 / 제로 위치</h2>
+      <div class="info-grid" id="poles-info"></div>
+
+      <h2 style="margin-top:18px;">사용자 조정 — 추가 폴/제로</h2>
+      <div class="control">
+        <label>실수 폴 추가 σ <span class="val" id="vUserPole">−2.0</span></label>
+        <input type="range" id="userPole" min="-9" max="9" step="0.1" value="-2">
+      </div>
+      <div class="control">
+        <label>복소 폴 쌍 추가 (α±jβ) — α <span class="val" id="vUserAlpha">−1.5</span></label>
+        <input type="range" id="userAlpha" min="-9" max="9" step="0.1" value="-1.5">
+      </div>
+      <div class="control">
+        <label>복소 폴 쌍 추가 — β <span class="val" id="vUserBeta">3.0</span></label>
+        <input type="range" id="userBeta" min="0" max="9" step="0.1" value="3">
+      </div>
+      <div class="control">
+        <label style="display:flex;align-items:center;gap:8px;">
+          <input type="checkbox" id="showUser"> 사용자 폴 표시
+        </label>
+      </div>
+
+      <h2 style="margin-top:18px;">동특성 진단</h2>
+      <div id="diagnostic" style="font-size:12.5px; line-height:1.6;"></div>
+    </div>
+  </div>
+
+  <script>
+    // Preset systems
+    const PRESETS = [
+      {
+        name: "Fig 12.17",
+        formula: "F(s) = 10(s+5)(s+3-j4)(s+3+j4) / [s(s+10)(s+6-j8)(s+6+j8)]",
+        poles: [
+          { re: 0, im: 0, label: "0" },
+          { re: -10, im: 0, label: "-10" },
+          { re: -6, im: 8, label: "-6+j8" },
+          { re: -6, im: -8, label: "-6-j8" }
+        ],
+        zeros: [
+          { re: -5, im: 0, label: "-5" },
+          { re: -3, im: 4, label: "-3+j4" },
+          { re: -3, im: -4, label: "-3-j4" }
+        ]
+      },
+      {
+        name: "Eq.12.45",
+        formula: "F(s) = 96(s+5)(s+12) / [s(s+8)(s+6)]",
+        poles: [
+          { re: 0, im: 0, label: "0" },
+          { re: -8, im: 0, label: "-8" },
+          { re: -6, im: 0, label: "-6" }
+        ],
+        zeros: [
+          { re: -5, im: 0, label: "-5" },
+          { re: -12, im: 0, label: "-12" }
+        ]
+      },
+      {
+        name: "Eq.12.51",
+        formula: "F(s) = 100(s+3) / [(s+6)(s²+6s+25)]",
+        poles: [
+          { re: -6, im: 0, label: "-6" },
+          { re: -3, im: 4, label: "-3+j4" },
+          { re: -3, im: -4, label: "-3-j4" }
+        ],
+        zeros: [
+          { re: -3, im: 0, label: "-3" }
+        ]
+      },
+      {
+        name: "Eq.12.65 중근",
+        formula: "F(s) = 100(s+25) / [s(s+5)³]",
+        poles: [
+          { re: 0, im: 0, label: "0" },
+          { re: -5, im: 0, label: "-5", mult: 3 }
+        ],
+        zeros: [
+          { re: -25, im: 0, label: "-25" }
+        ]
+      },
+      {
+        name: "Eq.12.75 중복 complex",
+        formula: "F(s) = 768 / (s²+6s+25)²",
+        poles: [
+          { re: -3, im: 4, label: "-3+j4", mult: 2 },
+          { re: -3, im: -4, label: "-3-j4", mult: 2 }
+        ],
+        zeros: []
+      },
+      {
+        name: "RHP 폴 (불안정)",
+        formula: "F(s) = (s+1) / [(s-2)(s²+1)]",
+        poles: [
+          { re: 2, im: 0, label: "+2 (RHP!)" },
+          { re: 0, im: 1, label: "+j1 (jω)" },
+          { re: 0, im: -1, label: "-j1 (jω)" }
+        ],
+        zeros: [
+          { re: -1, im: 0, label: "-1" }
+        ]
+      }
+    ];
+
+    let currentPreset = 0;
+
+    // Render preset buttons
+    const presetEl = document.getElementById("preset");
+    PRESETS.forEach((p, i) => {
+      const b = document.createElement("button");
+      b.textContent = p.name;
+      if (i === 0) b.classList.add("active");
+      b.onclick = () => {
+        currentPreset = i;
+        document.querySelectorAll(".preset button").forEach((x, j) => x.classList.toggle("active", j === i));
+        render();
+      };
+      presetEl.appendChild(b);
+    });
+
+    const userPoleEl = document.getElementById("userPole");
+    const userAlphaEl = document.getElementById("userAlpha");
+    const userBetaEl = document.getElementById("userBeta");
+    const showUserEl = document.getElementById("showUser");
+    const vUserPole = document.getElementById("vUserPole");
+    const vUserAlpha = document.getElementById("vUserAlpha");
+    const vUserBeta = document.getElementById("vUserBeta");
+
+    [userPoleEl, userAlphaEl, userBetaEl, showUserEl].forEach(el => el.addEventListener("input", render));
+
+    function sToScreen(re, im, W, H) {
+      // s-plane: σ in [-12, 4], jω in [-10, 10]
+      const sigMin = -12, sigMax = 4;
+      const wMin = -10, wMax = 10;
+      const x = (re - sigMin) / (sigMax - sigMin) * W;
+      const y = H - (im - wMin) / (wMax - wMin) * H;
+      return { x, y };
+    }
+
+    function fmt(v) {
+      if (Math.abs(v) < 0.05) return "0";
+      return (v >= 0 ? "+" : "") + v.toFixed(1);
+    }
+
+    function render() {
+      const preset = PRESETS[currentPreset];
+      let poles = [...preset.poles];
+      let zeros = [...preset.zeros];
+
+      vUserPole.textContent = parseFloat(userPoleEl.value).toFixed(1);
+      vUserAlpha.textContent = parseFloat(userAlphaEl.value).toFixed(1);
+      vUserBeta.textContent = parseFloat(userBetaEl.value).toFixed(1);
+
+      if (showUserEl.checked) {
+        const up = parseFloat(userPoleEl.value);
+        const ua = parseFloat(userAlphaEl.value);
+        const ub = parseFloat(userBetaEl.value);
+        poles.push({ re: up, im: 0, label: `사용자 σ=${fmt(up)}`, user: true });
+        if (ub > 0.05) {
+          poles.push({ re: ua, im: ub, label: `사용자 ${fmt(ua)}+j${ub.toFixed(1)}`, user: true });
+          poles.push({ re: ua, im: -ub, label: `사용자 ${fmt(ua)}-j${ub.toFixed(1)}`, user: true });
+        }
+      }
+
+      // Draw SVG
+      const svg = document.getElementById("plot");
+      const W = 480, H = 480;
+      const center = sToScreen(0, 0, W, H);
+      let svgContent = "";
+
+      // LHP / RHP shade
+      svgContent += `<rect class="lhp-shade" x="0" y="0" width="${center.x}" height="${H}"/>`;
+      svgContent += `<rect class="rhp-shade" x="${center.x}" y="0" width="${W - center.x}" height="${H}"/>`;
+
+      // Grid lines
+      for (let sig = -12; sig <= 4; sig += 2) {
+        const p = sToScreen(sig, 0, W, H);
+        svgContent += `<line class="grid-line" x1="${p.x}" y1="0" x2="${p.x}" y2="${H}"/>`;
+        if (sig !== 0) svgContent += `<text class="axis-label" x="${p.x}" y="${H - 4}" text-anchor="middle">${sig}</text>`;
+      }
+      for (let w = -10; w <= 10; w += 2) {
+        const p = sToScreen(0, w, W, H);
+        svgContent += `<line class="grid-line" x1="0" y1="${p.y}" x2="${W}" y2="${p.y}"/>`;
+        if (w !== 0) svgContent += `<text class="axis-label" x="6" y="${p.y + 3}">${w > 0 ? "j" + w : "−j" + Math.abs(w)}</text>`;
+      }
+
+      // jω axis (highlight)
+      svgContent += `<line class="jomega-line" x1="${center.x}" y1="0" x2="${center.x}" y2="${H}"/>`;
+      // σ axis
+      svgContent += `<line class="axis-line" x1="0" y1="${center.y}" x2="${W}" y2="${center.y}"/>`;
+
+      svgContent += `<text class="axis-label" x="${W - 12}" y="${center.y - 6}" text-anchor="end" fill="var(--muted)">σ</text>`;
+      svgContent += `<text class="axis-label" x="${center.x + 8}" y="14" fill="var(--jomega)">jω</text>`;
+
+      // Conjugate dashed lines
+      poles.concat(zeros).forEach(p => {
+        if (Math.abs(p.im) > 0.05) {
+          const top = sToScreen(p.re, p.im, W, H);
+          const bot = sToScreen(p.re, -p.im, W, H);
+          svgContent += `<line class="conj-dash" x1="${top.x}" y1="${top.y}" x2="${bot.x}" y2="${bot.y}"/>`;
+        }
+      });
+
+      // Plot poles (X)
+      const r = 7;
+      poles.forEach(p => {
+        const pos = sToScreen(p.re, p.im, W, H);
+        const c = p.user ? "var(--warn)" : "var(--pole)";
+        svgContent += `<line x1="${pos.x - r}" y1="${pos.y - r}" x2="${pos.x + r}" y2="${pos.y + r}" stroke="${c}" stroke-width="2.5"/>`;
+        svgContent += `<line x1="${pos.x + r}" y1="${pos.y - r}" x2="${pos.x - r}" y2="${pos.y + r}" stroke="${c}" stroke-width="2.5"/>`;
+        if (p.mult && p.mult > 1) {
+          svgContent += `<text class="multiplicity" x="${pos.x + r + 4}" y="${pos.y - r + 2}" fill="${c}">${p.mult}×</text>`;
+        }
+        svgContent += `<text class="pole-label" x="${pos.x + 10}" y="${pos.y + r + 14}">${p.label}</text>`;
+      });
+
+      // Plot zeros (O)
+      zeros.forEach(z => {
+        const pos = sToScreen(z.re, z.im, W, H);
+        svgContent += `<circle cx="${pos.x}" cy="${pos.y}" r="${r}" fill="none" stroke="var(--zero)" stroke-width="2"/>`;
+        if (z.mult && z.mult > 1) {
+          svgContent += `<text class="multiplicity" x="${pos.x + r + 4}" y="${pos.y - r + 2}" fill="var(--zero)">${z.mult}×</text>`;
+        }
+        svgContent += `<text class="zero-label" x="${pos.x + 10}" y="${pos.y - r - 2}">${z.label}</text>`;
+      });
+
+      svg.innerHTML = svgContent;
+
+      // Formula
+      document.getElementById("formula").textContent = preset.formula;
+
+      // Pole/Zero info
+      const info = document.getElementById("poles-info");
+      let html = "";
+      poles.forEach((p, i) => {
+        const tag = p.mult && p.mult > 1 ? ` (다중도 ${p.mult})` : "";
+        const u = p.user ? " *사용자*" : "";
+        html += `<div class="k">Pole #${i+1}</div><div class="v">${p.label}${tag}${u}</div>`;
+      });
+      if (zeros.length === 0) {
+        html += `<div class="k">Zero</div><div class="v">(없음)</div>`;
+      } else {
+        zeros.forEach((z, i) => {
+          const tag = z.mult && z.mult > 1 ? ` (다중도 ${z.mult})` : "";
+          html += `<div class="k">Zero #${i+1}</div><div class="v">${z.label}${tag}</div>`;
+        });
+      }
+      info.innerHTML = html;
+
+      // Diagnostic
+      let diag = "<ul style='margin:0;padding-left:18px;'>";
+      const rhpPoles = poles.filter(p => p.re > 0.05);
+      const jomegaPoles = poles.filter(p => Math.abs(p.re) < 0.05 && Math.abs(p.im) > 0.05);
+      const originPole = poles.filter(p => Math.abs(p.re) < 0.05 && Math.abs(p.im) < 0.05);
+      const lhpComplex = poles.filter(p => p.re < -0.05 && Math.abs(p.im) > 0.05);
+      const lhpReal = poles.filter(p => p.re < -0.05 && Math.abs(p.im) < 0.05);
+
+      if (rhpPoles.length > 0) {
+        diag += `<li style="color:var(--bad);"><b>RHP 폴 ${rhpPoles.length}개</b> → 시스템 <b>발산/불안정</b>. Final value 정리 적용 불가.</li>`;
+      } else if (jomegaPoles.length > 0) {
+        diag += `<li style="color:var(--warn);"><b>jω축 폴 ${jomegaPoles.length/2}쌍</b> → <b>정상 진동</b> (감쇠 없음). Final value 적용 불가.</li>`;
+      } else if (originPole.length > 1) {
+        diag += `<li style="color:var(--warn);"><b>원점 다중극</b> → 시간응답에 t, t² 발산. Final value 적용 불가.</li>`;
+      } else {
+        if (originPole.length === 1) diag += `<li style="color:var(--ok);">원점 simple pole → step 응답 (final value 존재).</li>`;
+        if (lhpReal.length > 0) diag += `<li>LHP 실수 폴 ${lhpReal.length}개 → 단조 감쇠 지수 항.</li>`;
+        if (lhpComplex.length > 0) diag += `<li>LHP 복소 쌍 ${lhpComplex.length/2}쌍 → 감쇠 진동 (e<sup>-αt</sup>cos(βt+θ)).</li>`;
+        diag += `<li style="color:var(--ok);"><b>안정 시스템</b> — Final value 정리 사용 가능.</li>`;
+      }
+      diag += "</ul>";
+      document.getElementById("diagnostic").innerHTML = diag;
+    }
+
+    render();
+  </script>
+</body>
+</html>

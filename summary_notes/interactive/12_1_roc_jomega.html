@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROC & jω축 포함 여부 — Interactive (12주차 1교시)</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --panel-border: #e2e4e8;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --accent: #0066cc;
+    --grid: #d8d8d8;
+    --axis: #333;
+    --roc-fill: rgba(0, 153, 102, 0.25);
+    --roc-stroke: #009966;
+    --jomega: #cc3344;
+    --boundary: #ff8800;
+    --signal: #0066cc;
+    --signal-fill: rgba(0, 102, 204, 0.18);
+    --envelope: #cc3344;
+    --ok: #009966;
+    --bad: #cc3344;
+    --warn: #cc8800;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --panel-border: #2a2d35;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --accent: #4cc2ff;
+      --grid: #2c3038;
+      --axis: #c0c0c0;
+      --roc-fill: rgba(0, 220, 140, 0.22);
+      --roc-stroke: #2bd99a;
+      --jomega: #ff6b7a;
+      --boundary: #ffb14e;
+      --signal: #4cc2ff;
+      --signal-fill: rgba(76, 194, 255, 0.18);
+      --envelope: #ff6b7a;
+      --ok: #2bd99a;
+      --bad: #ff6b7a;
+      --warn: #ffb14e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  h1 { font-size: 22px; margin: 0 0 6px 0; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .sub code { background: var(--panel); padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+  .layout {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 880px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .panel h2 {
+    font-size: 14px;
+    margin: 0 0 12px 0;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  .ctrl-row {
+    display: grid;
+    grid-template-columns: 60px 1fr 70px;
+    align-items: center;
+    gap: 10px;
+  }
+  .ctrl-row label { font-size: 13px; color: var(--muted); }
+  .ctrl-row input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .ctrl-row .value { font-family: monospace; font-size: 13px; text-align: right; color: var(--accent); }
+  .status-card {
+    background: var(--bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+  .status-card .row { display: flex; justify-content: space-between; padding: 4px 0; }
+  .status-card .row span:first-child { color: var(--muted); }
+  .status-card .row span:last-child { font-family: monospace; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .badge.ok { background: var(--ok); color: white; }
+  .badge.bad { background: var(--bad); color: white; }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .swatch { width: 14px; height: 14px; border-radius: 2px; border: 1px solid var(--panel-border); }
+  .note {
+    font-size: 12px;
+    color: var(--muted);
+    border-top: 1px solid var(--panel-border);
+    padding-top: 10px;
+    margin-top: 12px;
+    line-height: 1.5;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  text { font-family: monospace; }
+</style>
+</head>
+<body>
+
+<h1>ROC & j𝜔축 포함 여부 시각화</h1>
+<div class="sub">출처: <code>12주차_1교시_정리노트.md</code> §5 (slide 12·13·17)</div>
+
+<div class="layout">
+
+  <!-- 시각화 패널 -->
+  <div class="panel">
+    <h2>시각화</h2>
+
+    <!-- 시간 도메인 -->
+    <svg id="time-svg" viewBox="0 0 500 200" preserveAspectRatio="xMidYMid meet">
+      <!-- 그리드 -->
+      <defs>
+        <pattern id="grid-time" width="50" height="40" patternUnits="userSpaceOnUse">
+          <path d="M 50 0 L 0 0 0 40" fill="none" style="stroke: var(--grid); stroke-width: 0.5;"/>
+        </pattern>
+      </defs>
+      <rect width="500" height="200" fill="url(#grid-time)"/>
+      <!-- 축 -->
+      <line x1="40" y1="100" x2="490" y2="100" style="stroke: var(--axis); stroke-width: 1;"/>
+      <line x1="40" y1="20" x2="40" y2="180" style="stroke: var(--axis); stroke-width: 1;"/>
+      <text x="485" y="115" style="fill: var(--axis); font-size: 11px;" text-anchor="end">t</text>
+      <text x="30" y="25" style="fill: var(--axis); font-size: 11px;" text-anchor="end">x(t)</text>
+      <text x="35" y="115" style="fill: var(--axis); font-size: 10px;" text-anchor="end">0</text>
+      <!-- 신호 곡선 (JS 채움) -->
+      <path id="signal-path" fill="none" style="stroke: var(--signal); stroke-width: 2;"/>
+      <path id="signal-fill" style="fill: var(--signal-fill); stroke: none;"/>
+      <!-- 타이틀 -->
+      <text x="250" y="15" style="fill: var(--muted); font-size: 11px;" text-anchor="middle">x(t) = e^(-bt)·u(t)  ← 시간 도메인</text>
+    </svg>
+
+    <div style="height: 12px;"></div>
+
+    <!-- s-plane -->
+    <svg id="splane-svg" viewBox="0 0 500 320" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <pattern id="grid-s" width="50" height="40" patternUnits="userSpaceOnUse">
+          <path d="M 50 0 L 0 0 0 40" fill="none" style="stroke: var(--grid); stroke-width: 0.5;"/>
+        </pattern>
+        <pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="6" style="stroke: var(--roc-stroke); stroke-width: 1.2;"/>
+        </pattern>
+      </defs>
+      <rect width="500" height="320" fill="url(#grid-s)"/>
+
+      <!-- ROC 영역 (빗금) -->
+      <rect id="roc-rect" y="20" height="280" style="fill: url(#hatch); opacity: 0.85;"/>
+      <line id="roc-boundary" y1="20" y2="300" style="stroke: var(--boundary); stroke-width: 2.5; stroke-dasharray: 6,4;"/>
+
+      <!-- 축 -->
+      <line x1="20" y1="160" x2="490" y2="160" style="stroke: var(--axis); stroke-width: 1.5;"/>
+      <line id="jomega-axis" x1="250" y1="20" x2="250" y2="300" style="stroke: var(--jomega); stroke-width: 2;"/>
+
+      <!-- 축 라벨 -->
+      <text x="485" y="175" style="fill: var(--axis); font-size: 12px;" text-anchor="end">σ = Re{s}</text>
+      <text x="258" y="25" style="fill: var(--jomega); font-size: 12px; font-weight: 600;">jω</text>
+
+      <!-- ROC 경계 라벨 -->
+      <text id="boundary-label" y="315" style="fill: var(--boundary); font-size: 11px; font-weight: 600;" text-anchor="middle">σ = -b</text>
+
+      <!-- pole 표시 -->
+      <g id="pole-marker">
+        <line id="pole-x1" y1="-6" y2="6" style="stroke: var(--text); stroke-width: 2;"/>
+        <line id="pole-x2" y1="-6" y2="6" style="stroke: var(--text); stroke-width: 2;"/>
+      </g>
+
+      <!-- 0 표시 -->
+      <text x="252" y="172" style="fill: var(--axis); font-size: 10px;">0</text>
+
+      <!-- 타이틀 -->
+      <text x="250" y="15" style="fill: var(--muted); font-size: 11px;" text-anchor="middle">s-plane: ROC = {σ &gt; -b}  ─ 빗금 영역, 빨간 j𝜔축, 주황 경계 σ=-b</text>
+    </svg>
+  </div>
+
+  <!-- 상태/설명 패널 -->
+  <div class="panel">
+    <h2>파라미터</h2>
+    <div class="controls">
+      <div class="ctrl-row">
+        <label>b</label>
+        <input id="b-slider" type="range" min="-1.5" max="2" step="0.05" value="0.8">
+        <span class="value" id="b-value">0.80</span>
+      </div>
+    </div>
+
+    <h2>상태 카드</h2>
+    <div class="status-card">
+      <div class="row"><span>신호 x(t)</span><span id="signal-type">decay</span></div>
+      <div class="row"><span>ROC 경계 σ = -b</span><span id="boundary-pos">-0.80</span></div>
+      <div class="row"><span>ROC ⊃ j𝜔축?</span><span id="contains-jomega"><span class="badge ok">YES</span></span></div>
+      <div class="row"><span>FT 존재?</span><span id="ft-exists"><span class="badge ok">YES</span></span></div>
+      <div class="row"><span>X(s) = 1/(s+b)</span><span id="lt-formula">1/(s+0.80)</span></div>
+    </div>
+
+    <h2>설명</h2>
+    <div id="explanation" style="font-size: 13px; line-height: 1.65;">
+      <p style="margin: 0 0 8px 0;"><strong>b &gt; 0</strong> → x(t)가 자체적으로 감쇠 → ROC 경계 σ=-b가 j𝜔축 왼쪽 → ROC가 j𝜔축 <strong>포함</strong> → <strong>FT 존재</strong>.</p>
+      <p style="margin: 0 0 8px 0;"><strong>b &lt; 0</strong> → x(t)가 explode → ROC 경계가 j𝜔축 오른쪽 → ROC가 j𝜔축 <strong>미포함</strong> → <strong>FT 미존재</strong>. 하지만 LT는 σ &gt; -b 범위에서 여전히 정의됨.</p>
+      <p style="margin: 0;"><strong>b = 0</strong> 경계 케이스 → ROC가 우반평면 (열린 영역), j𝜔축 자체는 미포함.</p>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item"><span class="swatch" style="background: var(--signal);"></span> x(t)</div>
+      <div class="legend-item"><span class="swatch" style="background: url(#hatch), var(--roc-fill); border-color: var(--roc-stroke);"></span> ROC</div>
+      <div class="legend-item"><span class="swatch" style="background: var(--jomega);"></span> j𝜔축</div>
+      <div class="legend-item"><span class="swatch" style="background: var(--boundary);"></span> 경계 σ=-b</div>
+    </div>
+
+    <div class="note">
+      <strong>핵심 룰</strong>: x(t)=e^(-bt)u(t) → X(s)=1/(s+b), ROC: Re{s} &gt; -b. ROC가 j𝜔축을 포함하는 조건은 -b &lt; 0, 즉 <strong>b &gt; 0</strong>. 이때만 X(jω) = X(s)|<sub>s=jω</sub> = 1/(jω+b) 로 FT가 LT의 슬라이스로 회복됨.
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const slider = document.getElementById('b-slider');
+  const bValue = document.getElementById('b-value');
+  const signalType = document.getElementById('signal-type');
+  const boundaryPos = document.getElementById('boundary-pos');
+  const containsJomega = document.getElementById('contains-jomega');
+  const ftExists = document.getElementById('ft-exists');
+  const ltFormula = document.getElementById('lt-formula');
+
+  const signalPath = document.getElementById('signal-path');
+  const signalFill = document.getElementById('signal-fill');
+
+  const rocRect = document.getElementById('roc-rect');
+  const rocBoundary = document.getElementById('roc-boundary');
+  const boundaryLabel = document.getElementById('boundary-label');
+  const poleX1 = document.getElementById('pole-x1');
+  const poleX2 = document.getElementById('pole-x2');
+
+  // s-plane scale: σ = -3 to +3 maps to x = 20 to 480, center σ=0 at x=250
+  const sScale = 75; // px per unit
+  const sCx = 250;
+  const sCy = 160;
+
+  // time-domain scale: t = 0 to 4 s, x ∈ [-2, 2]
+  const tXmin = 40, tXmax = 490;
+  const tYmin = 20, tYmax = 180;
+  const tYzero = (tYmin + tYmax) / 2;
+
+  function update() {
+    const b = parseFloat(slider.value);
+    bValue.textContent = b.toFixed(2);
+
+    // ----- 시간 도메인 신호 -----
+    let path = '';
+    let fill = '';
+    const tMax = 4;
+    const samples = 200;
+    const yScale = 60; // px per unit signal value
+    let lastX = tXmin, lastY = tYzero;
+    fill = `M ${tXmin} ${tYzero}`;
+    for (let i = 0; i <= samples; i++) {
+      const t = (i / samples) * tMax;
+      const x = tXmin + (t / tMax) * (tXmax - tXmin);
+      let yVal = Math.exp(-b * t);
+      // clamp explode
+      if (yVal > 2.5) yVal = 2.5;
+      if (yVal < -2.5) yVal = -2.5;
+      const y = tYzero - yVal * yScale;
+      if (i === 0) path = `M ${x} ${y}`;
+      else path += ` L ${x} ${y}`;
+      fill += ` L ${x} ${y}`;
+    }
+    fill += ` L ${tXmax} ${tYzero} Z`;
+    signalPath.setAttribute('d', path);
+    signalFill.setAttribute('d', fill);
+
+    // ----- s-plane ROC -----
+    const negB = -b;
+    const boundaryX = sCx + negB * sScale;
+    const clampedBoundary = Math.max(20, Math.min(490, boundaryX));
+
+    // ROC는 σ > -b. boundary 오른쪽이 ROC.
+    rocRect.setAttribute('x', clampedBoundary);
+    rocRect.setAttribute('width', Math.max(0, 490 - clampedBoundary));
+
+    rocBoundary.setAttribute('x1', clampedBoundary);
+    rocBoundary.setAttribute('x2', clampedBoundary);
+
+    boundaryLabel.setAttribute('x', clampedBoundary);
+    boundaryLabel.textContent = `σ = ${negB.toFixed(2)}`;
+
+    // pole at s = -b
+    poleX1.setAttribute('x1', boundaryX - 6);
+    poleX1.setAttribute('x2', boundaryX + 6);
+    poleX1.setAttribute('y1', sCy - 6);
+    poleX1.setAttribute('y2', sCy + 6);
+    poleX2.setAttribute('x1', boundaryX + 6);
+    poleX2.setAttribute('x2', boundaryX - 6);
+    poleX2.setAttribute('y1', sCy - 6);
+    poleX2.setAttribute('y2', sCy + 6);
+
+    // ----- 상태 카드 -----
+    if (b > 0.01) {
+      signalType.textContent = 'decay (b > 0)';
+    } else if (b < -0.01) {
+      signalType.textContent = 'EXPLODE (b < 0)';
+    } else {
+      signalType.textContent = 'constant (b ≈ 0)';
+    }
+
+    boundaryPos.textContent = negB.toFixed(2);
+
+    // ROC ⊃ jω축  ⇔  -b < 0  ⇔  b > 0 (strict; 경계는 미포함)
+    const containsJw = b > 0.001;
+    if (containsJw) {
+      containsJomega.innerHTML = '<span class="badge ok">YES</span>';
+      ftExists.innerHTML = '<span class="badge ok">YES</span>';
+    } else {
+      containsJomega.innerHTML = '<span class="badge bad">NO</span>';
+      ftExists.innerHTML = '<span class="badge bad">NO</span>';
+    }
+
+    ltFormula.textContent = `1/(s${b >= 0 ? '+' : ''}${b.toFixed(2)})`;
+  }
+
+  slider.addEventListener('input', update);
+  update();
+})();
+</script>
+
+</body>
+</html>

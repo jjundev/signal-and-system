@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이상적 DT LPF 정형 — Interactive</title>
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --bg:#fafafa; --panel:#ffffff; --text:#1a1a1a; --muted:#6a6a6a; --border:#e4e4e4;
+    --accent:#0066cc; --grid:#ececec; --axis:#9aa0a6;
+    --xin:#9aa0a6; --filt:#c47d00; --yout:#1f9c63; --warn:#d23f3f;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0f1115; --panel:#181b22; --text:#e6e6e6; --muted:#9aa0a6; --border:#2a2f3a;
+      --accent:#4cc2ff; --grid:#242a34; --axis:#5b6470;
+      --xin:#6b7280; --filt:#e0a93b; --yout:#36d29a; --warn:#ff6b6b;
+    }
+  }
+  body{margin:0;background:var(--bg);color:var(--text);line-height:1.6;padding:24px;
+    font-family:"Pretendard",-apple-system,"Segoe UI","Apple SD Gothic Neo",sans-serif}
+  h1{font-size:1.4rem;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:.85rem;margin-bottom:18px}
+  .sub code{background:var(--panel);padding:1px 6px;border-radius:5px;border:1px solid var(--border)}
+  .layout{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}
+  @media (max-width:880px){.layout{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px}
+  svg{width:100%;height:auto;display:block}
+  .ctrl{margin-top:16px}
+  .ctrl label{display:flex;justify-content:space-between;font-size:.86rem;font-weight:600;margin-bottom:6px}
+  .ctrl input[type=range]{width:100%;accent-color:var(--accent)}
+  .val{color:var(--accent);font-variant-numeric:tabular-nums}
+  .card h2{font-size:1rem;margin:0 0 10px;border-bottom:1px solid var(--border);padding-bottom:6px}
+  .row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--border);font-size:.9rem}
+  .row b{font-variant-numeric:tabular-nums;color:var(--accent)}
+  .eq{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:9px 11px;margin:12px 0;
+    font-size:.88rem;overflow-x:auto;white-space:nowrap}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;margin-top:10px;color:var(--muted)}
+  .legend i{display:inline-block;width:16px;height:0;border-top-width:3px;border-top-style:solid;vertical-align:middle;margin-right:5px}
+  .note{font-size:.82rem;color:var(--muted);margin-top:12px}
+  .flag{font-size:.84rem;font-weight:600;margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--border)}
+  .grid-line{stroke:var(--grid);stroke-width:1}
+  .axis-line{stroke:var(--axis);stroke-width:1.1}
+  .axis-text{fill:var(--muted);font-size:11px}
+  .curve-x{fill:none;stroke:var(--xin);stroke-width:1.6;stroke-dasharray:4 3}
+  .curve-h{fill:none;stroke:var(--filt);stroke-width:1.8}
+  .curve-y{fill:none;stroke:var(--yout);stroke-width:2.4}
+  .area-y{fill:var(--yout);opacity:.16}
+</style>
+</head>
+<body>
+  <h1>③ 이상적 DT LPF 의 스펙트럼 정형</h1>
+  <div class="sub">출처: <code>15주차_2교시_정리노트.md</code> §4.1 · Y(Ω)=H(Ω)X(Ω)</div>
+
+  <div class="layout">
+    <div class="panel">
+      <svg id="plot" viewBox="0 0 620 360" role="img" aria-label="입력 스펙트럼과 이상적 LPF 통과 결과">
+        <g id="grid"></g>
+        <polygon id="areaY" class="area-y" points=""></polygon>
+        <polyline id="cX" class="curve-x" points=""></polyline>
+        <polyline id="cH" class="curve-h" points=""></polyline>
+        <polyline id="cY" class="curve-y" points=""></polyline>
+      </svg>
+      <div class="legend">
+        <span><i style="border-color:var(--xin);border-top-style:dashed"></i>입력 X(Ω) (2π 주기)</span>
+        <span><i style="border-color:var(--filt)"></i>LPF H(Ω) (|Ω|&lt;B)</span>
+        <span><i style="border-color:var(--yout)"></i>출력 Y=H·X</span>
+      </div>
+      <div class="ctrl">
+        <label>차단주파수 <span class="val">B/π = <span id="vB"></span></span></label>
+        <input id="sB" type="range" min="0.1" max="0.98" step="0.01" value="0.5">
+      </div>
+      <div class="flag" id="flag"></div>
+    </div>
+
+    <div class="panel card">
+      <h2>상태</h2>
+      <div class="row"><span>차단주파수 B/π</span><b id="rB"></b></div>
+      <div class="row"><span>입력 대역폭 (±0.8π)</span><b>고정</b></div>
+      <div class="row"><span>통과된 비율(대략)</span><b id="rPass"></b></div>
+      <div class="eq">Y(Ω) = H(Ω)·X(Ω),  통과대역 |Ω| &lt; B</div>
+      <p style="font-size:.88rem;margin:.4rem 0">이상적 DT LPF 는 <b>2π 주기</b>로 정의되며 <b>B &lt; π</b> 라야 저역통과가 된다. B 밖의 성분은 잘려나간다.</p>
+      <div class="note">★ B↑ → 더 많은 저역 통과, B↓ → 더 많이 차단. 디지털축 B 의 실제 주파수는 B/T (Ω=ωT).</div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  var W=620,H=360, mL=30,mR=16,mT=14,mB=36;
+  var pw=W-mL-mR, ph=H-mT-mB;
+  var xmin=-3, xmax=3, ymax=1.15;
+  var TRI=0.8;  // 입력 삼각형 반폭 (Ω/π)
+  function mx(r){return mL+(r-xmin)/(xmax-xmin)*pw;}
+  function my(y){return mT+(1-y/ymax)*ph;}
+
+  var gGrid=document.getElementById('grid');
+  var cX=document.getElementById('cX');
+  var cH=document.getElementById('cH');
+  var cY=document.getElementById('cY');
+  var areaY=document.getElementById('areaY');
+  var sB=document.getElementById('sB');
+
+  function wrap(r){var x=r;while(x>1)x-=2;while(x<-1)x+=2;return x;}
+  function Xin(r){var w=wrap(r);return Math.max(0,1-Math.abs(w)/TRI);}
+  function Hlpf(r,B){return Math.abs(wrap(r))<B?1:0;}
+  function svg(t){return document.createElementNS('http://www.w3.org/2000/svg',t);}
+
+  function drawGrid(){
+    gGrid.textContent='';
+    var i,ln,tx;
+    for(i=xmin;i<=xmax;i++){
+      ln=svg('line');ln.setAttribute('class','grid-line');
+      ln.setAttribute('x1',mx(i));ln.setAttribute('y1',mT);ln.setAttribute('x2',mx(i));ln.setAttribute('y2',mT+ph);gGrid.appendChild(ln);
+      tx=svg('text');tx.setAttribute('class','axis-text');tx.setAttribute('x',mx(i));tx.setAttribute('y',mT+ph+16);tx.setAttribute('text-anchor','middle');tx.textContent=(i===0?'0':i);gGrid.appendChild(tx);
+    }
+    var ax=svg('line');ax.setAttribute('class','axis-line');ax.setAttribute('x1',mL);ax.setAttribute('y1',mT+ph);ax.setAttribute('x2',mL+pw);ax.setAttribute('y2',mT+ph);gGrid.appendChild(ax);
+    var xl=svg('text');xl.setAttribute('class','axis-text');xl.setAttribute('x',mL+pw);xl.setAttribute('y',mT+ph+30);xl.setAttribute('text-anchor','end');xl.textContent='Ω/π  (디지털 주파수)';gGrid.appendChild(xl);
+  }
+
+  function update(){
+    var B=parseFloat(sB.value);              // B/π
+    var Npt=900, pX='', pH='', pY='', poly='', i, r;
+    poly=mx(xmin).toFixed(1)+','+my(0).toFixed(1)+' ';
+    for(i=0;i<=Npt;i++){
+      r=xmin+(xmax-xmin)*i/Npt;
+      var xv=Xin(r), yv=xv*Hlpf(r,B);
+      pX+=mx(r).toFixed(1)+','+my(xv).toFixed(1)+' ';
+      pH+=mx(r).toFixed(1)+','+my(Hlpf(r,B)).toFixed(1)+' ';
+      pY+=mx(r).toFixed(1)+','+my(yv).toFixed(1)+' ';
+      poly+=mx(r).toFixed(1)+','+my(yv).toFixed(1)+' ';
+    }
+    poly+=mx(xmax).toFixed(1)+','+my(0).toFixed(1);
+    cX.setAttribute('points',pX);
+    cH.setAttribute('points',pH);
+    cY.setAttribute('points',pY);
+    areaY.setAttribute('points',poly);
+    // passed fraction (area of Y / area of X within one period)
+    var aY=0,aX=0,M=600,rr;
+    for(i=0;i<M;i++){rr=-1+2*i/M; aX+=Xin(rr); aY+=Xin(rr)*Hlpf(rr,B);}
+    var frac=aX>0?aY/aX:0;
+    document.getElementById('vB').textContent=B.toFixed(2);
+    document.getElementById('rB').textContent=B.toFixed(2);
+    document.getElementById('rPass').textContent=(frac*100).toFixed(0)+'%';
+    var flag=document.getElementById('flag');
+    if(B>=TRI){flag.style.color='var(--yout)';flag.textContent='✓ B ≥ 입력 대역폭 → 신호 전체 통과(왜곡 없음). B < π 이므로 LPF 로 유효.';}
+    else if(B>=0.3){flag.style.color='var(--text)';flag.textContent='B < 입력 대역폭 → 고역 성분이 잘림(삼각형 가장자리 손실).';}
+    else{flag.style.color='var(--warn)';flag.textContent='⚠ B 가 매우 작음 → 저역만 남고 대부분 차단.';}
+  }
+
+  sB.addEventListener('input',update);
+  drawGrid(); update();
+})();
+</script>
+</body>
+</html>

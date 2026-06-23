@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>양방 지수 e^(-a|t|) ↔ 2a/(a²+ω²)</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --border: #e2e2e2;
+    --accent: #0066cc;
+    --time: #cf3a3a;
+    --mag: #2a6fdb;
+    --phase: #009688;
+    --width: #ff8800;
+    --axis: #888;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --border: #2a2e36;
+      --accent: #4cc2ff;
+      --time: #ff6b6b;
+      --mag: #6fb1ff;
+      --phase: #4ddbcc;
+      --width: #ffb547;
+      --axis: #6a7180;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { padding: 24px; max-width: 1280px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 700; }
+  .sub { color: var(--muted); margin-bottom: 18px; font-size: 13px; }
+  .sub code { background: var(--panel); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); }
+  .layout { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px;
+  }
+  .panel h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+  svg { display: block; width: 100%; height: auto; }
+  .control-row {
+    display: flex; align-items: center; gap: 10px;
+    margin: 10px 0; font-size: 13px;
+  }
+  .control-row label { flex: 0 0 110px; color: var(--muted); }
+  .control-row input[type=range] { flex: 1; }
+  .control-row .val {
+    flex: 0 0 80px; text-align: right;
+    font-variant-numeric: tabular-nums; font-weight: 600;
+  }
+  .formula {
+    font-family: "Consolas", "Menlo", monospace;
+    background: var(--bg); padding: 8px 10px;
+    border-radius: 6px; border: 1px solid var(--border);
+    font-size: 12.5px; margin: 8px 0; line-height: 1.5;
+  }
+  .status-card {
+    margin-top: 12px; padding: 12px;
+    border-radius: 8px; border: 1px solid var(--border);
+    font-size: 13px; line-height: 1.6;
+  }
+  .status-card .row {
+    display: flex; justify-content: space-between;
+    align-items: baseline; margin: 2px 0;
+  }
+  .status-card .row .label { color: var(--muted); }
+  .status-card .row .num {
+    font-variant-numeric: tabular-nums; font-weight: 700;
+  }
+  .status-card .row .num.t { color: var(--time); }
+  .status-card .row .num.f { color: var(--mag); }
+  .status-card .row .num.w { color: var(--width); }
+  .status-card .verdict {
+    margin-top: 8px; padding: 6px 8px;
+    border-radius: 5px; text-align: center; font-weight: 700;
+    background: rgba(76, 175, 80, 0.2); color: var(--phase);
+  }
+  .preset {
+    display: inline-block; padding: 4px 10px;
+    margin: 2px; border-radius: 5px;
+    background: var(--bg); border: 1px solid var(--border);
+    cursor: pointer; font-size: 12px;
+  }
+  .preset:hover { background: var(--accent); color: white; border-color: var(--accent); }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .axis-label { font-size: 11px; fill: var(--muted); }
+  text { fill: var(--text); font-family: inherit; }
+</style>
+</head>
+<body>
+  <h1>양방 지수 e^(-a|t|) ↔ 2a/(a²+ω²) — 짝 대칭 → 실수값 스펙트럼</h1>
+  <div class="sub">
+    출처: <code>8주차_2교시_정리노트.md</code> §3 · 슬라이드 p.29~30 · 좌우 대칭 신호의 FT는 실수
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="panel" style="margin-bottom: 12px;">
+        <h2>① 시간 영역 — y(t) = e^(-a|t|) (좌우 대칭)</h2>
+        <svg id="timeSvg" viewBox="0 0 720 170" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <div class="panel" style="margin-bottom: 12px;">
+        <h2>② Y(ω) = 2a/(a²+ω²) — 실수값 (좌우 대칭)</h2>
+        <svg id="magSvg" viewBox="0 0 720 170" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <div class="panel">
+        <h2>③ ∠Y(ω) = 0 — 전 구간 0 (실수이므로)</h2>
+        <svg id="phaseSvg" viewBox="0 0 720 130" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>제어 &amp; 상태</h2>
+
+      <div class="control-row">
+        <label>감쇠율 a</label>
+        <input id="a" type="range" min="0.5" max="5" step="0.1" value="1">
+        <span class="val" id="aval"></span>
+      </div>
+
+      <div style="margin: 8px 0;">
+        <strong style="font-size: 12px; color: var(--muted);">슬라이드 프리셋:</strong><br>
+        <span class="preset" data-a="1">a = 1</span>
+        <span class="preset" data-a="2">a = 2</span>
+        <span class="preset" data-a="3">a = 3</span>
+      </div>
+
+      <div class="status-card" id="status"></div>
+
+      <div class="formula">
+        y(t) = e^(-a|t|),  a &gt; 0<br>
+        Y(ω) = 2a/(a² + ω²)<br><br>
+        <strong>짝 대칭 → 실수 FT</strong><br>
+        y(t) = y(-t)  →  Y(ω) ∈ ℝ<br>
+        ∠Y(ω) = 0 (음수 영역 없음)
+      </div>
+
+      <div style="margin-top: 12px; font-size: 12.5px; color: var(--muted); line-height: 1.6;">
+        <strong>관찰 포인트</strong><br>
+        ① 시간 영역에서 양쪽으로 대칭 감쇠 — 짝(even) 함수.<br>
+        ② FT가 음수가 되지 않음 → magnitude = function value, phase = 0.<br>
+        ③ a ↑ → 시간 폭 ↓ ⇄ 주파수 폭 ↑ (역수 관계).<br>
+        ④ Ex 1의 단방 지수와 달리 phase 0 — Hermitian + 짝 대칭 결합.
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function() {
+    const tSvg = document.getElementById('timeSvg');
+    const mSvg = document.getElementById('magSvg');
+    const pSvg = document.getElementById('phaseSvg');
+    const aEl = document.getElementById('a');
+    const aval = document.getElementById('aval');
+    const status = document.getElementById('status');
+
+    const W = 720;
+    const padL = 50, padR = 20, padT = 18, padB = 30;
+
+    // Time
+    const tH = 170;
+    const tPlotH = tH - padT - padB;
+    const tMin = -4, tMax = 4;
+    const tYMax = 1.2;
+    function tToX(t) { return padL + (t - tMin) / (tMax - tMin) * (W - padL - padR); }
+    function tYToY(y) { return padT + tPlotH - y / tYMax * tPlotH * 0.85; }
+
+    // Mag
+    const mH = 170;
+    const mPlotH = mH - padT - padB;
+    const wMin = -4*Math.PI, wMax = 4*Math.PI;
+    function wToX(w) { return padL + (w - wMin) / (wMax - wMin) * (W - padL - padR); }
+    function mYToY(y, ymax) { return padT + mPlotH - y / ymax * mPlotH * 0.85; }
+
+    // Phase
+    const pH = 130;
+    const pPlotH = pH - padT - padB;
+    function pYToY(y) {
+      const ymax = Math.PI/4;
+      const y0 = padT + pPlotH / 2;
+      return y0 - y / ymax * pPlotH * 0.4;
+    }
+
+    function setupTimeAxis(svg) {
+      const y0 = tYToY(0);
+      const ax = document.createElementNS('http://www.w3.org/2000/svg','line');
+      ax.setAttribute('x1', padL); ax.setAttribute('x2', W - padR);
+      ax.setAttribute('y1', y0); ax.setAttribute('y2', y0);
+      ax.setAttribute('class', 'axis-line');
+      svg.appendChild(ax);
+      for (let t = -4; t <= 4; t += 1) {
+        const xv = tToX(t);
+        const tk = document.createElementNS('http://www.w3.org/2000/svg','line');
+        tk.setAttribute('x1', xv); tk.setAttribute('x2', xv);
+        tk.setAttribute('y1', y0 - 3); tk.setAttribute('y2', y0 + 3);
+        tk.setAttribute('class', 'axis-line');
+        svg.appendChild(tk);
+        if (t !== 0) {
+          const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+          lbl.setAttribute('x', xv); lbl.setAttribute('y', y0 + 14);
+          lbl.setAttribute('class', 'axis-label');
+          lbl.setAttribute('text-anchor', 'middle');
+          lbl.textContent = t;
+          svg.appendChild(lbl);
+        }
+      }
+      const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+      lbl.setAttribute('x', W - padR); lbl.setAttribute('y', y0 + 24);
+      lbl.setAttribute('class', 'axis-label');
+      lbl.setAttribute('text-anchor', 'end');
+      lbl.textContent = 't';
+      svg.appendChild(lbl);
+    }
+
+    function setupWAxis(svg, yMid) {
+      const ax = document.createElementNS('http://www.w3.org/2000/svg','line');
+      ax.setAttribute('x1', padL); ax.setAttribute('x2', W - padR);
+      ax.setAttribute('y1', yMid); ax.setAttribute('y2', yMid);
+      ax.setAttribute('class', 'axis-line');
+      svg.appendChild(ax);
+      const ticks = [-4*Math.PI, -2*Math.PI, 0, 2*Math.PI, 4*Math.PI];
+      const labels = ['−4π', '−2π', '0', '2π', '4π'];
+      for (let i = 0; i < ticks.length; i++) {
+        const xv = wToX(ticks[i]);
+        const tk = document.createElementNS('http://www.w3.org/2000/svg','line');
+        tk.setAttribute('x1', xv); tk.setAttribute('x2', xv);
+        tk.setAttribute('y1', yMid - 3); tk.setAttribute('y2', yMid + 3);
+        tk.setAttribute('class', 'axis-line');
+        svg.appendChild(tk);
+        const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+        lbl.setAttribute('x', xv); lbl.setAttribute('y', yMid + 14);
+        lbl.setAttribute('class', 'axis-label');
+        lbl.setAttribute('text-anchor', 'middle');
+        lbl.textContent = labels[i];
+        svg.appendChild(lbl);
+      }
+      const lbl2 = document.createElementNS('http://www.w3.org/2000/svg','text');
+      lbl2.setAttribute('x', W - padR); lbl2.setAttribute('y', yMid + 24);
+      lbl2.setAttribute('class', 'axis-label');
+      lbl2.setAttribute('text-anchor', 'end');
+      lbl2.textContent = 'ω';
+      svg.appendChild(lbl2);
+    }
+
+    function render() {
+      const a = parseFloat(aEl.value);
+      aval.textContent = a.toFixed(2);
+      const tau = 1/a;
+      const magMax = 2/a;  // Y(0) = 2a/a² = 2/a
+
+      // ===== TIME =====
+      while (tSvg.firstChild) tSvg.removeChild(tSvg.firstChild);
+      setupTimeAxis(tSvg);
+      const N = 600;
+      const tPts = [];
+      for (let i = 0; i < N; i++) {
+        const t = tMin + (tMax - tMin) * i / (N - 1);
+        const y = Math.exp(-a * Math.abs(t));
+        tPts.push(tToX(t) + ',' + tYToY(y));
+      }
+      const tp = document.createElementNS('http://www.w3.org/2000/svg','polyline');
+      tp.setAttribute('points', tPts.join(' '));
+      tp.setAttribute('fill', 'none');
+      tp.setAttribute('stroke', 'var(--time)');
+      tp.setAttribute('stroke-width', '2.2');
+      tSvg.appendChild(tp);
+      // 1/e width marker (both sides)
+      const yL = tYToY(1/Math.E);
+      const tx1 = tToX(-tau), tx2 = tToX(tau);
+      const ln = document.createElementNS('http://www.w3.org/2000/svg','line');
+      ln.setAttribute('x1', tx1); ln.setAttribute('x2', tx2);
+      ln.setAttribute('y1', yL); ln.setAttribute('y2', yL);
+      ln.setAttribute('stroke', 'var(--width)');
+      ln.setAttribute('stroke-width', '1.5');
+      ln.setAttribute('stroke-dasharray', '4 2');
+      tSvg.appendChild(ln);
+      const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+      txt.setAttribute('x', (tx1+tx2)/2); txt.setAttribute('y', yL - 4);
+      txt.setAttribute('class', 'axis-label');
+      txt.setAttribute('fill', 'var(--width)');
+      txt.setAttribute('text-anchor', 'middle');
+      txt.textContent = `2/a = ${(2*tau).toFixed(3)}`;
+      tSvg.appendChild(txt);
+
+      // ===== MAG =====
+      while (mSvg.firstChild) mSvg.removeChild(mSvg.firstChild);
+      const yMid = padT + mPlotH;
+      setupWAxis(mSvg, yMid);
+      const mPts = [];
+      for (let i = 0; i < N; i++) {
+        const w = wMin + (wMax - wMin) * i / (N - 1);
+        const v = (2*a) / (a*a + w*w);
+        mPts.push(wToX(w) + ',' + mYToY(v, magMax * 1.1));
+      }
+      const mp = document.createElementNS('http://www.w3.org/2000/svg','polyline');
+      mp.setAttribute('points', mPts.join(' '));
+      mp.setAttribute('fill', 'none');
+      mp.setAttribute('stroke', 'var(--mag)');
+      mp.setAttribute('stroke-width', '2.2');
+      mSvg.appendChild(mp);
+      // Half max at ω = ±a
+      const half = magMax / 2;
+      const halfY = mYToY(half, magMax * 1.1);
+      const m1 = wToX(-a), m2 = wToX(a);
+      const ln2 = document.createElementNS('http://www.w3.org/2000/svg','line');
+      ln2.setAttribute('x1', m1); ln2.setAttribute('x2', m2);
+      ln2.setAttribute('y1', halfY); ln2.setAttribute('y2', halfY);
+      ln2.setAttribute('stroke', 'var(--width)');
+      ln2.setAttribute('stroke-width', '1.5');
+      ln2.setAttribute('stroke-dasharray', '4 2');
+      mSvg.appendChild(ln2);
+      const txt2 = document.createElementNS('http://www.w3.org/2000/svg','text');
+      txt2.setAttribute('x', (m1+m2)/2); txt2.setAttribute('y', halfY - 4);
+      txt2.setAttribute('class', 'axis-label');
+      txt2.setAttribute('fill', 'var(--width)');
+      txt2.setAttribute('text-anchor', 'middle');
+      txt2.textContent = `half-max 폭 2a = ${(2*a).toFixed(2)}`;
+      mSvg.appendChild(txt2);
+      // Peak label
+      const peakY = mYToY(magMax, magMax * 1.1);
+      const ptxt = document.createElementNS('http://www.w3.org/2000/svg','text');
+      ptxt.setAttribute('x', wToX(0) + 6); ptxt.setAttribute('y', peakY - 4);
+      ptxt.setAttribute('class', 'axis-label');
+      ptxt.setAttribute('fill', 'var(--mag)');
+      ptxt.setAttribute('font-weight', '700');
+      ptxt.textContent = `Y(0) = 2/a = ${magMax.toFixed(3)}`;
+      mSvg.appendChild(ptxt);
+
+      // ===== PHASE =====
+      while (pSvg.firstChild) pSvg.removeChild(pSvg.firstChild);
+      const yMidP = padT + pPlotH / 2;
+      setupWAxis(pSvg, yMidP);
+      // Phase = 0 line
+      const phaseLine = document.createElementNS('http://www.w3.org/2000/svg','line');
+      phaseLine.setAttribute('x1', padL); phaseLine.setAttribute('x2', W - padR);
+      phaseLine.setAttribute('y1', pYToY(0)); phaseLine.setAttribute('y2', pYToY(0));
+      phaseLine.setAttribute('stroke', 'var(--phase)');
+      phaseLine.setAttribute('stroke-width', '3');
+      pSvg.appendChild(phaseLine);
+      const pTxt = document.createElementNS('http://www.w3.org/2000/svg','text');
+      pTxt.setAttribute('x', wToX(0)); pTxt.setAttribute('y', pYToY(0) - 8);
+      pTxt.setAttribute('class', 'axis-label');
+      pTxt.setAttribute('fill', 'var(--phase)');
+      pTxt.setAttribute('font-weight', '700');
+      pTxt.setAttribute('text-anchor', 'middle');
+      pTxt.textContent = '∠Y(ω) = 0  (모든 ω에서)';
+      pSvg.appendChild(pTxt);
+
+      // ===== STATUS =====
+      let h = '';
+      h += `<div class="row"><span class="label">감쇠율 a</span><span class="num">${a.toFixed(2)}</span></div>`;
+      h += `<div class="row"><span class="label">시간 상수 τ = 1/a</span><span class="num t">${tau.toFixed(3)}</span></div>`;
+      h += `<div class="row"><span class="label">Y(0) = 2/a (피크)</span><span class="num f">${magMax.toFixed(3)}</span></div>`;
+      h += `<div class="row"><span class="label">Half-max 폭 2a</span><span class="num w">${(2*a).toFixed(2)}</span></div>`;
+      h += `<div class="row" style="margin-top: 6px;"><span class="label">τ × a 검증</span><span class="num">${(tau*a).toFixed(3)} (= 1)</span></div>`;
+      h += `<div class="verdict">✓ 짝 대칭 → ∠Y(ω) = 0 전 구간</div>`;
+      status.innerHTML = h;
+    }
+
+    aEl.addEventListener('input', render);
+    document.querySelectorAll('.preset').forEach(btn => {
+      btn.addEventListener('click', e => {
+        aEl.value = e.currentTarget.getAttribute('data-a');
+        render();
+      });
+    });
+    render();
+  })();
+  </script>
+</body>
+</html>

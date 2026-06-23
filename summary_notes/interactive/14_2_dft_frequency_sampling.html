@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DTFT → DFT 주파수 샘플링 — Interactive</title>
+<style>
+  :root {
+    --bg:#fafafa; --panel:#ffffff; --text:#1a1a1a; --muted:#6a6a6a;
+    --accent:#0066cc; --border:#e2e2e2; --axis:#888888;
+    --dtft:#0066cc; --dft:#d6336c; --data:#cc6600; --pad:#9aa0a6; --grid:#dddddd; --hi:#128a5b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#0f1115; --panel:#181b22; --text:#e6e6e6; --muted:#9aa0a6;
+      --accent:#4cc2ff; --border:#2a2f3a; --axis:#6b7280;
+      --dtft:#4cc2ff; --dft:#ff6b9d; --data:#ffa94d; --pad:#5b6573; --grid:#262b35; --hi:#5bd6a0;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px;background:var(--bg);color:var(--text);
+    font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo",sans-serif;line-height:1.55;}
+  h1{font-size:1.35rem;margin:0 0 4px;}
+  .sub{color:var(--muted);font-size:.86rem;margin-bottom:18px;}
+  .sub code{background:var(--border);padding:1px 6px;border-radius:4px;}
+  .layout{display:grid;grid-template-columns:1.4fr 1fr;gap:18px;align-items:start;}
+  @media (max-width:880px){.layout{grid-template-columns:1fr;}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px 18px;}
+  .panel h2{font-size:.95rem;margin:0 0 10px;}
+  svg{width:100%;height:auto;display:block;}
+  .ctl{margin:14px 0 4px;}
+  .ctl label{display:flex;justify-content:space-between;font-size:.85rem;margin-bottom:6px;}
+  .ctl .val{color:var(--accent);font-variant-numeric:tabular-nums;font-weight:600;}
+  input[type=range]{width:100%;accent-color:var(--accent);}
+  .card{font-size:.88rem;}
+  .card .row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--border);}
+  .card .row:last-child{border-bottom:none;}
+  .card .k{color:var(--muted);} .card .v{font-variant-numeric:tabular-nums;font-weight:600;}
+  .tag{margin-top:12px;padding:10px 12px;border-radius:8px;font-size:.86rem;font-weight:600;
+    background:color-mix(in srgb,var(--hi) 16%,transparent);color:var(--hi);}
+  .legend{font-size:.78rem;color:var(--muted);margin-top:8px;}
+  .legend b{color:var(--dtft);} .legend i{color:var(--dft);font-style:normal;}
+  .note{font-size:.8rem;color:var(--muted);margin-top:12px;}
+  .axisline{stroke:var(--axis);stroke-width:1.2;} .grid{stroke:var(--grid);stroke-width:1;}
+  .tick{stroke:var(--axis);stroke-width:1;} .ticktxt{fill:var(--muted);font-size:11px;}
+  .plabel{fill:var(--text);font-size:12px;font-weight:600;}
+  .dtftcurve{fill:none;stroke:var(--dtft);stroke-width:2.2;}
+  .dftstem{stroke:var(--dft);stroke-width:1.6;} .dftdot{fill:var(--dft);}
+  .datastem{stroke:var(--data);stroke-width:2.2;} .datadot{fill:var(--data);}
+  .padstem{stroke:var(--pad);stroke-width:1.6;stroke-dasharray:2 2;} .paddot{fill:var(--pad);}
+</style>
+</head>
+<body>
+  <h1>DTFT → DFT 주파수 샘플링</h1>
+  <div class="sub">출처: <code>14주차_2교시_정리노트.md</code> §6 &nbsp;|&nbsp; 신호 x[n]=0.7ⁿ (n=0…7, L=8) &nbsp;|&nbsp; X[k]=X(Ω)|<sub>Ω=2πk/N</sub></div>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>시간 영역 (데이터 L=8 + zero-padding) &nbsp;→&nbsp; |X(Ω)| 와 DFT 샘플 X[k]</h2>
+      <svg id="timePlot" viewBox="0 0 580 120" role="img" aria-label="시간 영역"></svg>
+      <svg id="freqPlot" viewBox="0 0 580 250" role="img" aria-label="DTFT와 DFT"></svg>
+      <div class="legend"><b>━ 연속 DTFT |X(Ω)|</b> (길이-8 신호의 DTFT, 고정) &nbsp;|&nbsp; <i>● DFT 샘플 X[k]</i> (Ω_k=2πk/N) &nbsp;|&nbsp; <span style="color:var(--data)">▮ 데이터</span> · <span style="color:var(--pad)">▯ zero-pad</span></div>
+    </div>
+    <div class="panel">
+      <h2>제어 & 상태</h2>
+      <div class="ctl">
+        <label><span>DFT 길이 N (= 주파수 점 수)</span><span class="val" id="nval">8</span></label>
+        <input id="n" type="range" min="8" max="48" step="1" value="8">
+      </div>
+      <div class="card" style="margin-top:8px">
+        <div class="row"><span class="k">데이터 수 L (고정)</span><span class="v">8</span></div>
+        <div class="row"><span class="k">DFT 점 수 N (= M)</span><span class="v" id="ncard">8</span></div>
+        <div class="row"><span class="k">zero-padding (N−L)</span><span class="v" id="zp">0</span></div>
+        <div class="row"><span class="k">주파수 간격 2π/N</span><span class="v" id="sp">0.25π</span></div>
+        <div class="row"><span class="k">2의 거듭제곱? (FFT)</span><span class="v" id="pow2">예 (8=2³)</span></div>
+      </div>
+      <div class="tag" id="tag">N = L = 8 : zero-padding 없음. DFT가 DTFT를 가장 성기게 샘플.</div>
+      <div class="note">N을 키우면(= zero-padding) DFT 점이 <b>같은 연속 DTFT</b>를 더 촘촘히 찍을 뿐, 새 정보가 생기지는 않는다(보간 효과). FFT는 N이 2의 거듭제곱(8,16,32…)일 때 쓸 수 있다.</div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const NS="http://www.w3.org/2000/svg";
+  const n=document.getElementById('n');
+  const freqPlot=document.getElementById('freqPlot');
+  const timePlot=document.getElementById('timePlot');
+  const PI=Math.PI, L=8, a=0.7;
+  function el(t,at,tx){const e=document.createElementNS(NS,t);for(const k in at)e.setAttribute(k,at[k]);if(tx!=null)e.textContent=tx;return e;}
+  // |X(Ω)| of x[n]=a^n, n=0..L-1 :  |1 - a^L e^{-jLΩ}| / |1 - a e^{-jΩ}|
+  function mag(Om){
+    const aL=Math.pow(a,L);
+    const numRe=1-aL*Math.cos(L*Om), numIm=aL*Math.sin(L*Om);
+    const denRe=1-a*Math.cos(Om), denIm=a*Math.sin(Om);
+    const num=Math.hypot(numRe,numIm), den=Math.hypot(denRe,denIm);
+    return num/den;
+  }
+  const W=580, PADL=42, PADR=16, plotW=W-PADL-PADR;
+  const YMAX=(1-Math.pow(a,L))/(1-a)*1.06; // |X(0)| = (1-a^L)/(1-a)
+
+  function renderFreq(N){
+    while(freqPlot.firstChild)freqPlot.removeChild(freqPlot.firstChild);
+    const H=250, top=16, base=H-30, plotH=base-top;
+    const xOf=Om=>PADL+Om/(2*PI)*plotW;
+    const yOf=v=>base-(v/YMAX)*plotH;
+    // grid
+    for(let g=0;g<=Math.floor(YMAX);g++){freqPlot.appendChild(el('line',{x1:PADL,y1:yOf(g),x2:W-PADR,y2:yOf(g),class:'grid'}));
+      freqPlot.appendChild(el('text',{x:PADL-6,y:yOf(g)+3,class:'ticktxt','text-anchor':'end'},g));}
+    freqPlot.appendChild(el('line',{x1:PADL,y1:base,x2:W-PADR,y2:base,class:'axisline'}));
+    // ticks 0, π/2, π, 3π/2, 2π
+    const tk=[[0,'0'],[PI/2,'π/2'],[PI,'π'],[3*PI/2,'3π/2'],[2*PI,'2π']];
+    tk.forEach(([Om,lab])=>{freqPlot.appendChild(el('line',{x1:xOf(Om),y1:base-3,x2:xOf(Om),y2:base+3,class:'tick'}));
+      freqPlot.appendChild(el('text',{x:xOf(Om),y:base+15,class:'ticktxt','text-anchor':'middle'},lab));});
+    freqPlot.appendChild(el('text',{x:W-PADR,y:base+15,class:'ticktxt','text-anchor':'end'},'Ω'));
+    freqPlot.appendChild(el('text',{x:PADL,y:top-2,class:'plabel'},'|X(Ω)|  와  DFT 샘플 X[k]'));
+    // continuous DTFT curve
+    let d='';const Npts=600;
+    for(let i=0;i<=Npts;i++){const Om=2*PI*i/Npts;d+=(i===0?'M':'L')+xOf(Om).toFixed(1)+' '+yOf(mag(Om)).toFixed(1)+' ';}
+    freqPlot.appendChild(el('path',{d:d,class:'dtftcurve'}));
+    // DFT samples at Ω_k = 2π k / N, k=0..N-1
+    for(let k=0;k<N;k++){
+      const Om=2*PI*k/N; const v=mag(Om); const x=xOf(Om), y=yOf(v);
+      freqPlot.appendChild(el('line',{x1:x,y1:base,x2:x,y2:y,class:'dftstem'}));
+      freqPlot.appendChild(el('circle',{cx:x,cy:y,r:2.8,class:'dftdot'}));
+    }
+  }
+  function renderTime(N){
+    while(timePlot.firstChild)timePlot.removeChild(timePlot.firstChild);
+    const H=120, base=H-22, top=14, hi=base-top-6;
+    const slots=Math.max(N,8);
+    const dx=plotW/slots;
+    timePlot.appendChild(el('line',{x1:PADL,y1:base,x2:W-PADR,y2:base,class:'axisline'}));
+    timePlot.appendChild(el('text',{x:PADL,y:top,class:'plabel'},'x[n] (데이터 0.7ⁿ) + zero-padding'));
+    const maxv=1;
+    for(let i=0;i<N;i++){
+      const x=PADL+ (i+0.5)*dx;
+      if(i<L){const v=Math.pow(a,i);const y=base-(v/maxv)*hi;
+        timePlot.appendChild(el('line',{x1:x,y1:base,x2:x,y2:y,class:'datastem'}));
+        timePlot.appendChild(el('circle',{cx:x,cy:y,r:2.4,class:'datadot'}));
+      } else {
+        timePlot.appendChild(el('circle',{cx:x,cy:base,r:2.2,class:'paddot'}));
+      }
+    }
+    timePlot.appendChild(el('text',{x:W-PADR,y:base+14,class:'ticktxt','text-anchor':'end'},'n'));
+  }
+  function render(){
+    const N=parseInt(n.value,10);
+    renderFreq(N);renderTime(N);
+    document.getElementById('nval').textContent=N;
+    document.getElementById('ncard').textContent=N;
+    document.getElementById('zp').textContent=(N-L);
+    document.getElementById('sp').textContent=(2/N).toFixed(3).replace(/0+$/,'').replace(/\.$/,'')+'π';
+    const isPow2=(N&(N-1))===0;
+    document.getElementById('pow2').textContent= isPow2? '예 ('+N+'=2^'+Math.round(Math.log2(N))+')' : '아니오';
+    const tag=document.getElementById('tag');
+    if(N===L) tag.textContent='N = L = 8 : zero-padding 없음. DFT가 DTFT를 가장 성기게 샘플.';
+    else tag.textContent='N = '+N+' (zero-pad '+(N-L)+') : 같은 DTFT를 더 촘촘히 샘플 — 정보는 그대로, 표시만 조밀.';
+  }
+  n.addEventListener('input',render);
+  render();
+})();
+</script>
+</body>
+</html>

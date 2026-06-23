@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DTFT 완성 &amp; DFT 도입 정리노트 — 14주차 2교시</title>
+<link rel="stylesheet" href="./assets/katex/katex.min.css">
+<style>
+:root{
+  --bg:#f7f7f8; --panel:#ffffff; --text:#1a1a1a; --muted:#5f6368;
+  --border:#e3e3e6; --accent:#0b66c3; --quote-bar:#c9ccd1;
+  --code-bg:#f0f1f3; --table-head:#f0f2f5;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1115; --panel:#161922; --text:#e6e6e6; --muted:#9aa0a6;
+    --border:#2a2e38; --accent:#4cc2ff; --quote-bar:#3a3f4b;
+    --code-bg:#1c2029; --table-head:#1b1f29;
+  }
+}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  line-height:1.7; -webkit-text-size-adjust:100%;
+}
+.note{max-width:820px; margin:0 auto; padding:40px 24px 120px; scroll-padding-top:1em;}
+.note h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; border-bottom:2px solid var(--border); padding-bottom:.3em;}
+.note h2{font-size:1.4rem; margin:1.8em 0 .6em; border-bottom:1px solid var(--border); padding-bottom:.25em;}
+.note h3{font-size:1.15rem; margin:1.4em 0 .5em;}
+.note h4{font-size:1.02rem; margin:1.1em 0 .4em; color:var(--muted);}
+.note h2,.note h3,.note h4{scroll-margin-top:1em;}
+.note a{color:var(--accent); text-decoration:none;}
+.note a:hover{text-decoration:underline;}
+.note p{margin:.7em 0;}
+.note ul,.note ol{margin:.5em 0; padding-left:1.5em;}
+.note li{margin:.25em 0;}
+.note li input[type=checkbox]{margin-right:.5em; transform:translateY(1px);}
+.note blockquote{
+  margin:1em 0; padding:.5em 1em; border-left:4px solid var(--quote-bar);
+  background:var(--panel); border-radius:0 6px 6px 0;
+}
+.note blockquote p{margin:.3em 0;}
+.note code{background:var(--code-bg); padding:.12em .4em; border-radius:4px; font-size:.92em;
+  font-family:"Cascadia Code","Consolas","D2Coding",ui-monospace,monospace;}
+.note pre{background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow-x:auto;
+  border:1px solid var(--border); line-height:1.5;}
+.note pre code{background:none; padding:0; font-size:.88rem;}
+.note table{border-collapse:collapse; margin:1.1em 0; font-size:.95rem; display:block; overflow-x:auto;}
+.note th,.note td{border:1px solid var(--border); padding:.5em .7em; text-align:left; vertical-align:top;}
+.note th{background:var(--table-head); font-weight:600;}
+.note tr:nth-child(even) td{background:var(--panel);}
+.note hr{border:none; border-top:1px solid var(--border); margin:2em 0;}
+.note img{max-width:100%;}
+.katex-display{overflow-x:auto; overflow-y:hidden; padding:.3em 0;}
+.note .rh-footer{margin-top:60px; padding-top:16px; border-top:1px solid var(--border);
+  color:var(--muted); font-size:.82rem;}
+</style>
+</head>
+<body>
+<main class="note">
+<h1 id="dtft-완성--dft-도입-정리노트--14주차-2교시">DTFT 완성 &amp; DFT 도입 정리노트 — 14주차 2교시</h1>
+<blockquote>
+<p><strong>출처</strong>: 14주차 2교시 슬라이드 (<code>../14주차/lecture_notes/7-1 Discrete-Time Fourier Transform (DTFT).pdf</code> p.17~35 + <code>../14주차/lecture_notes/7-2 Discrete Fourier Transform (DFT).pdf</code> p.1~16) + STT 전사본 (<code>../14주차/lecture_stt/2026-1 신호및시스템14주차-2교시.txt</code>) + 워크시트 (<code>../14주차/worksheet/worksheet(14주차-2교시).pdf</code>)
+<strong>선행</strong>: <a href="./14주차_1교시_정리노트.html">14주차 1교시 정리노트</a>
+<strong>포커스</strong>: 1교시에서 정의한 <strong>DTFT</strong> $X(\Omega)=\sum_n x[n]e^{-j\Omega n}$ 를 (i) <strong>완성</strong> — 핵심 특성($2\pi$ 주기·대칭)·Inverse DTFT·변환쌍 Table·Properties — 하고, (ii) 그것을 <strong>컴퓨터로 실제 계산</strong>하기 위해 "두 가지 무한성"을 해결한 <strong>DFT</strong> $X[k]=\sum_{n=0}^{N-1}x[n]e^{-j2\pi kn/N}$ 로 이산화한다.</p>
+</blockquote>
+<hr>
+<h2 id="0-직전-강의14주차-1교시-핵심-복습">0. 직전 강의(14주차 1교시) 핵심 복습</h2>
+<blockquote>
+<p>자세한 유도는 <a href="./14주차_1교시_정리노트.html">14주차 1교시 정리노트</a> 참조.</p>
+</blockquote>
+<ul>
+<li><strong>DTFT 동기</strong>: 샘플 $x[n]$ 로부터 스펙트럼을 <strong>컴퓨터로 수치 계산</strong>하기 위함. $\tilde X(f)$ 는 스펙트럼의 "모양"만 보여줄 뿐, <strong>샘플로 계산하는 경로</strong>가 DTFT.</li>
+<li><strong>DTFT 정의</strong>: $X(\Omega)=\sum_{n=-\infty}^{\infty}x[n]e^{-j\Omega n}$, $\Omega=\omega T=\omega/F_s$ (rad/sample). CTFT의 적분 $\int$ ↔ DTFT의 합 $\sum$ — 구조가 유사하니 성질도 비슷.</li>
+<li><strong>디지털 주파수축</strong>: $X(\Omega)$ 는 $2\pi$ 주기 → 수치 계산은 $-\pi\sim\pi$ (또는 $0\sim2\pi$) 한 구간만.</li>
+<li><strong>시스템 해석</strong>: ADC → $X(\Omega)$ → DT 시스템이 $Y(\Omega)=H(\Omega)X(\Omega)$ → DAC 로 CT의 $Y(f)=H(f)X(f)$ 를 재현.</li>
+<li>★ <strong>이번 2교시</strong>: 그 DTFT를 (i) <strong>완성</strong>(역변환·성질·변환쌍 Table)하고, (ii) 컴퓨터로 실제 계산 가능한 <strong>DFT</strong>로 이산화한다.</li>
+</ul>
+<blockquote>
+<p><strong>"디스크리트 타임 시그널에 대해서도 스펙트럼을 구할 수 있다 — 어디에서? 컴퓨터 내에서. 그것이 가장 큰 장점이었죠."</strong> — STT(2교시 도입 복습)</p>
+</blockquote>
+<hr>
+<h2 id="1-강의-구성-한눈에">1. 강의 구성 한눈에</h2>
+<pre><code>[1교시 끝: DTFT 정의 X(Ω)=Σ x[n]e^(−jΩn), Ω=ωT, 2π 주기]
+      │  &quot;정의는 했다 — 이제 (i) 완성하고 (ii) 진짜 컴퓨터로 계산하자&quot;
+      ▼
+[§2] DTFT 핵심 특성 &amp; Inverse DTFT
+        2π 주기성(X(Ω+2π)=X(Ω)) · 복소 · 실신호 대칭 · 역변환
+      ▼
+[§3] DTFT 변환쌍 Table &amp; 해석적 계산
+        a^n u[n] ↔ 1/(1−ae^(−jΩ)) · rect ↔ Dirichlet · 1 ↔ 2πΣδ · cos ↔ πΣδ쌍
+      ▼
+[§4] DTFT Properties
+        Σ가 ∫ 대체 · 미분 성질 없음 · 3가지 변조 · convolution↔곱 · Parseval
+      ▼
+[§5] DFT 동기 — 두 가지 무한성
+        ① 항 수 무한(유한 길이면 해결)  ② Ω 연속 구간 무한 점(항상 문제 → 샘플!)
+      ▼
+[§6] DTFT 주파수축 샘플링 → DFT 정의 ★★★
+        Ω_k = 2πk/N → X[k] = Σ_{n=0}^{N−1} x[n]e^(−j2πkn/N)
+      ▼
+[§7] DFT 성질 · Inverse DFT · FFT · Zero-padding
+      ▼
+(다음 15주차: CTFT-DTFT-DFT Relations · DFT Processing)
+</code></pre>
+<hr>
+<h2 id="2-dtft-핵심-특성--inverse-dtft-7-1-슬라이드-1820">2. DTFT 핵심 특성 &amp; Inverse DTFT (7-1 슬라이드 18~20)</h2>
+<h3 id="21-ctft와의-구조-비교-슬라이드-18">2.1 CTFT와의 구조 비교 (슬라이드 18)</h3>
+<p>$$\text{DTFT: } X(\Omega)=\sum_{n}x[n]e^{-j\Omega n}\ (\Omega:\text{rad/sample}) \qquad \text{CTFT: } X(\omega)=\int_{-\infty}^{\infty}x(t)e^{-j\omega t}\,dt\ (\omega:\text{rad/sec})$$</p>
+<p>★ <strong>합 $\sum$ ↔ 적분 $\int$</strong> 만 다르고 구조가 매우 유사 → "성질도 비슷할 것".</p>
+<h3 id="22-특성-1---주기성--is-periodic-슬라이드-19">2.2 특성 1 — $2\pi$ 주기성 ($X(\Omega)$ is periodic) (슬라이드 19)</h3>
+<p>$$\boxed{\;X(\Omega+2\pi)=X(\Omega)\;}$$</p>
+<p><strong>증명</strong> (정의에 $\Omega+2\pi$ 대입):</p>
+<p>$$X(\Omega+2\pi)=\sum_n x[n]e^{-j(\Omega+2\pi)n}=\sum_n x[n]e^{-j\Omega n}\underbrace{e^{-j2\pi n}}_{=\,1\ (n\in\mathbb{Z})}=X(\Omega)$$</p>
+<p>→ $|X(\Omega)|$ 와 $\angle X(\Omega)$ <strong>모두 $2\pi$ 주기</strong>. ★ <strong>CTFT에는 없는 DTFT 고유 성질</strong> — $\tilde X(f)$ 가 $F_s$ 마다 복제되던 것이 $\Omega$ 축에서 $2\pi$ 마다 복제되는 데서 온다.</p>
+<h3 id="23-특성-23--복소값--대칭-슬라이드-1920">2.3 특성 2·3 — 복소값 &amp; 대칭 (슬라이드 19~20)</h3>
+<ul>
+<li><strong>복소값</strong>: 일반적으로 $X(\Omega)=|X(\Omega)|\,e^{j\angle X(\Omega)}$ (극형식, CTFT와 동일).</li>
+<li><strong>대칭</strong> (★ $x[n]$ 이 <strong>실수</strong>일 때):</li>
+</ul>
+<p>$$|X(-\Omega)|=|X(\Omega)|\ (\text{짝함수}),\qquad \angle X(-\Omega)=-\angle X(\Omega)\ (\text{홀함수})$$</p>
+<p>→ CTFT와 동일한 conjugate-symmetric 특성.</p>
+<h3 id="24-inverse-dtft-슬라이드-20">2.4 Inverse DTFT (슬라이드 20)</h3>
+<p>DTFT는 <strong>1대1 대응(one-to-one)</strong> → 역변환이 존재해야 의미가 있다.</p>
+<p>$$\boxed{\;x[n]=\frac{1}{2\pi}\int_{-\pi}^{\pi}X(\Omega)\,e^{j\Omega n}\,d\Omega\;}$$</p>
+<ul>
+<li>앞 변환의 $e^{-j\Omega n}$ → 역변환은 $e^{+j\Omega n}$, 그리고 $1/2\pi$ 로 나눔(라디안 환산).</li>
+<li>$X(\Omega)$ 가 $2\pi$ 주기이므로 적분 구간은 <strong>길이 $2\pi$ 인 임의의 구간</strong>이면 된다(보통 $-\pi\sim\pi$).</li>
+</ul>
+<blockquote>
+<p><strong>"역변환을 그냥 적분으로 계산하는 것은 바람직하지 못하다. 그래서 DTFT 테이블이나 프로퍼티를 이용해서 계산한다."</strong> — STT. → §3·§4 로 이어짐.</p>
+</blockquote>
+<hr>
+<h2 id="3-dtft-변환쌍-table--해석적-계산-7-1-슬라이드-2126-3335">3. DTFT 변환쌍 Table &amp; 해석적 계산 (7-1 슬라이드 21~26, 33~35)</h2>
+<p>"Analytically(해석적으로) 구한다" = 컴퓨터 수치 계산이 아니라 <strong>종이·손·기하급수 공식</strong>으로 닫힌 형태를 구하는 것.</p>
+<h3 id="31-지수-시퀀스--table-6번-">3.1 지수 시퀀스 $a^n u[n]$ (Table 6번, $|a|&lt;1$)</h3>
+<p>$$X(\Omega)=\sum_{n=0}^{\infty}a^n e^{-j\Omega n}=\sum_{n=0}^{\infty}\left(ae^{-j\Omega}\right)^n=\boxed{\;\frac{1}{1-ae^{-j\Omega}}\;}\qquad (|a|&lt;1)$$</p>
+<p>(기하급수 합 $\sum_{n=0}^{\infty}r^n=1/(1-r)$, 수렴 조건 $|ae^{-j\Omega}|=|a|&lt;1$.) CTFT의 $e^{-at}u(t)\leftrightarrow 1/(a+j\omega)$ 에 대응.</p>
+<h3 id="32-유한-rect-시퀀스---dirichlet-커널-table-8번-슬라이드-26">3.2 유한 rect 시퀀스 $p_q[n]$ → Dirichlet 커널 (Table 8번, 슬라이드 26)</h3>
+<p>$$p_q[n]=\begin{cases}1,&amp; n=-q,\dots,-1,0,1,\dots,q\\[2pt]0,&amp;\text{otherwise}\end{cases}\qquad(\text{아래첨자 }q=\text{"좌우로 얼마나"})$$</p>
+<p>기하급수 합으로:</p>
+<p>$$P_q(\Omega)=\sum_{n=-q}^{q}e^{-jn\Omega}=\frac{e^{jq\Omega}-e^{-j(q+1)\Omega}}{1-e^{-j\Omega}}=\boxed{\;\frac{\sin\!\big[(q+\tfrac12)\Omega\big]}{\sin(\Omega/2)}\;}$$</p>
+<p>(분자·분모에서 $e^{-j\Omega/2}(j2)$ 를 묶어내면 sine 비로 정리.) CT의 rect↔sinc 와 달리 분모가 $\sin(\Omega/2)$ 라 <strong>완전한 sinc는 아니다</strong>(주기적 Dirichlet 커널).</p>
+<h3 id="33-일반화-dtft--임펄스를-포함하는-경우-table-5번-슬라이드-2223">3.3 일반화 DTFT — 임펄스를 포함하는 경우 (Table 5번, 슬라이드 22~23)</h3>
+<p>$x[n]=1$ ($\forall n$) 처럼 절대합산 불가한 신호는 <strong>델타 함수</strong>를 동반:</p>
+<p>$$x[n]=1 \;\longleftrightarrow\; X(\Omega)=2\pi\sum_{k=-\infty}^{\infty}\delta(\Omega-2\pi k)$$</p>
+<p>★ <strong>세 가지 표현 방법</strong> (STT 강조 — 워크시트 W.2):</p>
+<pre><code>표현 ①  수식+말  :  X(Ω) = 2πδ(Ω),  −π ≤ Ω &lt; π,  그리고 2π 주기로 반복
+표현 ②  그림     :  Ω축에  … 2π│2π│2π│2π│2π …  (2π마다 크기 2π인 임펄스)
+                    ───┼───┼───┼───┼───┼───  Ω
+                     −2π −π  0   π  2π
+표현 ③  완전수식 :  X(Ω) = 2π Σ_k δ(Ω − 2πk)
+</code></pre>
+<p>검증(역변환): $x[n]=\frac{1}{2\pi}\int_{-\pi}^{\pi}2\pi\,\delta(\Omega)\,e^{j\Omega n}d\Omega=e^{j0\cdot n}=1$ ✓ (sifting property).</p>
+<h3 id="34-정현파--cos--sin-table-1013번-슬라이드-3335">3.4 정현파 — cos / sin (Table 10~13번, 슬라이드 33~35)</h3>
+<p>$x[n]=\cos(\Omega_0 n)=1\times\cos(\Omega_0 n)$ 에 <strong>mult-by-sinusoid 성질</strong>을 $y[n]=1$ ($Y(\Omega)=2\pi\sum_k\delta(\Omega-2\pi k)$) 에 적용:</p>
+<p>$$X(\Omega)=\tfrac12\big[Y(\Omega-\Omega_0)+Y(\Omega+\Omega_0)\big]=\boxed{\;\pi\sum_{k=-\infty}^{\infty}\big[\delta(\Omega-\Omega_0-2\pi k)+\delta(\Omega+\Omega_0-2\pi k)\big]\;}$$</p>
+<p>조건 $\Omega_0=2\pi(f_0/F_s)$, $0&lt;\Omega_0&lt;\pi$ (즉 $0&lt;f_0&lt;F_s/2$ — Nyquist 안). 빨강 = $Y$ 위로 이동, 파랑 = $Y$ 아래로 이동분.</p>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/14_2_dtft_exponential_pair.html">14_2_dtft_exponential_pair.html</a>
+$a$ 슬라이더로 $a^n u[n]$ 의 DTFT $|X(\Omega)|=1/|1-ae^{-j\Omega}|$ 가 어떻게 변하는지 관찰. $|a|&lt;1$ 수렴, $a&gt;0$ 이면 피크가 $\Omega=0$(저역통과형)·$a&lt;0$ 이면 $\Omega=\pi$(고역통과형), 그리고 $2\pi$ 주기성.</p>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/14_2_dtft_rect_dirichlet.html">14_2_dtft_rect_dirichlet.html</a>
+$q$ 슬라이더로 rect 시퀀스 $p_q[n]$ 의 DTFT $P_q(\Omega)=\sin((q+\tfrac12)\Omega)/\sin(\Omega/2)$ 의 모양 변화를 관찰. 폭 $q$ 가 커질수록 주엽(main lobe)이 좁아지고 사이드로브가 늘어나며, $2\pi$ 주기로 반복.</p>
+</blockquote>
+<hr>
+<h2 id="4-dtft-properties-7-1-슬라이드-2732">4. DTFT Properties (7-1 슬라이드 27~32)</h2>
+<h3 id="41-큰-그림-슬라이드-28">4.1 큰 그림 (슬라이드 28)</h3>
+<blockquote>
+<p>CTFT 성질과 <strong>대부분 동일</strong>. 단 두 가지 차이:
+- <strong>"합산(Summation) 성질"이 적분을 대체</strong> ($\sum_{i} x[i] \leftrightarrow \frac{1}{1-e^{-j\Omega}}X(\Omega)+\pi X(0)\sum_k\delta(\Omega-2\pi k)$).
+- <strong>미분(Differentiation) 성질이 없다</strong> — DT에서 미분은 <strong>차분(빼기)</strong> 으로 대신하므로 별도 성질 불필요.</p>
+</blockquote>
+<p>가장 중요한 것: <strong>Time shift, Multiplication by sinusoid(3가지), Convolution, Parseval</strong>.</p>
+<h3 id="42-주요-성질-표-슬라이드-2930">4.2 주요 성질 표 (슬라이드 29~30)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>성질</th>
+<th>시간 영역 $x[n]$</th>
+<th>DT 주파수 영역 $X(\Omega)$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Linearity</td>
+<td>$ax[n]+by[n]$</td>
+<td>$aX(\Omega)+bY(\Omega)$</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>Time Shift</strong></td>
+<td>$x[n-q]$, $q$: <strong>정수</strong></td>
+<td>$e^{-jq\Omega}X(\Omega)$</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Time Scaling</td>
+<td>$x[an]$, $an$: 정수</td>
+<td>$\frac{1}{|a|}X(\Omega/a)$</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Time Reversal</td>
+<td>$x[-n]$</td>
+<td>$X(-\Omega)$ ($=\overline{X(\Omega)}$ if real)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Multiply by $n$</td>
+<td>$nx[n]$</td>
+<td>$j\,\dfrac{d}{d\Omega}X(\Omega)$</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Modulation (exp)</td>
+<td>$x[n]e^{j\Omega_0 n}$</td>
+<td>$X(\Omega-\Omega_0)$</td>
+</tr>
+<tr>
+<td>6-1</td>
+<td><strong>Mod. by cos</strong></td>
+<td>$x[n]\cos\Omega_0 n$</td>
+<td>$\tfrac12[X(\Omega-\Omega_0)+X(\Omega+\Omega_0)]$</td>
+</tr>
+<tr>
+<td>6-2</td>
+<td>Mod. by sin</td>
+<td>$x[n]\sin\Omega_0 n$</td>
+<td>$\tfrac{1}{2j}[X(\Omega-\Omega_0)-X(\Omega+\Omega_0)]$</td>
+</tr>
+<tr>
+<td>7</td>
+<td><strong>Convolution</strong></td>
+<td>$x[n]*y[n]$</td>
+<td>$X(\Omega)Y(\Omega)$</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Multiplication</td>
+<td>$x[n]y[n]$</td>
+<td>$\tfrac{1}{2\pi}\int_{-\pi}^{\pi}X(\Omega)Y(\Omega-v)\,dv$</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Summation</td>
+<td>$\sum_{i=-\infty}^{n}x[i]$</td>
+<td>$\frac{1}{1-e^{-j\Omega}}X(\Omega)+\pi X(0)\sum_k\delta(\Omega-2\pi k)$</td>
+</tr>
+<tr>
+<td>10</td>
+<td><strong>Parseval (energy)</strong></td>
+<td>$\sum_{n}|x[n]|^2$</td>
+<td>$\tfrac{1}{2\pi}\int_{-\pi}^{\pi}|X(\Omega)|^2\,d\Omega$</td>
+</tr>
+</tbody>
+</table>
+<p>★ <strong>DT 고유 주의점</strong>:
+- <strong>Time shift $q$ 는 반드시 정수</strong> ("몇 번째 샘플 지연"). CT의 $t_0$ 는 임의 실수와 대비.
+- <strong>Time scaling $an$ 도 정수</strong>여야 함(괄호 안이 샘플 인덱스).
+- <strong>Mult. by sinusoid은 3가지 "flavor"</strong> (exp / cos / sin) — 변조·복조 핵심.</p>
+<h3 id="43-성질-11--ctft-table을-이용한-inverse-dtft-슬라이드-29-3132">4.3 성질 #11 — CTFT Table을 이용한 Inverse DTFT (슬라이드 29, 31~32)</h3>
+<p>DTFT Table 역변환이 까다로울 때, <strong>상대적으로 쉬운 CTFT Table</strong>을 빌려 쓴다. 4단계 (rect DTFT $X(\Omega)$, $|B|\le\pi$ 예):</p>
+<pre><code>1) X(Ω)를 −π~π로 잘라(나머지 0) Γ(ω)로 본다 (대문자 Ω → 소문자 ω, T=1로 설정 → fs=1Hz)
+2) Γ(ω)=X(ω)·p_{2π}(ω)  : −B~B에서 1인 CT rect 스펙트럼
+3) CTFT Table 17번 (B'sinc(B't) ↔ p_{2πB'}(ω), 2πB'=2B ⟹ B'=B/π) 로 역변환:
+        γ(t) = (B/π) sinc((B/π) t)
+4) x[n] = γ(t)|_{t=n} = (B/π) sinc((B/π) n)      (T=1s 이므로 t=n)
+</code></pre>
+<p>★ <strong>핵심 트릭</strong>: $T=1$(즉 $F_s=1\text{Hz}$)로 두면 $\Omega$ 와 $\omega$ 가 수치적으로 같아져, 디지털 스펙트럼을 CT 스펙트럼으로 "읽고" CTFT Table을 적용할 수 있다.</p>
+<hr>
+<h2 id="5-dft-동기--두-가지-무한성-7-2-슬라이드-45">5. DFT 동기 — "두 가지 무한성" (7-2 슬라이드 4~5)</h2>
+<p>DTFT는 <strong>좋은 해석 도구</strong>지만, 실제 데이터를 <strong>컴퓨터로</strong> 계산하려면 두 가지 무한성이 걸린다:</p>
+<p>$$X(\Omega)=\sum_{n=-\infty}^{\infty}x[n]e^{-j\Omega n},\qquad \Omega\in[-\pi,\pi)$$</p>
+<table>
+<thead>
+<tr>
+<th>무한성</th>
+<th>내용</th>
+<th>해결?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>① 항(term) 수 무한</strong></td>
+<td>$\sum$ 이 $n=-\infty\dots\infty$</td>
+<td><strong>유한 길이</strong>면 해결 ($x[n]=0$ for $n&lt;0,\ n\ge N$ → $\sum_{n=0}^{N-1}$)</td>
+</tr>
+<tr>
+<td><strong>② 평가점 수 무한</strong></td>
+<td>$\Omega\in[-\pi,\pi)$ 가 <strong>연속(continuum)</strong> → 무한히 많은 점</td>
+<td>★ <strong>항상 문제</strong> → 주파수축도 <strong>샘플링</strong>해야!</td>
+</tr>
+</tbody>
+</table>
+<p>★ <strong>핵심 통찰</strong> (STT): 시간축의 무한성을 <strong>샘플링 이론</strong>으로 해결했듯, <strong>주파수축의 무한성도 샘플을 취해</strong> 해결한다.</p>
+<blockquote>
+<p><strong>"컴퓨터는 유한한 존재. 무한대는 접근 불가 → 시간축을 샘플링했던 것처럼, 주파수축도 샘플링하자."</strong> — STT</p>
+</blockquote>
+<hr>
+<h2 id="6-dtft-주파수축-샘플링--dft-정의-7-2-슬라이드-610">6. DTFT 주파수축 샘플링 → DFT 정의 (7-2 슬라이드 6~10)</h2>
+<h3 id="61-주파수축을--등분-슬라이드-67">6.1 주파수축을 $M$ 등분 (슬라이드 6~7)</h3>
+<p>유한 길이 신호($N$ 점, $n=0,\dots,N-1$)의 DTFT를 $-\pi\sim\pi$ 대신 <strong>$[0,2\pi)$ 에서 $M$ 개 등간격</strong>으로만 계산(트릭: 음수 $\Omega$ 대신 $\pi\sim2\pi$ 의 "mirror image", $\Omega=2\pi$ 는 $\Omega=0$ 과 같아 제외):</p>
+<p>$$\Omega_k=k\,\frac{2\pi}{M},\qquad k=0,1,2,\dots,M-1$$</p>
+<h3 id="62-dft-정의--슬라이드-89">6.2 DFT 정의 ★★★ (슬라이드 8~9)</h3>
+<p>$$X(\Omega_k)=\sum_{n=0}^{N-1}x[n]e^{-jn k\frac{2\pi}{M}}.\qquad \text{여기서 }M=N\text{ 로 두면:}$$</p>
+<p>$$\boxed{\;X[k]=\sum_{n=0}^{N-1}x[n]\,e^{-j\frac{2\pi kn}{N}},\qquad k=0,1,\dots,N-1\;}\qquad \textbf{(DFT 정의)}$$</p>
+<table>
+<thead>
+<tr>
+<th>기호</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$N$</td>
+<td>데이터 샘플 개수</td>
+</tr>
+<tr>
+<td>$M$</td>
+<td>$[0,2\pi)$ 에서 주파수 샘플(DTFT 평가점) 개수</td>
+</tr>
+<tr>
+<td>$n$</td>
+<td>데이터 샘플 인덱스</td>
+</tr>
+<tr>
+<td>$k$</td>
+<td><strong>DFT 인덱스</strong></td>
+</tr>
+</tbody>
+</table>
+<p>조건 $M\ge N$: <strong>$M=N$ 이 DFT 정의</strong>, $M&gt;N$ 은 <strong>zero-padding</strong>(§7). "신호 점 수만큼 주파수 점을 계산."</p>
+<h3 id="63-의미--dft--dtft를-n점으로-샘플-슬라이드-510">6.3 의미 — DFT = DTFT를 N점으로 샘플 (슬라이드 5~10)</h3>
+<pre><code>   X(Ω)  연속 DTFT (유한 길이 신호)             X[k]  DFT (N=8 예)
+    ╭─╮       ╭─╮       ╭─╮                     ●               ●
+   ╱   ╲     ╱   ╲     ╱   ╲           ───▶     ●●           ●●●     N개 점으로
+ ─╱─────╲───╱─────╲───╱─────╲─ Ω                ●  ●       ●         &quot;샘플&quot;
+ −π      0       π      2π                      0 1 2 3 4 5 6 7  k
+                                                └─ Ω_k = k·2π/N (간격 2π/N) ─┘
+</code></pre>
+<p>★ DFT 점 $X[k]$ 는 연속 DTFT $X(\Omega)$ 를 $\Omega_k=2\pi k/N$ 에서 찍은 <strong>샘플</strong>. $k$ 만 알면 되고(컴퓨터 인덱스), 실제 간격 $2\pi/N$ 은 나중에 물리 주파수로 환산.</p>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/14_2_dft_frequency_sampling.html">14_2_dft_frequency_sampling.html</a>
+연속 DTFT $X(\Omega)$ 를 $[0,2\pi)$ 에서 $N$ 개 등간격으로 샘플해 DFT $X[k]$ 를 얻는 과정. $N$ 슬라이더로 주파수 샘플 개수를, zero-padding($M&gt;N$)으로 더 촘촘한 샘플링을 관찰 — 같은 DTFT를 더 조밀하게 찍을 뿐 정보가 늘지는 않음.</p>
+</blockquote>
+<hr>
+<h2 id="7-dft-성질--inverse-dft--fft--zero-padding-7-2-슬라이드-1216">7. DFT 성질 · Inverse DFT · FFT · Zero-padding (7-2 슬라이드 12~16)</h2>
+<h3 id="71-dft-대칭-슬라이드-12--실수">7.1 DFT 대칭 (슬라이드 12, $x[n]$ 실수)</h3>
+<p>$$\boxed{\;X[N-k]=\overline{X[k]},\qquad k=0,1,\dots,N-1\;}$$</p>
+<p>→ "위쪽" DFT 점들이 "음수 인덱스" 점과 같으므로, DTFT의 원점 대칭과 동일한 conjugate 대칭.</p>
+<h3 id="72-inverse-dft-idft-슬라이드-13">7.2 Inverse DFT (IDFT) (슬라이드 13)</h3>
+<p>$$\boxed{\;x[n]=\frac{1}{N}\sum_{k=0}^{N-1}X[k]\,e^{j\frac{2\pi kn}{N}},\qquad n=0,1,\dots,N-1\;}$$</p>
+<p>DFT와 비교: <strong>$1/N$ 인자</strong>와 <strong>$+$ 부호</strong>만 다른 거의 동일한 구조. ★ <strong>$M=N$ 으로 강제했기 때문에</strong> 역변환이 성립(미지수 $N$ 개 = 방정식 $N$ 개 → 유일해).</p>
+<h3 id="73-fft--dft의-빠른-계산-슬라이드-1415">7.3 FFT — DFT의 빠른 계산 (슬라이드 14~15)</h3>
+<p>FFT는 새로운 변환이 아니라 <strong>DFT를 효율적으로 계산하는 알고리즘</strong>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>곱셈/덧셈 수</th>
+<th>$N=1024$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>직접 DFT</td>
+<td>$\sim N^2$</td>
+<td>$\sim 10^6$</td>
+</tr>
+<tr>
+<td><strong>FFT</strong></td>
+<td>$\sim \frac{N}{2}\log_2 N$</td>
+<td>$\sim 10^4$</td>
+</tr>
+</tbody>
+</table>
+<p>→ 수백 배 차이(로그 스케일). ★ <strong>제약</strong>: FFT는 입력 샘플 수가 <strong>2의 거듭제곱</strong>이어야 함.</p>
+<h3 id="74-zero-padding-슬라이드-16">7.4 Zero-padding (슬라이드 16)</h3>
+<p>데이터 수 $N$ 이 2의 거듭제곱이 아니면 <strong>0을 덧붙여</strong> $M$(2의 거듭제곱)으로 맞춘다:</p>
+<pre><code> M=16 (N=11):  x[0..10] , 0,0,0,0,0                 (11 데이터 + 5 zero)
+ M=32 (N=11):  x[0..10] , 0,0,…,0 (21개)            (11 데이터 + 21 zero)
+</code></pre>
+<p>★ $M&gt;N$ 이면 같은 DTFT를 <strong>더 촘촘히 샘플</strong>(주파수 해상도 외관↑)할 뿐, 새 정보가 생기는 것은 아님. (zero-padding의 정확한 효과는 다음 15주차.)</p>
+<hr>
+<h2 id="w-워크시트-연습-문제">W. 워크시트 연습 문제</h2>
+<blockquote>
+<p><strong>출처</strong>: <code>../14주차/worksheet/worksheet(14주차-2교시).pdf</code>
+모범답안은 본 정리노트에 포함하지 않음 (CLAUDE.md <code>worksheet 모범답안 모음(누적)/</code> 참조 금지). 풀이는 별도 자료에서 확인. 4문제 모두 새 DTFT 내용(§2~§4)을 평가.</p>
+</blockquote>
+<h3 id="w1-1-dtft-analytical-computation">W.1 [1] DTFT: Analytical Computation</h3>
+<blockquote>
+<p>(a) $x[n]=\left(\tfrac12\right)^n,\ n=0,\dots,9,$ [otherwise, 0]인 DT 신호의 DTFT를 해석적으로(analytically) 구하세요.
+(b) $x[n]=\left(\tfrac12\right)^n,\ n=1,\dots,10,$ [otherwise, 0]인 DT 신호의 DTFT를 해석적으로(analytically) 구하세요.
+(c) $x[n]=1,\ n=0,\dots,9,$ [otherwise, 0]인 DT 신호의 DTFT를 해석적으로(analytically) 구하세요.</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#3-dtft-변환쌍-table--해석적-계산-7-1-슬라이드-2126-3335">§3 DTFT 변환쌍 Table &amp; 해석적 계산</a></li>
+<li><strong>접근 단서</strong>: 유한 구간 합 $\sum_{n=n_1}^{n_2}(ae^{-j\Omega})^n$ 에 <strong>기하급수 공식</strong>($\sum r^n$) 적용. (b)는 (a)를 1샘플 time-shift한 관계, (c)는 $a=1$ 인 유한 rect로 보는 방향. 답·식 결과는 쓰지 않음.</li>
+</ul>
+<h3 id="w2-2-dtft-representation">W.2 [2] DTFT: Representation</h3>
+<blockquote>
+<p>(a) $x[n]=1,\ n=-\infty,\dots,+\infty$ 인 DT 신호의 DTFT를 구하고, 3가지 방법으로 각각 표현하세요.
+(b) $x[n]=\cos\!\left(\tfrac{2\pi}{4}n\right),\ n=-\infty,\dots,+\infty$ 인 DT 신호의 DTFT를 구하고, 3가지 방법으로 각각 표현하세요.</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#3-dtft-변환쌍-table--해석적-계산-7-1-슬라이드-2126-3335">§3 DTFT 변환쌍 Table &amp; 해석적 계산</a></li>
+<li><strong>접근 단서</strong>: $x=1$ 은 §3.3 일반화 DTFT($2\pi\sum_k\delta$)의 <strong>3가지 표현</strong>(수식+말 / 그림 / 완전 수식). (b)는 §3.4 mult-by-sinusoid 또는 Table cos 항으로 $\Omega_0=2\pi/4$ 의 임펄스 쌍. 그림·수식 표현만, 풀이 생략.</li>
+</ul>
+<h3 id="w3-3-dtft-properties-1">W.3 [3] DTFT: Properties (1)</h3>
+<blockquote>
+<p>다음과 같은 DTFT를 가지는 DT 신호 $x[n],\ y[n]$ 에 대하여, 물음에 답하세요.
+(그림: $X(\Omega)$ 는 폭 $\pi$ 부근의 rect, $Y(\Omega)$ 는 삼각형(triangle) — 둘 다 $2\pi$ 주기로 반복되는 DTFT 스펙트럼.)
+(a) $x_{ts}[n]=x[n-3]$ 의 DTFT 스펙트럼을 수식으로 구하고, 그림(진폭, 위상)으로 나타내세요.
+(b) $x_{fs}[n]=x[n]\cos\!\left(\tfrac{\pi}{4}n\right)$ 의 DTFT 스펙트럼을 수식으로 구하고, 그림으로 나타내세요.
+(c) $y_{fs}[n]=y[n]\cos\!\left(\tfrac{\pi}{2}n\right)$ 의 DTFT 스펙트럼을 수식으로 구하고, 그림으로 나타내세요.
+(d) $x[n]*y[n]$ 의 DTFT 스펙트럼을 수식으로 구하고, 그림으로 나타내세요.
+(e) $x[n],\ y[n]$ 각각의 에너지를 구하세요.</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#4-dtft-properties-7-1-슬라이드-2732">§4 DTFT Properties</a></li>
+<li><strong>접근 단서</strong>: (a) time-shift → $e^{-j3\Omega}$ 곱(진폭 불변, <strong>선형 위상</strong> $-3\Omega$ 추가). (b)(c) cos 변조 → $\tfrac12[X(\Omega-\Omega_0)+X(\Omega+\Omega_0)]$ 로 $\pm\Omega_0$ 복제. (d) convolution → $X(\Omega)Y(\Omega)$ 곱. (e) Parseval $\frac{1}{2\pi}\int_{-\pi}^{\pi}|\cdot|^2 d\Omega$. 각 성질을 §4 표에서 골라 <strong>적용 방향만</strong>.</li>
+</ul>
+<h3 id="w4-4-dtft-properties-2">W.4 [4] DTFT: Properties (2)</h3>
+<blockquote>
+<p>다음과 같은 DTFT를 가지는 DT 신호 $x_1[n],\ x_2[n],\ x_3[n]$ 에 대하여, 물음에 답하세요.
+(그림: $X_1(\Omega),\ X_2(\Omega),\ X_3(\Omega)$ 는 폭이 서로 다른 rect 스펙트럼 — 모두 $2\pi$ 주기.)
+(a) $x_1^2[n],\ x_2^2[n],\ x_3^2[n]$ 각각의 DTFT 스펙트럼을 그림으로 나타내세요.
+(b) (a)에 주어진 3가지 신호 중에서, 에일리어싱이 발생한다면 어떻게 해결할 수 있는가?</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#4-dtft-properties-7-1-슬라이드-2732">§4 DTFT Properties</a></li>
+<li><strong>접근 단서</strong>: (a) $x_i^2[n]=x_i[n]\cdot x_i[n]$ → <strong>multiplication 성질</strong> → 주파수 영역에서 <strong>자기 합성곱</strong>(주기적) $\tfrac{1}{2\pi}\int_{-\pi}^{\pi}X(\Omega)X(\Omega-v)dv$. 원 rect 폭이 넓으면 합성곱 결과가 $2\pi$ 안에서 이웃 복제본과 <strong>겹쳐 앨리어싱</strong>. (b) 해결은 §5 동기와 연결 — 시간축 샘플링을 더 조밀히(주파수 폭 축소) 하는 방향만, 답은 생략.</li>
+</ul>
+<hr>
+<h2 id="끝-2-한-페이지-요약">(끝-2). 한 페이지 요약</h2>
+<pre><code>[1교시 끝]  DTFT 정의  X(Ω)=Σ x[n]e^(−jΩn),  Ω=ωT,  2π 주기
+      │  &quot;정의는 했다 — (i) 완성하고 (ii) 진짜 컴퓨터로 계산하자&quot;
+      ▼
+[DTFT 완성]
+  ├ 핵심 특성 : 2π 주기성 X(Ω+2π)=X(Ω)  ·  실신호면 |X| 짝 / ∠X 홀 대칭
+  ├ 역변환    : x[n] = (1/2π) ∫_{−π}^{π} X(Ω)e^(jΩn) dΩ   (1대1 대응)
+  ├ 변환쌍    : a^n u[n] ↔ 1/(1−ae^(−jΩ))  ·  rect ↔ Dirichlet  ·  1 ↔ 2πΣδ  ·  cos ↔ πΣδ쌍
+  └ 성질      : Σ가 ∫ 대체 · 미분 성질 없음 · 3가지 변조 · convolution↔곱 · Parseval
+      ▼
+[DFT 동기 : DTFT를 컴퓨터로? 두 가지 무한성]
+  ├ ① 항 수 무한          → 유한 길이(N점)면 해결
+  └ ② Ω∈[−π,π) 연속(무한 점) → 항상 문제 → 주파수축도 샘플!
+      ▼
+[DFT 정의]  Ω_k = 2πk/N  →  X[k] = Σ_{n=0}^{N−1} x[n]e^(−j2πkn/N),  k=0..N−1     ★★★
+  ├ N=데이터 수 · k=DFT 인덱스 · M=N (zero-padding이면 M&gt;N)
+  ├ IDFT : x[n] = (1/N) Σ_{k=0}^{N−1} X[k]e^(j2πkn/N)   (M=N이라야 역변환 성립)
+  └ FFT  : N² → (N/2)log₂N  (2의 거듭제곱 필요 → zero-padding)
+      ▼
+(다음 15주차: CTFT-DTFT-DFT Relations · DFT Processing)
+</code></pre>
+<hr>
+<h2 id="끝-1-시험퀴즈-포인트-체크리스트">(끝-1). 시험·퀴즈 포인트 체크리스트</h2>
+<ul>
+<li><input type="checkbox" disabled> DTFT <strong>$2\pi$ 주기성</strong> $X(\Omega+2\pi)=X(\Omega)$ 를 $e^{-j2\pi n}=1$ 로 증명하고, 실신호면 $|X|$ 짝 / $\angle X$ 홀 대칭임을 말할 수 있나? — §2</li>
+<li><input type="checkbox" disabled> <strong>Inverse DTFT</strong> $x[n]=\frac{1}{2\pi}\int_{-\pi}^{\pi}X(\Omega)e^{j\Omega n}d\Omega$ 를 적고, 적분 구간이 길이 $2\pi$ 인 임의 구간이어도 되는 이유를 말할 수 있나? — §2</li>
+<li><input type="checkbox" disabled> $a^n u[n]$ ($|a|&lt;1$)의 DTFT $=\frac{1}{1-ae^{-j\Omega}}$ 를 기하급수 합으로 유도할 수 있나? — §3</li>
+<li><input type="checkbox" disabled> rect 시퀀스 $p_q[n]$ 의 DTFT $=\frac{\sin((q+\frac12)\Omega)}{\sin(\Omega/2)}$ (Dirichlet)를 유도할 수 있나? — §3</li>
+<li><input type="checkbox" disabled> $x[n]=1$ → $2\pi\sum_k\delta(\Omega-2\pi k)$, $\cos(\Omega_0 n)$ → $\pi\sum_k[\delta(\Omega-\Omega_0-2\pi k)+\delta(\Omega+\Omega_0-2\pi k)]$ 를 <strong>3가지 표현</strong>으로 나타낼 수 있나? — §3</li>
+<li><input type="checkbox" disabled> DTFT Properties에서 (i) 적분 대신 <strong>합산</strong>, (ii) <strong>미분 성질 없음</strong>(DT는 차분=빼기), (iii) <strong>time-shift $q$ 정수</strong>, (iv) <strong>3가지 변조</strong>(exp/cos/sin)를 말할 수 있나? — §4</li>
+<li><input type="checkbox" disabled> 성질 #11(<strong>CTFT Table로 역변환</strong>): $T=1$ 로 두고 $\Omega\to\omega$ 변환 → CT rect → sinc → $x[n]=\gamma(t)|_{t=n}$ 의 4단계를 설명할 수 있나? — §4</li>
+<li><input type="checkbox" disabled> DFT가 필요한 <strong>두 가지 무한성</strong>(항 수 무한 / $\Omega$ 연속 구간 무한 점)과 각각의 해결책(유한 길이 / 주파수축 샘플링)을 말할 수 있나? — §5</li>
+<li><input type="checkbox" disabled> <strong>DFT 정의</strong> $X[k]=\sum_{n=0}^{N-1}x[n]e^{-j2\pi kn/N}$ 와 $\Omega_k=2\pi k/N$, $M=N$ 조건을 적을 수 있나? DFT = DTFT의 N점 샘플? — §6 ★</li>
+<li><input type="checkbox" disabled> <strong>IDFT</strong> $x[n]=\frac{1}{N}\sum_{k=0}^{N-1}X[k]e^{j2\pi kn/N}$ 의 $1/N$ 인자와, $M=N$ 이라야 역변환이 성립하는 이유(미지수=방정식 수)를 말할 수 있나? — §7</li>
+<li><input type="checkbox" disabled> <strong>FFT</strong> 연산량 $N^2\to\frac{N}{2}\log_2 N$, <strong>2의 거듭제곱</strong> 요구 → <strong>zero-padding</strong>($M=16/32$, $N=11$ 예)을 설명할 수 있나? — §7</li>
+<li><input type="checkbox" disabled> <strong>W.1</strong>: $a^n$ / rect 유한 시퀀스의 DTFT를 기하급수 합으로 해석적 계산할 수 있나? — §3</li>
+<li><input type="checkbox" disabled> <strong>W.2</strong>: $x[n]=1$, $\cos(\frac{2\pi}{4}n)$ 의 DTFT를 3가지(수식 / 그림 / $-\pi\sim\pi$+주기) 방법으로 표현할 수 있나? — §3</li>
+<li><input type="checkbox" disabled> <strong>W.3</strong>: 주어진 $X(\Omega),Y(\Omega)$ 에 time-shift($e^{-j3\Omega}$)·cos 변조·convolution·Parseval 성질을 적용할 수 있나? — §4</li>
+<li><input type="checkbox" disabled> <strong>W.4</strong>: $x_i^2[n]$ 의 DTFT를 <strong>주파수 영역 자기 합성곱</strong>으로 구하고, 폭이 넓을 때 앨리어싱 발생·해결을 설명할 수 있나? — §4</li>
+</ul>
+<hr>
+<h2 id="끝-직전-강의와의-연결-흐름">(끝). 직전 강의와의 연결 흐름</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>14주차 1교시 (직전)</th>
+<th>14주차 2교시 (오늘)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>단계</td>
+<td>DTFT <strong>정의·동기</strong></td>
+<td>DTFT <strong>완성</strong> + DFT <strong>도입</strong></td>
+</tr>
+<tr>
+<td>DTFT</td>
+<td>$X(\Omega)=\sum_n x[n]e^{-j\Omega n}$ 정의까지</td>
+<td>역변환·성질·변환쌍 Table로 <strong>완성</strong></td>
+</tr>
+<tr>
+<td>계산</td>
+<td>"원리적으로" 컴퓨터 계산 가능</td>
+<td><strong>DFT</strong>로 "실제로" 유한 계산 (두 무한성 해결)</td>
+</tr>
+<tr>
+<td>주파수축</td>
+<td>연속 $\Omega$, $2\pi$ 주기</td>
+<td>$N$ 등분 샘플 $\Omega_k=2\pi k/N$ → 이산 $X[k]$</td>
+</tr>
+<tr>
+<td>대표 결과식</td>
+<td>$X(\Omega)=\sum_n x[n]e^{-j\Omega n}$</td>
+<td>$X[k]=\sum_{n=0}^{N-1}x[n]e^{-j2\pi kn/N}$</td>
+</tr>
+</tbody>
+</table>
+<p>→ 1교시에서 "샘플로부터 스펙트럼을 컴퓨터로"라는 동기로 DTFT를 정의했고, 2교시에서 그 DTFT를 <strong>완성</strong>한 뒤 <strong>두 가지 무한성</strong>을 해결해 실제 계산 가능한 <strong>DFT</strong>(그리고 빠른 계산 FFT)로 이산화했다. 다음 15주차에서 <strong>CTFT-DTFT-DFT 관계</strong>와 <strong>DFT Processing</strong>(zero-padding 효과 포함)으로 이어진다.</p>
+<div class="rh-footer">자동 생성 읽기 뷰 — 정본: <code>14주차_2교시_정리노트.md</code> · KaTeX 수식 렌더 · 다크/라이트 자동</div>
+</main>
+<script defer src="./assets/katex/katex.min.js"></script>
+<script defer src="./assets/katex/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,strict:false});"></script>
+</body>
+</html>

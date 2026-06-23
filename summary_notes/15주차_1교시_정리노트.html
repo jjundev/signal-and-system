@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DFT Processing 정리노트 — 15주차 1교시</title>
+<link rel="stylesheet" href="./assets/katex/katex.min.css">
+<style>
+:root{
+  --bg:#f7f7f8; --panel:#ffffff; --text:#1a1a1a; --muted:#5f6368;
+  --border:#e3e3e6; --accent:#0b66c3; --quote-bar:#c9ccd1;
+  --code-bg:#f0f1f3; --table-head:#f0f2f5;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1115; --panel:#161922; --text:#e6e6e6; --muted:#9aa0a6;
+    --border:#2a2e38; --accent:#4cc2ff; --quote-bar:#3a3f4b;
+    --code-bg:#1c2029; --table-head:#1b1f29;
+  }
+}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  line-height:1.7; -webkit-text-size-adjust:100%;
+}
+.note{max-width:820px; margin:0 auto; padding:40px 24px 120px; scroll-padding-top:1em;}
+.note h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; border-bottom:2px solid var(--border); padding-bottom:.3em;}
+.note h2{font-size:1.4rem; margin:1.8em 0 .6em; border-bottom:1px solid var(--border); padding-bottom:.25em;}
+.note h3{font-size:1.15rem; margin:1.4em 0 .5em;}
+.note h4{font-size:1.02rem; margin:1.1em 0 .4em; color:var(--muted);}
+.note h2,.note h3,.note h4{scroll-margin-top:1em;}
+.note a{color:var(--accent); text-decoration:none;}
+.note a:hover{text-decoration:underline;}
+.note p{margin:.7em 0;}
+.note ul,.note ol{margin:.5em 0; padding-left:1.5em;}
+.note li{margin:.25em 0;}
+.note li input[type=checkbox]{margin-right:.5em; transform:translateY(1px);}
+.note blockquote{
+  margin:1em 0; padding:.5em 1em; border-left:4px solid var(--quote-bar);
+  background:var(--panel); border-radius:0 6px 6px 0;
+}
+.note blockquote p{margin:.3em 0;}
+.note code{background:var(--code-bg); padding:.12em .4em; border-radius:4px; font-size:.92em;
+  font-family:"Cascadia Code","Consolas","D2Coding",ui-monospace,monospace;}
+.note pre{background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow-x:auto;
+  border:1px solid var(--border); line-height:1.5;}
+.note pre code{background:none; padding:0; font-size:.88rem;}
+.note table{border-collapse:collapse; margin:1.1em 0; font-size:.95rem; display:block; overflow-x:auto;}
+.note th,.note td{border:1px solid var(--border); padding:.5em .7em; text-align:left; vertical-align:top;}
+.note th{background:var(--table-head); font-weight:600;}
+.note tr:nth-child(even) td{background:var(--panel);}
+.note hr{border:none; border-top:1px solid var(--border); margin:2em 0;}
+.note img{max-width:100%;}
+.katex-display{overflow-x:auto; overflow-y:hidden; padding:.3em 0;}
+.note .rh-footer{margin-top:60px; padding-top:16px; border-top:1px solid var(--border);
+  color:var(--muted); font-size:.82rem;}
+</style>
+</head>
+<body>
+<main class="note">
+<h1 id="dft-processing-정리노트--15주차-1교시">DFT Processing 정리노트 — 15주차 1교시</h1>
+<blockquote>
+<p><strong>출처</strong>: 15주차 1교시 슬라이드 (<code>../15주차/lecture_notes/7-2a DFT Processing.pdf</code>) + STT 전사본 (<code>../15주차/lecture_stt/2026-1 신호및시스템15주차-1교시.txt</code>) + 워크시트 (<code>../15주차/worksheet/worksheet(15주차-1교시).pdf</code>)
+<strong>선행</strong>: <a href="./14주차_2교시_정리노트.html">14주차 2교시 정리노트</a>
+<strong>포커스</strong>: 14주차에서 정의한 <strong>DFT</strong> $X[k]=\sum_{n=0}^{N-1}x[n]e^{-j2\pi kn/N}$ 를 <strong>실제 신호를 컴퓨터로 분석하는 처리(DFT Processing)</strong> 에 적용한다. 센서→ADC→컴퓨터 경로에서 <strong>CTFT → DTFT$_\infty$ → DTFT$_N$ → DFT</strong> 네 변환이 어떻게 연결되는지를 $x(t)=e^{-bt}u(t)$ 한 예제로 추적하고, 그 과정에서 <strong>피할 수 없이</strong> 생기는 세 가지 오차 — <strong>Aliasing · Smearing(Leakage) · Grid</strong> — 의 원인과 저감법을 정리한다.</p>
+</blockquote>
+<hr>
+<h2 id="0-직전-강의14주차-2교시-핵심-복습">0. 직전 강의(14주차 2교시) 핵심 복습</h2>
+<blockquote>
+<p>자세한 유도·표는 <a href="./14주차_2교시_정리노트.html">14주차 2교시 정리노트</a> 참조. 이번 1교시는 그 노트의 마지막 예고("다음 15주차: CTFT-DTFT-DFT Relations · DFT Processing")를 그대로 잇는다.</p>
+</blockquote>
+<ul>
+<li><strong>DTFT 완성</strong>: $X(\Omega)=\sum_n x[n]e^{-j\Omega n}$ 는 $2\pi$ 주기, 실신호면 $|X|$ 짝·$\angle X$ 홀 대칭, 역변환 $x[n]=\frac{1}{2\pi}\int_{-\pi}^{\pi}X(\Omega)e^{j\Omega n}d\Omega$. 변환쌍: $a^n u[n]\leftrightarrow \frac{1}{1-ae^{-j\Omega}}$.</li>
+<li><strong>DFT 동기 — 두 가지 무한성</strong>: ① $\sum$ 의 <strong>항 수 무한</strong> (→ 유한 길이 $N$ 점이면 해결), ② $\Omega\in[-\pi,\pi)$ 가 <strong>연속(무한 점)</strong> (→ 주파수축도 <strong>샘플</strong>해야 — 항상 문제).</li>
+<li><strong>DFT 정의</strong>: 주파수축을 $\Omega_k=\frac{2\pi k}{N}$ 로 $N$ 등분 → $\boxed{X[k]=\sum_{n=0}^{N-1}x[n]e^{-j2\pi kn/N}}$. <strong>DFT = 유한길이 신호의 DTFT를 $N$ 점에서 찍은 샘플.</strong></li>
+<li><strong>IDFT</strong>: $x[n]=\frac{1}{N}\sum_{k=0}^{N-1}X[k]e^{+j2\pi kn/N}$ — $1/N$ 인자, $M=N$ 이라야 역변환 성립(미지수=방정식 수).</li>
+<li><strong>FFT / Zero-padding</strong>: 직접 DFT $\sim N^2$ → FFT $\sim \frac{N}{2}\log_2 N$ (2의 거듭제곱 필요 → 모자라면 0을 덧붙임).</li>
+<li>★ <strong>이번 1교시</strong>: 그 DFT를 <strong>실제 데이터 처리</strong>에 적용했을 때 — CTFT(이론)부터 DFT(컴퓨터가 실제로 계산하는 것)까지의 <strong>관계</strong>와, 그 사이에 끼어드는 <strong>세 가지 오차</strong>.</li>
+</ul>
+<blockquote>
+<p><strong>"컴퓨터 안에서 스펙트럼을 볼 수 있는 방법은 DFT를 통해서만 볼 수 있다."</strong> — STT. 즉 CTFT·DTFT$_\infty$·DTFT$_N$ 은 모두 <em>이론적으로만</em> 알 수 있고, <strong>수치값으로 손에 쥘 수 있는 유일한 것이 DFT</strong> 다.</p>
+</blockquote>
+<hr>
+<h2 id="1-dft-processing-큰-그림-슬라이드-3233">1. DFT Processing 큰 그림 (슬라이드 32~33)</h2>
+<p>실제 시스템에서 스펙트럼을 구하는 경로는 <strong>센서 → ADC → 컴퓨터(메모리 배열 → DFT 연산)</strong> 다. 이 한 줄기 위에 <strong>네 개의 변환</strong>이 단계마다 대응한다.</p>
+<pre><code>                            ┌──────────── Inside &quot;Computer&quot; ────────────┐
+                            │   x[0]                       X[0]          │
+ sensor ▷── x(t) ──[ADC]──→ │   x[1]      ┌──────────┐     X[1]          │
+            │       │  x[n] │   x[2]  ══▶ │   DFT    │ ══▶ X[2]          │
+            │       │       │   ⋮         │ 처리(FFT)│     ⋮             │
+            │       │       │   x[N−1]    └──────────┘     X[N_zp−3]     │
+            │       │       │   0  ┐ zero-padding          X[N_zp−2]     │
+            │       │       │   0  ┘ to length N_zp        X[N_zp−1]     │
+            │       │       └────────────────────────────────────────────┘
+            ▼       ▼            ▼                              ▼
+          X(ω)    X∞(Ω)        X_N(Ω)                          X_N[k]
+          CTFT    DTFT∞        DTFT_N                          DFT
+         (이론)   (이론)       (이론)                          (실제 계산)
+            └──────┴── &quot;이론은 배웠다&quot; ──┴───── &quot;이게 실제로 뭘 보여주나?&quot; ─┘
+</code></pre>
+<blockquote>
+<p><strong>(주의)</strong> 슬라이드에 anti-aliasing 필터가 안 그려져 있지만 — <strong>반드시 있어야 한다.</strong> (§3.1)</p>
+</blockquote>
+<h3 id="11-네-변환의-위상--이론-vs-실제로-손에-쥐는-것-">1.1 네 변환의 위상 — "이론" vs "실제로 손에 쥐는 것" ★</h3>
+<table>
+<thead>
+<tr>
+<th>변환</th>
+<th>정의역</th>
+<th>위치</th>
+<th>계산 가능성</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>CTFT</strong> $X(\omega)$</td>
+<td>연속 $\omega$, $x(t)$</td>
+<td>ADC 이전 (아날로그)</td>
+<td><strong>이론만</strong> — $\omega$ 가 연속·무한</td>
+</tr>
+<tr>
+<td><strong>DTFT$_\infty$</strong> $X_\infty(\Omega)$</td>
+<td>연속 $\Omega$, $x[n]$ 전체</td>
+<td>샘플 직후 (무한 데이터)</td>
+<td><strong>이론만</strong> — 항 수·$\Omega$ 모두 무한</td>
+</tr>
+<tr>
+<td><strong>DTFT$_N$</strong> $X_N(\Omega)$</td>
+<td>연속 $\Omega$, $N$ 점만</td>
+<td>절단(truncate) 후</td>
+<td><strong>이론만</strong> — $\Omega$ 가 연속</td>
+</tr>
+<tr>
+<td><strong>DFT</strong> $X_N[k]$</td>
+<td>이산 $k$, $N_{zp}$ 점</td>
+<td>컴퓨터 안</td>
+<td>✅ <strong>유일하게 수치 계산 가능</strong></td>
+</tr>
+</tbody>
+</table>
+<p>★ <strong>핵심 통찰</strong>: 우리가 <em>보고 싶은</em> 것은 맨 위 CTFT지만, 컴퓨터가 <em>실제로 주는</em> 것은 맨 아래 DFT다. 이 둘 사이에 <strong>샘플링(→ §3.1) · 절단(→ §3.2) · 격자(→ §3.3)</strong> 라는 세 번의 "타협"이 끼어든다. 1교시의 전부는 이 간극을 추적하는 것.</p>
+<hr>
+<h2 id="2-한-예제로-본-네-변환의-식---슬라이드-3437">2. 한 예제로 본 네 변환의 식 — $x(t)=e^{-bt}u(t)$ (슬라이드 34~37)</h2>
+<p>$b&gt;0$ 인 감쇠 지수신호 $x(t)=e^{-bt}u(t)$ 하나를 ADC→컴퓨터 경로에 통과시키며 각 단계의 식을 <strong>해석적으로(이론)</strong> 구한다. (네 식 모두 슬라이드의 박스 <strong>A·B·C·D</strong>.)</p>
+<h3 id="21-a-ctft--아날로그-원본-슬라이드-34">2.1 [A] CTFT — 아날로그 원본 (슬라이드 34)</h3>
+<p>FT Table 에서:</p>
+<p>$$\boxed{\;X(\omega)=\frac{1}{b+j\omega}\quad\Longrightarrow\quad X(f)=\frac{1}{b+j2\pi f}\;}\qquad\textbf{[A] CTFT (이론)}$$</p>
+<h3 id="22-샘플링--지수-시퀀스-슬라이드-34">2.2 샘플링 → 지수 시퀀스 (슬라이드 34)</h3>
+<p>$F_s$ 로 샘플($T=1/F_s$, $t=nT$):</p>
+<p>$$x[n]=x(t)\big|_{t=nT}=e^{-bTn}u[n]=\big(e^{-bT}\big)^n u[n]\;\triangleq\;a^n u[n],\qquad a=e^{-bT},\;\;|a|&lt;1$$</p>
+<p>($b&gt;0,\,T&gt;0$ 이므로 자동으로 $0&lt;a&lt;1$.)</p>
+<h3 id="23-b-dtft--모든-샘플을-이론상-다-쓸-때-슬라이드-35">2.3 [B] DTFT$_\infty$ — 모든 샘플을 (이론상) 다 쓸 때 (슬라이드 35)</h3>
+<p>$-\infty&lt;n&lt;\infty$ 의 <strong>모든</strong> 샘플이 있다고 가정하면 DTFT Table 에서:</p>
+<p>$$\boxed{\;X_\infty(\Omega)=\frac{1}{1-ae^{-j\Omega}}\;}\qquad\textbf{[B] DTFT}_\infty\textbf{ (이론)}\qquad(|a|&lt;1)$$</p>
+<h3 id="24-c-dtft--실제로는--개만-모은다-슬라이드-35">2.4 [C] DTFT$_N$ — 실제로는 $N$ 개만 모은다 (슬라이드 35)</h3>
+<p>현실의 컴퓨터는 $N&lt;\infty$ 개만 수집한다. <strong>나머지는 0으로 가정</strong>(절단):</p>
+<p>$$x_N[n]=a^n,\quad 0\le n\le N-1\qquad(\text{그 밖에서 }x_N[n]=0)$$</p>
+<p>이 유한 길이 신호의 DTFT 는 유한 기하급수 합으로 "손으로" 구해진다:</p>
+<p>$$\boxed{\;X_N(\Omega)=\frac{1-\big(ae^{-j\Omega}\big)^{N}}{1-ae^{-j\Omega}}\;}\qquad\textbf{[C] DTFT}_N\textbf{ (이론)}$$</p>
+<blockquote>
+<p>⚠️ "그 밖에서 $0$ 으로 가정"하는 것은 <strong>임의의 단순화가 아니라</strong>, DFT 결과를 이론(B·C)과 연결하기 위해 <strong>필수</strong>다. (절단의 대가가 §3.2 의 smearing.)</p>
+</blockquote>
+<h3 id="25-d-dft--컴퓨터가-실제로-계산하는-것-슬라이드-36">2.5 [D] DFT — 컴퓨터가 실제로 계산하는 것 (슬라이드 36)</h3>
+<p>수집한 $N$ 점을 길이 $N_{zp}$ 로 <strong>zero-padding</strong> 한 $x_{zp}[n]$ 에 DFT 정의를 적용:</p>
+<p>$$\boxed{\;X_{zp}[k]=\sum_{n=0}^{N_{zp}-1}x_{zp}[n]\,e^{-j\frac{2\pi kn}{N_{zp}}}\;}\qquad\textbf{[D] DFT (실제 계산)}$$</p>
+<blockquote>
+<p><strong>"이 예제에서 우리가 <em>진짜로</em> 하는 계산은 이것(D) 하나뿐이다."</strong> — 나머지 A·B·C 는 D 가 무엇을 보여주는지 <em>해석</em>하기 위한 이론적 배경.</p>
+</blockquote>
+<h3 id="26-결정적-연결-고리--dft-는-dtft-위의-점이다-슬라이드-37">2.6 결정적 연결 고리 — DFT 는 DTFT$_N$ 위의 점이다 (슬라이드 37)</h3>
+<p>이론이 말하는 바: <strong>zero-padded DFT 는 DTFT$_N$ 을 등간격으로 찍은 샘플일 뿐</strong>이다.</p>
+<p>$$\boxed{\;X_{zp}[k]=X_N(\Omega_k)\;},\qquad \Omega_k=\frac{2\pi k}{N_{zp}},\quad k=0,1,\dots,N_{zp}-1$$</p>
+<ul>
+<li>DFT 점 사이 간격 $=\dfrac{2\pi}{N_{zp}}$.</li>
+<li>⟹ <strong>zero-padding 을 늘릴수록 점 간격이 촘촘</strong>해진다.</li>
+<li>★ 주의: $X_{zp}[k]$ 는 우리가 보고 싶은 CTFT(A) 도, 무한 DTFT(B) 도 아닌 <strong>절단된 DTFT$_N$(C) 위에</strong> 놓인다. — 이 사실이 §3 세 오차의 출발점.</li>
+</ul>
+<hr>
+<h2 id="3--dft-processing-의-세-가지-오차-슬라이드-3845">3. ★★★ DFT Processing 의 세 가지 오차 (슬라이드 38~45)</h2>
+<p>CTFT(우리가 원하는 것) → DFT(컴퓨터가 주는 것) 로 내려오는 동안 <strong>세 단계에서 각각 한 가지씩</strong> 오차가 생긴다. 세 오차는 발생 원인·의존 파라미터·저감법이 모두 다르다.</p>
+<table>
+<thead>
+<tr>
+<th>오차</th>
+<th>어느 단계에서</th>
+<th>왜 생기나 (근본 원인)</th>
+<th>무엇이 좌우하나</th>
+<th>저감법</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>① Aliasing</strong></td>
+<td>CTFT → DTFT$_\infty$ (<strong>샘플링</strong>)</td>
+<td>신호가 대역제한이 아닌데 샘플 → 복제본 겹침</td>
+<td>샘플링 주파수 $F_s$</td>
+<td>$F_s$↑, <strong>anti-aliasing 필터(필수)</strong></td>
+</tr>
+<tr>
+<td><strong>② Smearing/Leakage</strong></td>
+<td>DTFT$_\infty$ → DTFT$_N$ (<strong>절단</strong>)</td>
+<td>유한 개만 수집 = 사각 윈도우 곱 → 주파수축 합성곱</td>
+<td>수집 샘플 수 $N$ (윈도우 길이)</td>
+<td>$N$↑</td>
+</tr>
+<tr>
+<td><strong>③ Grid</strong></td>
+<td>DTFT$_N$ → DFT (<strong>격자 샘플</strong>)</td>
+<td>곡선을 너무 듬성한 격자로만 찍음</td>
+<td>DFT 점 수 $N_{zp}$</td>
+<td><strong>zero-padding</strong>($N_{zp}$↑)</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>"이 오차들이 발생할 수밖에 없는 근본 원인은 무엇인가?"</strong> (워크시트 <a href="c">3</a>) → <strong>컴퓨터는 유한한 존재</strong>라서. 무한 대역·무한 데이터·연속 주파수 중 어느 것도 그대로 다룰 수 없어 매 단계 "유한화"의 대가를 치른다.</p>
+</blockquote>
+<h3 id="31-①-aliasing-오차--샘플링의-대가-슬라이드-3841">3.1 ① Aliasing 오차 — 샘플링의 대가 (슬라이드 38~41)</h3>
+<p><strong>Plot #1</strong> 이 보여주듯, 예제의 CTFT $X(f)=\frac{1}{b+j2\pi f}$ 는 <strong>이상적 대역제한이 아니다</strong>(꼬리가 무한히 이어짐) — 다만 <em>essentially</em> bandlimited(피크가 0 근처에 몰림).</p>
+<p>샘플하면 DTFT$_\infty$ 는 CTFT 를 $F_s$ 마다 복제·중첩한 꼴(이론, <strong>Plot #2</strong>):</p>
+<p>$$X_\infty(\Omega)=\frac{1}{T}\sum_{k=-\infty}^{\infty}X\!\left(\frac{\Omega+2\pi k}{2\pi}\,F_s\right)\quad\Rightarrow\quad \text{복제본(replica)이 }2\pi\text{ 마다 반복}$$</p>
+<p>대역제한이 아니므로 이웃 복제본 꼬리가 <strong>겹친다</strong> = aliasing. 두 축의 대응:</p>
+<pre><code> f :   −F_s   −F_s/2     0     F_s/2    F_s          (Hz)
+ ───────┼───────┼────────┼───────┼───────┼──────
+ Ω :    −2π     −π        0      π       2π          (rad/sample)
+
+ |X∞(Ω)|:   ╱╲      ╱╲      ╱╲      ╱╲      ╱╲   ← 복제본들
+            ╱  ╲╲╲╱╱  ╲╲╲╱╱  ╲╲╲╱╱  ╲╲╲╱╱  ╲   ← 꼬리가 겹침 = aliasing
+        ‥‥‥CTFT(빨강 점선)는 가운데 하나만‥‥‥
+</code></pre>
+<ul>
+<li>★ $F_s$ 가 충분히 높으면 복제본이 멀어져 겹침이 줄고, 가운데 한 주기가 CTFT 에 근접.</li>
+<li>★ <strong>anti-aliasing 필터는 선택이 아니라 필수</strong>(STT). 단, 본 예제는 신호가 알려진 지수신호라 필터를 끼우면 모양을 못 보므로, <em>aliasing 이 생기는 모습을 보여주려고</em> 일부러 안 끼운 것.</li>
+</ul>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/15_1_aliasing_error.html">15_1_aliasing_error.html</a>
+$F_s$ 슬라이더로 비대역제한 CTFT $\frac{1}{b+j2\pi f}$ 의 주기 복제본이 $\Omega$ 축에서 겹치는 정도를 관찰. $F_s\uparrow$ → 복제본이 멀어져 가운데 주기가 CTFT(빨강)에 근접, $F_s\downarrow$ → 심한 aliasing.</p>
+</blockquote>
+<h3 id="32-②-smearing--leakage-오차--절단윈도잉의-대가-슬라이드-36-42">3.2 ② Smearing / Leakage 오차 — 절단(윈도잉)의 대가 (슬라이드 36, 42)</h3>
+<p>무한 데이터 중 $N$ 개만 수집 = <strong>사각 윈도우</strong> $w_N[n]$ 를 곱한 것:</p>
+<p>$$x_N[n]=x[n]\,w_N[n],\qquad w_N[n]=\begin{cases}1,&amp;n=0,1,\dots,N-1\\[2pt]0,&amp;\text{그 밖}\end{cases}$$</p>
+<p>시간축 곱셈 ⟷ <strong>주파수축 합성곱</strong>:</p>
+<p>$$\boxed{\;X_N(\Omega)=\frac{1}{2\pi}\int_{-\pi}^{\pi}X_\infty(\Omega-\lambda)\,W_N(\lambda)\,d\lambda=X_\infty(\Omega)*W_N(\Omega)\;}$$</p>
+<p>윈도우의 DTFT $W_N(\Omega)$ 는 (폭이 유한한) Dirichlet 꼴이라 임펄스가 아니다 → 합성곱이 날카로운 봉우리를 <strong>뭉갠다(smear)</strong> = <strong>leakage 오차</strong>(<strong>Plot #3</strong>, 자주색).</p>
+<pre><code>   X∞(Ω): │      ╱╲          (날카로운 봉우리)
+          │     ╱  ╲
+   ─────────────────────  *  W_N(Ω)  (폭∝1/N 인 sinc형)
+   X_N(Ω): │     ╱‾╲          (봉우리가 뭉개져 낮고 넓게 = smearing)
+          │   ╱     ╲
+</code></pre>
+<ul>
+<li>★ <strong>smearing 을 좌우하는 것은 윈도우 길이 $N$</strong>(STT: "몇 개의 데이터 샘플을 구하느냐"). $N\uparrow$ → $W_N$ 폭↓ → 합성곱이 임펄스에 가까워져 번짐↓. $N\to\infty$ 면 $W_N\to$ 임펄스, smearing 소멸.</li>
+<li>DFT 점들은 이 <strong>smear 된 $X_N(\Omega)$ 위</strong>에 놓인다(원래 $X_\infty$ 가 아님).</li>
+</ul>
+<blockquote>
+<p><strong>"절단된 신호의 DTFT 는 트루 DTFT 의 스미어된 버전만 얻을 수 있고, DFT 는 그 스미어된 곡선 위에만 존재한다."</strong> — STT</p>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/15_1_leakage_error.html">15_1_leakage_error.html</a>
+수집 샘플 수 $N$ 슬라이더로 사각 윈도우 $W_N(\Omega)$ 와의 합성곱이 날카로운 $X_\infty(\Omega)$ 를 얼마나 뭉개는지 관찰. $N\uparrow$ → $W_N$ 의 주엽이 좁아져 번짐 감소(이상적 곡선에 근접), $N\downarrow$ → 심한 smearing.</p>
+</blockquote>
+<h3 id="33-③-grid-오차--격자-샘플링의-대가-슬라이드-37-4344">3.3 ③ Grid 오차 — 격자 샘플링의 대가 (슬라이드 37, 43~44)</h3>
+<p>DFT 는 $X_N(\Omega)$ 를 $\Omega_k=\frac{2\pi k}{N_{zp}}$ 의 <strong>격자</strong>에서만 찍는다(<strong>Plot #4</strong>). 격자가 너무 듬성하면($N_{zp}=N$) 점이 모자라 곡선의 실제 모양을 못 본다 = <strong>grid 오차</strong>.</p>
+<pre><code>   X_N(Ω) (자주색 곡선):    ╱‾‾╲        ╱‾‾╲
+                          ╱     ╲      ╱     ╲
+   DFT 점(N_zp 작음):     ●   ●   ●    ●   ●        ← 듬성 → 곡선 모양 안 보임 (grid error)
+   DFT 점(zero-pad↑):    ●●●●●●●●●●   ●●●●●●●●●     ← 촘촘 → 곡선 드러남
+                         └ 간격 2π/N_zp ┘
+</code></pre>
+<ul>
+<li>★ <strong>zero-padding 으로 $N_{zp}$ 를 키우면</strong> 점 간격 $\frac{2\pi}{N_{zp}}$ 가 좁아져 곡선이 드러난다(Plot: rect 시퀀스 11점 → 22 → 88 패딩 시 sinc 모양이 점점 선명).</li>
+<li>★ <strong>단, zero-padding 은 새 정보를 만들지 않는다</strong> — 같은 $X_N(\Omega)$ 곡선을 더 촘촘히 <em>보여줄</em> 뿐. 곡선 자체(=smearing 된 모양)는 안 변한다.</li>
+</ul>
+<blockquote>
+<p><strong>"제로 패딩을 하면 새로운 정보가 나오는 것은 아니고, DTFT 의 전체적인 모양을 더 잘 보여 주는 것이다."</strong> — STT</p>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/15_1_grid_zeropadding.html">15_1_grid_zeropadding.html</a>
+$N_{zp}$ 슬라이더로 DFT 점 간격 $\frac{2\pi}{N_{zp}}$ 변화를 관찰. zero-padding↑ → 점이 촘촘해져 같은 DTFT$_N$ 곡선의 형태가 드러남(곡선·정보는 불변, view 만 개선).</p>
+</blockquote>
+<hr>
+<h2 id="4-summary-of-results--한-신호-세-번의-타협-슬라이드-45">4. Summary of Results — 한 신호, 세 번의 타협 (슬라이드 45)</h2>
+<p>같은 $x(t)=e^{-bt}u(t)$ 를 ADC→컴퓨터로 보냈을 때 네 화면이 동시에 말해주는 것:</p>
+<pre><code>   x(t) ─[ADC]─→ x[n] ─[수집 N개 + zero-pad]─→ [DFT 처리] ─→ X[k]
+
+  ┌── CTFT ───────┐   ┌── DTFT∞ ────────┐   ┌── DTFT_N ───────┐   ┌── DFT ─────────┐
+  │  원하는 진짜   │ → │ + Aliasing Error │ → │ + Smear/Leakage │ → │ + Grid Error   │
+  │  스펙트럼      │샘플│  (복제본 겹침)    │절단│  (봉우리 뭉갬)   │격자│  (듬성한 점)    │
+  │  X(f)=1/(b+   │링 │  F_s 가 좌우       │   │  N 이 좌우        │   │  N_zp 가 좌우   │
+  │  j2πf)        │   │  → F_s↑/필터      │   │  → N↑             │   │  → zero-pad↑   │
+  └───────────────┘   └──────────────────┘   └──────────────────┘   └────────────────┘
+        이론               이론                    이론                  ★ 실제 계산
+</code></pre>
+<p>★ <strong>가장 심각한 오차는?</strong> (워크시트 <a href="d">3</a> — 주관 서술) 통상 <strong>Aliasing</strong>: smearing·grid 는 $N$·$N_{zp}$ 를 키워 <em>줄이거나 사후 개선</em>할 수 있지만, aliasing 은 한번 겹치면 <strong>원 신호 정보가 섞여 사후 복원 불가</strong> → 그래서 anti-aliasing 필터가 <em>샘플링 전에</em> 반드시 필요.</p>
+<hr>
+<h2 id="w-워크시트-연습-문제">W. 워크시트 연습 문제</h2>
+<blockquote>
+<p><strong>출처</strong>: <code>../15주차/worksheet/worksheet(15주차-1교시).pdf</code>
+모범답안은 본 정리노트에 포함하지 않음 (CLAUDE.md <code>worksheet 모범답안 모음(누적)/</code> 참조 금지). 풀이는 별도 자료에서 확인. 세 문제는 1교시 전 범위(DFT 동기·정의 → DTFT-DFT 관계 → 처리 시 오차)를 그대로 묻는다.</p>
+</blockquote>
+<h3 id="w1-1-on-dft-motivation-and-definition">W.1 [1] On "DFT: Motivation and Definition"</h3>
+<blockquote>
+<p>(a) 데이터를 이용하여 DTFT의 수치적 계산 과정에서 발생하는 2가지 문제점은 무엇인가?
+(b) (a)에 기술된 2가지 문제점들을 해결하기 위한 각각의 방법은 무엇인가?
+(c) DFT(discrete Fourier transform)는 DTFT의 어떤 문제를 해결하기 위한 것인가?
+(d) DFT(discrete Fourier transform)를 정의하세요.
+(e) DFT를 위한 주파수 영역에서의 DTFT 샘플들은 어떻게 얻어야 하는가? 몇 개를 얻어야 하는가?</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#0-직전-강의14주차-2교시-핵심-복습">§0 직전 강의 핵심 복습</a> (DFT 동기·정의·주파수축 샘플)</li>
+<li><strong>접근 단서</strong>: (a)(b)(c) 는 <strong>두 가지 무한성</strong>(항 수 무한↔유한 길이 / $\Omega$ 연속↔주파수축 샘플) 프레임으로 정리. (d) DFT 정의식과 $\Omega_k=2\pi k/N$. (e) $[0,2\pi)$ 를 등간격으로, <strong>개수는 데이터 수 이상</strong>($M\ge N$) 방향만. 답·유도 생략.</li>
+</ul>
+<h3 id="w2-2-on-dtft-dft-relation">W.2 [2] On "DTFT-DFT Relation"</h3>
+<blockquote>
+<p>(a) 데이터 개수가 유한하며 모든 유효 데이터를 이용하여 DFT를 구하는 경우, DFT가 갖는 물리적 의미는 무엇인가?
+(b) 데이터 개수가 주파수 영역의 샘플 개수보다 적은 경우에 DFT를 위하여 어떤 처리를 해야 하는가?
+(c) Zero-padding을 사용하는 경우, DFT 스펙트럼에서 변하는 것과 변하지 않는 것은 각각 무엇인가?
+(d) DFT 샘플들로부터 DTFT 스펙트럼을 완벽하게 복원하기 위한 조건은 무엇인가?
+(e) 데이터 개수가 한 번에 DFT 처리를 할 수 없도록 많거나 또는 개수가 무한히 많은 경우, 어떤 방법으로 스펙트럼을 구해야 하는가? 이때, 어떤 문제들이 발생할 수 있는가?
+(f) 스펙트럼 smearing은 왜 발생하는가? 어떻게 해야 그 영향을 줄일 수 있는가?
+(g) 한 번에 DFT 처리를 하는 데이터 개수가 제한될 수밖에 없는 근본적인 이유는 무엇인가?</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#26-결정적-연결-고리--dft-는-dtft-위의-점이다-슬라이드-37">§2.6 DFT 는 DTFT$_N$ 위의 점</a> · <a href="#32-②-smearing--leakage-오차--절단윈도잉의-대가-슬라이드-36-42">§3.2 Smearing/Leakage 오차</a> · <a href="#33-③-grid-오차--격자-샘플링의-대가-슬라이드-37-4344">§3.3 Grid 오차</a></li>
+<li><strong>접근 단서</strong>: (a) 유한·전체 데이터면 DFT 점은 <strong>참 DTFT 곡선 위</strong>(§2.6 의 $X_{zp}[k]=X_N(\Omega_k)$, smearing 없음). (b)(c) zero-padding — <em>변하는 것</em>=점 간격/개수, <em>안 변하는 것</em>=곡선 모양·정보(§3.3). (d) 복원 조건은 §0 의 $M\ge N$(+ Nyquist). (e)(f) 무한/과다 데이터 → 절단 → smearing, 원인=윈도잉 합성곱·저감=$N\uparrow$(§3.2). (g) 컴퓨터 유한성(§3 표). 방향만, 답 생략.</li>
+</ul>
+<h3 id="w3-3-on-considerations-in-dft-processing">W.3 [3] On "Considerations in DFT Processing"</h3>
+<blockquote>
+<p>(a) CT 신호를 샘플링하여 DT 신호로 변환하여 컴퓨터를 이용하여 스펙트럼을 구하는 과정에서 발생할 수 있는 오차(error)들을 모두 기술하고, 각각이 발생할 수밖에 없는 원인을 기술하세요.
+(b) 그리고 이러한 오차들을 줄이기 위하여 취할 수 있는 적절한 방법들을 제시하세요.
+(c) (a)에서 제시한 오차들이 발생할 수밖에 없는 근본적인 원인은 무엇인가?
+(d) (a)에서 제시한 오차들 중에서 가장 심각하다고 생각하는 것은 무엇인가? 그 이유는 무엇인가?</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#3--dft-processing-의-세-가지-오차-슬라이드-3845">§3 DFT Processing 의 세 가지 오차</a> (§3.1 Aliasing · §3.2 Smearing · §3.3 Grid) · <a href="#4-summary-of-results--한-신호-세-번의-타협-슬라이드-45">§4 Summary of Results</a></li>
+<li><strong>접근 단서</strong>: (a)(b) §3 표의 세 오차×(원인·저감) 그대로 — Aliasing(샘플링/비대역제한→$F_s$↑·필터), Smearing(절단/윈도잉→$N$↑), Grid(격자→zero-padding). (c) <strong>컴퓨터의 유한성</strong>(§3 인용). (d) §4 의 "가장 심각=Aliasing(사후 복원 불가)" 논거를 <em>자신의 근거로</em> 서술. 답 단정은 피하고 논거 방향만.</li>
+</ul>
+<hr>
+<h2 id="끝-2-한-페이지-요약">(끝-2). 한 페이지 요약</h2>
+<pre><code>[14주차: DFT 정의 X[k]=Σ_{0}^{N−1} x[n]e^(−j2πkn/N) = 유한길이 DTFT의 N점 샘플]
+      │  &quot;정의는 했다 — 이제 진짜 신호를 컴퓨터로 분석(DFT Processing)하자&quot;
+      ▼
+[큰 그림]  sensor→ADC→computer  위에 네 변환:
+           CTFT(원함·이론) → DTFT∞(이론) → DTFT_N(이론) → DFT(★유일하게 수치계산)
+      ▼
+[한 예제 x(t)=e^{−bt}u(t) 로 식 추적]
+   A CTFT  X(f)=1/(b+j2πf)                 (비대역제한!)
+   ─샘플(T)→ x[n]=a^n u[n],  a=e^{−bT}, |a|&lt;1
+   B DTFT∞ X∞(Ω)=1/(1−ae^{−jΩ})
+   ─절단(N개)→ C DTFT_N = (1−(ae^{−jΩ})^N)/(1−ae^{−jΩ}) = X∞ * W_N
+   ─zero-pad+DFT→ D X_zp[k]=Σ x_zp[n]e^{−j2πkn/N_zp}
+   연결:  X_zp[k] = X_N(Ω_k),  Ω_k=2πk/N_zp  (DFT는 DTFT_N 위의 점)
+      ▼
+[★★★ 세 단계 = 세 오차]
+   ① 샘플링 → Aliasing   : 비대역제한+F_s 부족 → 복제본 겹침   (F_s↑ / 필터 필수)
+   ② 절단   → Smearing   : 사각윈도우 곱=주파수축 합성곱 → 봉우리 뭉갬  (N↑)
+   ③ 격자   → Grid       : 듬성한 DFT 점 → 곡선 안 보임          (zero-pad N_zp↑)
+   근본 원인: 컴퓨터는 유한 — 무한대역·무한데이터·연속주파수를 못 다룸
+      ▼
+(다음 15주차 2교시: Discrete-Time Systems Analysis — 차분방정식의 주파수응답·DTFT 시스템 해석)
+</code></pre>
+<hr>
+<h2 id="끝-1-시험퀴즈-포인트-체크리스트">(끝-1). 시험·퀴즈 포인트 체크리스트</h2>
+<ul>
+<li><input type="checkbox" disabled> <strong>네 변환의 위상</strong>: CTFT·DTFT$_\infty$·DTFT$_N$ 은 <em>이론만</em>, <strong>수치로 손에 쥐는 것은 DFT 하나뿐</strong>임을 센서→ADC→컴퓨터 그림 위에 배치할 수 있나? — §1</li>
+<li><input type="checkbox" disabled> $x(t)=e^{-bt}u(t)$ 에서 [A] $X(f)=\frac{1}{b+j2\pi f}$ → 샘플 $a^n u[n]\,(a=e^{-bT})$ → [B] $X_\infty=\frac{1}{1-ae^{-j\Omega}}$ 로 이어지는 식을 쓸 수 있나? — §2.1~2.3</li>
+<li><input type="checkbox" disabled> 절단 [C] $X_N(\Omega)=\frac{1-(ae^{-j\Omega})^N}{1-ae^{-j\Omega}}$ 를 유한 기하급수 합으로 유도하고, "그 밖 0 가정"이 왜 필수인지 말할 수 있나? — §2.4</li>
+<li><input type="checkbox" disabled> <strong>연결 고리</strong> $X_{zp}[k]=X_N(\Omega_k),\ \Omega_k=\frac{2\pi k}{N_{zp}}$ 와 "DFT 는 (CTFT·DTFT$_\infty$ 가 아니라) <strong>DTFT$_N$ 위의 점</strong>"임을 설명할 수 있나? — §2.6 ★</li>
+<li><input type="checkbox" disabled> <strong>세 오차</strong>(Aliasing / Smearing / Grid) 각각의 <strong>발생 단계·근본 원인·좌우 파라미터($F_s$ / $N$ / $N_{zp}$)·저감법</strong>을 표로 구별할 수 있나? — §3 ★★★</li>
+<li><input type="checkbox" disabled> <strong>Aliasing</strong>: 비대역제한 신호를 샘플하면 $X_\infty(\Omega)=\frac{1}{T}\sum_k X(\cdot)$ 복제본이 겹침을, 그리고 anti-aliasing 필터가 <em>왜 필수</em>인지 설명할 수 있나? — §3.1</li>
+<li><input type="checkbox" disabled> <strong>Smearing/Leakage</strong>: 절단=사각윈도우 곱 → $X_N=X_\infty * W_N$ 주파수축 합성곱 → 봉우리 뭉갬, 그리고 $N\uparrow$ 면 줄어드는 이유($W_N\to$임펄스)를 말할 수 있나? — §3.2</li>
+<li><input type="checkbox" disabled> <strong>Grid</strong>: DFT 가 $X_N(\Omega)$ 를 $\frac{2\pi}{N_{zp}}$ 격자로 찍음, zero-padding 이 <em>점 간격은 바꿔도 곡선·정보는 안 바꾼다</em>는 점을 구별할 수 있나? — §3.3</li>
+<li><input type="checkbox" disabled> 세 오차의 <strong>공통 근본 원인이 "컴퓨터의 유한성"</strong>이고, 가장 심각한 것으로 흔히 Aliasing(사후 복원 불가)을 드는 근거를 댈 수 있나? — §3·§4</li>
+<li><input type="checkbox" disabled> <strong>W.1</strong>: DTFT 수치계산의 두 문제(항 수 무한 / $\Omega$ 연속)와 각 해결책, DFT 정의·주파수 샘플 개수($M\ge N$)를 말할 수 있나? — §0</li>
+<li><input type="checkbox" disabled> <strong>W.2</strong>: 유한·전체 데이터 DFT 의 물리적 의미(참 DTFT 곡선 위 점), zero-padding 의 변/불변, smearing 원인·저감을 설명할 수 있나? — §2.6·§3.2·§3.3</li>
+<li><input type="checkbox" disabled> <strong>W.3</strong>: CT→DT 스펙트럼의 세 오차를 모두 기술하고 원인·저감·근본원인·최악 오차를 논거와 함께 서술할 수 있나? — §3·§4</li>
+</ul>
+<hr>
+<h2 id="끝-직전-강의와의-연결-흐름">(끝). 직전 강의와의 연결 흐름</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>14주차 2교시 (직전)</th>
+<th>15주차 1교시 (오늘)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>단계</td>
+<td>DTFT <strong>완성</strong> + DFT <strong>도입(정의)</strong></td>
+<td>그 DFT 를 <strong>실제 처리(DFT Processing)</strong> 에 적용</td>
+</tr>
+<tr>
+<td>핵심 질문</td>
+<td>"DTFT 를 어떻게 컴퓨터로 <em>정의</em>하나?"</td>
+<td>"그 DFT 가 <em>실제로</em> 무엇을 보여주나? 어떤 오차가?"</td>
+</tr>
+<tr>
+<td>대표 결과식</td>
+<td>$X[k]=\sum_{n=0}^{N-1}x[n]e^{-j2\pi kn/N}$</td>
+<td>$X_{zp}[k]=X_N(\Omega_k)$ + 세 오차 표</td>
+</tr>
+<tr>
+<td>두 무한성</td>
+<td>항 수·$\Omega$ 연속 → 유한화로 DFT 정의</td>
+<td>유한화의 <strong>대가</strong> = Aliasing·Smearing·Grid</td>
+</tr>
+<tr>
+<td>zero-padding</td>
+<td>"2의 거듭제곱 맞추기"(FFT용, 효과는 15주차 예고)</td>
+<td><strong>Grid 오차 저감</strong> — 곡선을 더 촘촘히 보여줌(정보 불변)</td>
+</tr>
+</tbody>
+</table>
+<p>→ 14주차에 DTFT 의 두 무한성을 <em>유한화</em>하여 DFT 를 <strong>정의</strong>했고, 15주차 1교시는 그 유한화가 실제 신호 처리에서 치르는 <strong>세 가지 대가(오차)</strong> 와 그 저감법을 $e^{-bt}u(t)$ 한 예제로 추적했다. 다음 15주차 2교시는 주제를 바꿔 <strong>Discrete-Time Systems Analysis</strong>(차분방정식에서 주파수응답 도출·DTFT 를 이용한 시스템 해석)로 이어진다.</p>
+<div class="rh-footer">자동 생성 읽기 뷰 — 정본: <code>15주차_1교시_정리노트.md</code> · KaTeX 수식 렌더 · 다크/라이트 자동</div>
+</main>
+<script defer src="./assets/katex/katex.min.js"></script>
+<script defer src="./assets/katex/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,strict:false});"></script>
+</body>
+</html>

@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주기 → 비주기 한계 — 라인 스펙트럼이 연속 스펙트럼이 되는 과정</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --border: #e2e2e2;
+    --accent: #0066cc;
+    --pulse: #cf3a3a;
+    --envelope: #2a6fdb;
+    --line: #ff8800;
+    --axis: #888;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --border: #2a2e36;
+      --accent: #4cc2ff;
+      --pulse: #ff6b6b;
+      --envelope: #6fb1ff;
+      --line: #ffb547;
+      --axis: #6a7180;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { padding: 24px; max-width: 1280px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 700; }
+  .sub { color: var(--muted); margin-bottom: 18px; font-size: 13px; }
+  .sub code { background: var(--panel); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); }
+  .layout { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px;
+  }
+  .panel h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+  svg { display: block; width: 100%; height: auto; }
+  .control-row {
+    display: flex; align-items: center; gap: 10px;
+    margin: 10px 0; font-size: 13px;
+  }
+  .control-row label { flex: 0 0 110px; color: var(--muted); }
+  .control-row input[type=range] { flex: 1; }
+  .control-row .val {
+    flex: 0 0 80px; text-align: right;
+    font-variant-numeric: tabular-nums; font-weight: 600;
+  }
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 14px;
+    font-size: 12px; color: var(--muted); margin-top: 4px;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .dot { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
+  .formula {
+    font-family: "Consolas", "Menlo", monospace;
+    background: var(--bg); padding: 8px 10px;
+    border-radius: 6px; border: 1px solid var(--border);
+    font-size: 12.5px; margin: 8px 0; line-height: 1.5;
+  }
+  .status-card {
+    margin-top: 12px; padding: 12px;
+    border-radius: 8px; border: 1px solid var(--border);
+    font-size: 13px; line-height: 1.6;
+  }
+  .status-card .row {
+    display: flex; justify-content: space-between;
+    align-items: baseline; margin: 2px 0;
+  }
+  .status-card .row .label { color: var(--muted); }
+  .status-card .row .num {
+    font-variant-numeric: tabular-nums; font-weight: 700;
+  }
+  .preset {
+    display: inline-block; padding: 4px 10px;
+    margin: 2px; border-radius: 5px;
+    background: var(--bg); border: 1px solid var(--border);
+    cursor: pointer; font-size: 12px;
+  }
+  .preset:hover { background: var(--accent); color: white; border-color: var(--accent); }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .axis-label { font-size: 11px; fill: var(--muted); }
+  text { fill: var(--text); font-family: inherit; }
+</style>
+</head>
+<body>
+  <h1>주기 → 비주기 한계 — 라인 → 연속 스펙트럼</h1>
+  <div class="sub">
+    출처: <code>8주차_1교시_정리노트.md</code> §5.7 · 슬라이드 p.11~12 · TXₖ = 2T₁·sinc(2k f₀ T₁)
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="panel" style="margin-bottom: 12px;">
+        <h2>① 시간 영역 — xₜ(t) 주기 T, 펄스폭 2T₁</h2>
+        <svg id="timeSvg" viewBox="0 0 720 180" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <div class="panel">
+        <h2>② 주파수 영역 — 라인 스펙트럼 TXₖ + envelope</h2>
+        <svg id="freqSvg" viewBox="0 0 720 260" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="legend">
+          <span><span class="dot" style="background: var(--envelope); height: 2px; border: 1px dashed var(--envelope);"></span>envelope 2T₁·sinc(2fT₁)</span>
+          <span><span class="dot" style="background: var(--line)"></span>라인 스펙트럼 TXₖ @ kf₀</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>제어 &amp; 상태</h2>
+
+      <div class="control-row">
+        <label>주기 T / T₁</label>
+        <input id="ratio" type="range" min="2" max="40" step="0.5" value="4">
+        <span class="val" id="ratioval"></span>
+      </div>
+
+      <div style="margin: 8px 0;">
+        <strong style="font-size: 12px; color: var(--muted);">슬라이드 프리셋:</strong><br>
+        <span class="preset" data-r="4">T = 4T₁</span>
+        <span class="preset" data-r="8">T = 8T₁</span>
+        <span class="preset" data-r="16">T = 16T₁</span>
+        <span class="preset" data-r="40">T = 40T₁ ≈ ∞</span>
+      </div>
+
+      <div class="status-card" id="status"></div>
+
+      <div class="formula">
+        펄스폭 2T₁ = 1.0 (고정)<br>
+        T → 라인 간격 f₀ = 1/T<br>
+        TXₖ = 2T₁ · sin(2π k f₀ T₁) / (2π k f₀ T₁)
+      </div>
+
+      <div style="margin-top: 12px; font-size: 12.5px; color: var(--muted); line-height: 1.6;">
+        <strong>관찰 포인트</strong><br>
+        ① T₁ 고정한 채 T를 늘리면 시간 영역 펄스 간격이 멀어짐.<br>
+        ② 동시에 주파수 영역 라인 간격 f₀ = 1/T는 좁아져 라인이 envelope를 따라 조밀하게 차오름.<br>
+        ③ T → ∞ (≈40T₁)일 때 라인이 envelope에 완전히 흡수돼 <em>연속 스펙트럼</em>이 됨 → 이것이 비주기 신호의 FT.<br>
+        ④ envelope 모양은 T와 무관 — <em>오직 T₁(펄스폭)에 의해서만 결정</em>.
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function() {
+    const T1 = 0.5;  // pulse half-width (so pulse width = 2T1 = 1.0)
+    const tSvg = document.getElementById('timeSvg');
+    const fSvg = document.getElementById('freqSvg');
+    const rEl = document.getElementById('ratio');
+    const rval = document.getElementById('ratioval');
+    const status = document.getElementById('status');
+
+    // Time plot
+    const tW = 720, tH = 180;
+    const tPadL = 50, tPadR = 20, tPadT = 18, tPadB = 30;
+    const tPlotW = tW - tPadL - tPadR;
+    const tPlotH = tH - tPadT - tPadB;
+    const tMin = -10, tMax = 10;
+
+    // Freq plot
+    const fW = 720, fH = 260;
+    const fPadL = 50, fPadR = 20, fPadT = 30, fPadB = 40;
+    const fPlotW = fW - fPadL - fPadR;
+    const fPlotH = fH - fPadT - fPadB;
+    const fMin = -6, fMax = 6;
+    const ampMax = 1.2;  // max envelope = 2T1 = 1.0
+
+    function tToX(t) { return tPadL + (t - tMin) / (tMax - tMin) * tPlotW; }
+    function tYToY(y, ymax) {
+      return tPadT + tPlotH - y / ymax * tPlotH * 0.85;
+    }
+    function fToX(f) { return fPadL + (f - fMin) / (fMax - fMin) * fPlotW; }
+    function ampToY(a) {
+      const y0 = fPadT + fPlotH * 0.6;
+      const scale = fPlotH * 0.55;
+      return y0 - a / ampMax * scale;
+    }
+
+    function sinc2pi(x) {
+      if (Math.abs(x) < 1e-9) return 1;
+      const a = 2 * Math.PI * x;
+      return Math.sin(a) / a;
+    }
+
+    function render() {
+      const ratio = parseFloat(rEl.value);
+      const T = ratio * T1;  // period
+      const f0 = 1 / T;
+      rval.textContent = 'T/T₁ = ' + ratio.toFixed(1);
+
+      // ===== TIME =====
+      while (tSvg.firstChild) tSvg.removeChild(tSvg.firstChild);
+      // x-axis
+      const tax = document.createElementNS('http://www.w3.org/2000/svg','line');
+      tax.setAttribute('x1', tPadL); tax.setAttribute('x2', tW - tPadR);
+      tax.setAttribute('y1', tYToY(0, 1.2)); tax.setAttribute('y2', tYToY(0, 1.2));
+      tax.setAttribute('class', 'axis-line');
+      tSvg.appendChild(tax);
+      for (let t = -10; t <= 10; t += 2) {
+        const xv = tToX(t);
+        const tk = document.createElementNS('http://www.w3.org/2000/svg','line');
+        tk.setAttribute('x1', xv); tk.setAttribute('x2', xv);
+        tk.setAttribute('y1', tYToY(0,1.2) - 3); tk.setAttribute('y2', tYToY(0,1.2) + 3);
+        tk.setAttribute('class', 'axis-line');
+        tSvg.appendChild(tk);
+        if (t !== 0) {
+          const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+          lbl.setAttribute('x', xv); lbl.setAttribute('y', tYToY(0,1.2) + 14);
+          lbl.setAttribute('class', 'axis-label');
+          lbl.setAttribute('text-anchor', 'middle');
+          lbl.textContent = t;
+          tSvg.appendChild(lbl);
+        }
+      }
+      const tlbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+      tlbl.setAttribute('x', tW - tPadR); tlbl.setAttribute('y', tYToY(0,1.2) + 26);
+      tlbl.setAttribute('class', 'axis-label');
+      tlbl.setAttribute('text-anchor', 'end');
+      tlbl.textContent = 't';
+      tSvg.appendChild(tlbl);
+
+      // Draw periodic rect pulses
+      const halfN = Math.ceil(10 / T);
+      for (let n = -halfN; n <= halfN; n++) {
+        const cx = n * T;
+        if (cx + T1 < tMin || cx - T1 > tMax) continue;
+        const x1 = tToX(cx - T1), x2 = tToX(cx + T1);
+        const y0 = tYToY(0, 1.2), y1 = tYToY(1, 1.2);
+        const rect = document.createElementNS('http://www.w3.org/2000/svg','path');
+        rect.setAttribute('d', `M ${x1} ${y0} L ${x1} ${y1} L ${x2} ${y1} L ${x2} ${y0}`);
+        rect.setAttribute('fill', 'none');
+        rect.setAttribute('stroke', 'var(--pulse)');
+        rect.setAttribute('stroke-width', '2');
+        tSvg.appendChild(rect);
+      }
+
+      // ===== FREQ =====
+      while (fSvg.firstChild) fSvg.removeChild(fSvg.firstChild);
+      // x-axis at amp=0
+      const fax = document.createElementNS('http://www.w3.org/2000/svg','line');
+      fax.setAttribute('x1', fPadL); fax.setAttribute('x2', fW - fPadR);
+      fax.setAttribute('y1', ampToY(0)); fax.setAttribute('y2', ampToY(0));
+      fax.setAttribute('class', 'axis-line');
+      fSvg.appendChild(fax);
+      for (let f = -6; f <= 6; f += 1) {
+        const fx = fToX(f);
+        const tk = document.createElementNS('http://www.w3.org/2000/svg','line');
+        tk.setAttribute('x1', fx); tk.setAttribute('x2', fx);
+        tk.setAttribute('y1', ampToY(0) - 3); tk.setAttribute('y2', ampToY(0) + 3);
+        tk.setAttribute('class', 'axis-line');
+        fSvg.appendChild(tk);
+        if (f !== 0 && f % 2 === 0) {
+          const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+          lbl.setAttribute('x', fx); lbl.setAttribute('y', ampToY(0) + 14);
+          lbl.setAttribute('class', 'axis-label');
+          lbl.setAttribute('text-anchor', 'middle');
+          lbl.textContent = f;
+          fSvg.appendChild(lbl);
+        }
+      }
+      const flbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+      flbl.setAttribute('x', fW - fPadR); flbl.setAttribute('y', ampToY(0) + 26);
+      flbl.setAttribute('class', 'axis-label');
+      flbl.setAttribute('text-anchor', 'end');
+      flbl.textContent = 'f';
+      fSvg.appendChild(flbl);
+
+      // Envelope: 2T1 · sinc(2 f T1)
+      const N = 600;
+      const envPts = [];
+      for (let i = 0; i < N; i++) {
+        const f = fMin + (fMax - fMin) * i / (N - 1);
+        const v = 2 * T1 * sinc2pi(f * T1);
+        envPts.push(fToX(f) + ',' + ampToY(v));
+      }
+      const env = document.createElementNS('http://www.w3.org/2000/svg','polyline');
+      env.setAttribute('points', envPts.join(' '));
+      env.setAttribute('fill', 'none');
+      env.setAttribute('stroke', 'var(--envelope)');
+      env.setAttribute('stroke-width', '2');
+      env.setAttribute('stroke-dasharray', '6 3');
+      fSvg.appendChild(env);
+
+      // Lines at k·f0
+      const halfK = Math.ceil(fMax / f0);
+      let lineCount = 0;
+      for (let k = -halfK; k <= halfK; k++) {
+        const f = k * f0;
+        if (f < fMin || f > fMax) continue;
+        const v = 2 * T1 * sinc2pi(f * T1);
+        const fx = fToX(f);
+        const y0 = ampToY(0), y1 = ampToY(v);
+        const st = document.createElementNS('http://www.w3.org/2000/svg','line');
+        st.setAttribute('x1', fx); st.setAttribute('x2', fx);
+        st.setAttribute('y1', y0); st.setAttribute('y2', y1);
+        st.setAttribute('stroke', 'var(--line)');
+        st.setAttribute('stroke-width', ratio < 8 ? '2' : (ratio < 20 ? '1.5' : '1'));
+        fSvg.appendChild(st);
+        // dot at top
+        const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+        c.setAttribute('cx', fx); c.setAttribute('cy', y1);
+        c.setAttribute('r', ratio < 8 ? '3' : (ratio < 20 ? '2' : '1.2'));
+        c.setAttribute('fill', 'var(--line)');
+        fSvg.appendChild(c);
+        lineCount++;
+      }
+
+      // Status
+      let h = '';
+      h += `<div class="row"><span class="label">T₁ (펄스 반폭)</span><span class="num">${T1.toFixed(2)}</span></div>`;
+      h += `<div class="row"><span class="label">T (주기)</span><span class="num">${T.toFixed(2)}</span></div>`;
+      h += `<div class="row"><span class="label">f₀ = 1/T (라인 간격)</span><span class="num">${f0.toFixed(4)}</span></div>`;
+      h += `<div class="row"><span class="label">표시 구간 내 라인 수</span><span class="num">${lineCount}</span></div>`;
+      if (ratio >= 32) {
+        h += `<div style="margin-top: 6px; color: var(--envelope); font-weight: 700;">
+          → 라인 간격 거의 0 — <em>연속 스펙트럼</em> 근사
+        </div>`;
+      }
+      status.innerHTML = h;
+    }
+
+    rEl.addEventListener('input', render);
+    document.querySelectorAll('.preset').forEach(btn => {
+      btn.addEventListener('click', e => {
+        rEl.value = e.currentTarget.getAttribute('data-r');
+        render();
+      });
+    });
+    render();
+  })();
+  </script>
+</body>
+</html>

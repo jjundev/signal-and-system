@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D LT Surface + jω Slice — Interactive (12주차 1교시)</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --panel-border: #e2e4e8;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --accent: #0066cc;
+    --grid: #d8d8d8;
+    --axis: #333;
+    --jomega: #cc3344;
+    --slice: #ff6600;
+    --pole: #cc0044;
+    --surface-low: #1e4d8c;
+    --surface-mid: #4cc2ff;
+    --surface-high: #ffe066;
+    --surface-peak: #ff4400;
+    --ft-curve: #cc3344;
+    --ft-fill: rgba(204, 51, 68, 0.18);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --panel-border: #2a2d35;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --accent: #4cc2ff;
+      --grid: #2c3038;
+      --axis: #c0c0c0;
+      --jomega: #ff6b7a;
+      --slice: #ffa550;
+      --pole: #ff4477;
+      --surface-low: #15355c;
+      --surface-mid: #3a7eb8;
+      --surface-high: #ffd24c;
+      --surface-peak: #ff6633;
+      --ft-curve: #ff6b7a;
+      --ft-fill: rgba(255, 107, 122, 0.20);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  h1 { font-size: 22px; margin: 0 0 6px 0; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .sub code { background: var(--panel); padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+  .layout {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 880px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .panel h2 {
+    font-size: 14px;
+    margin: 0 0 12px 0;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .controls { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; }
+  .ctrl-row {
+    display: grid;
+    grid-template-columns: 60px 1fr 70px;
+    align-items: center;
+    gap: 10px;
+  }
+  .ctrl-row label { font-size: 13px; color: var(--muted); }
+  .ctrl-row input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .ctrl-row .value { font-family: monospace; font-size: 13px; text-align: right; color: var(--accent); }
+  .status-card {
+    background: var(--bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+  .status-card .row { display: flex; justify-content: space-between; padding: 4px 0; }
+  .status-card .row span:first-child { color: var(--muted); }
+  .status-card .row span:last-child { font-family: monospace; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: white;
+  }
+  .badge.ok { background: #009966; }
+  .badge.bad { background: #cc3344; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .swatch { width: 14px; height: 14px; border-radius: 2px; }
+  .note {
+    font-size: 12px;
+    color: var(--muted);
+    border-top: 1px solid var(--panel-border);
+    padding-top: 10px;
+    margin-top: 12px;
+    line-height: 1.5;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  text { font-family: monospace; }
+  canvas { display: block; width: 100%; height: auto; max-height: 360px; border-radius: 6px; }
+</style>
+</head>
+<body>
+
+<h1>3D LT Surface + j𝜔 Slice = FT</h1>
+<div class="sub">출처: <code>12주차_1교시_정리노트.md</code> §4·§7 (slide 9·15) — |X(s)|의 3D 표면을 j𝜔축에서 칼로 자르면 FT</div>
+
+<div class="layout">
+
+  <!-- 시각화 -->
+  <div class="panel">
+    <h2>|X(s)| = |1/(s+b)| — 등고선 & 3D 표면</h2>
+
+    <canvas id="surface-canvas" width="540" height="360"></canvas>
+
+    <div style="height: 14px;"></div>
+
+    <h2>FT slice |X(jω)| (σ=0 단면)</h2>
+    <svg id="ft-svg" viewBox="0 0 540 200" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <pattern id="grid-ft" width="50" height="30" patternUnits="userSpaceOnUse">
+          <path d="M 50 0 L 0 0 0 30" fill="none" style="stroke: var(--grid); stroke-width: 0.5;"/>
+        </pattern>
+      </defs>
+      <rect width="540" height="200" fill="url(#grid-ft)"/>
+
+      <line x1="40" y1="170" x2="530" y2="170" style="stroke: var(--axis); stroke-width: 1.5;"/>
+      <line x1="270" y1="20" x2="270" y2="180" style="stroke: var(--axis); stroke-width: 1.5;"/>
+
+      <text x="525" y="165" style="fill: var(--axis); font-size: 11px;" text-anchor="end">ω</text>
+      <text x="265" y="25" style="fill: var(--axis); font-size: 11px;" text-anchor="end">|X(jω)|</text>
+      <text x="265" y="183" style="fill: var(--axis); font-size: 10px;" text-anchor="end">0</text>
+
+      <path id="ft-fill-path" style="fill: var(--ft-fill); stroke: none;"/>
+      <path id="ft-curve" fill="none" style="stroke: var(--ft-curve); stroke-width: 2.5;"/>
+
+      <text id="ft-status" x="270" y="15" style="fill: var(--muted); font-size: 11px;" text-anchor="middle">FT slice ─ ROC가 j𝜔축 포함 시에만 의미 있음</text>
+    </svg>
+  </div>
+
+  <!-- 상태/설명 -->
+  <div class="panel">
+    <h2>파라미터</h2>
+    <div class="controls">
+      <div class="ctrl-row">
+        <label>b</label>
+        <input id="b-slider" type="range" min="-1.5" max="2" step="0.05" value="0.8">
+        <span class="value" id="b-value">0.80</span>
+      </div>
+    </div>
+
+    <h2>상태 카드</h2>
+    <div class="status-card">
+      <div class="row"><span>X(s)</span><span id="lt-formula">1/(s+0.80)</span></div>
+      <div class="row"><span>Pole 위치</span><span id="pole-pos">s = -0.80</span></div>
+      <div class="row"><span>ROC: Re{s} &gt;</span><span id="roc-bound">-0.80</span></div>
+      <div class="row"><span>ROC ⊃ j𝜔축?</span><span id="contains-jw"><span class="badge ok">YES</span></span></div>
+      <div class="row"><span>FT slice 유효?</span><span id="ft-valid"><span class="badge ok">YES</span></span></div>
+      <div class="row"><span>|X(jω=0)| (DC)</span><span id="ft-dc">1.25</span></div>
+    </div>
+
+    <h2>해석</h2>
+    <div style="font-size: 13px; line-height: 1.65;">
+      <p style="margin: 0 0 8px 0;">위 canvas는 s-plane 위 |1/(s+b)|의 <strong>등고선 + 음영</strong>. 빨간 수직선이 j𝜔축. pole 위치(s=-b) 근처에서 표면이 솟구침.</p>
+      <p style="margin: 0 0 8px 0;">아래 SVG는 j𝜔축을 따라 자른 단면 = <strong>|X(jω)|</strong>. b &gt; 0이면 j𝜔축이 ROC 안 → 단면이 LT의 정상 슬라이스 = FT.</p>
+      <p style="margin: 0;">b &lt; 0이면 j𝜔축이 ROC 밖 → 단면은 *수식적으론* 그릴 수 있지만 FT로서 의미 없음(절대적분 발산).</p>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item"><span class="swatch" style="background: var(--jomega);"></span> j𝜔축</div>
+      <div class="legend-item"><span class="swatch" style="background: var(--pole);"></span> pole s=-b</div>
+      <div class="legend-item"><span class="swatch" style="background: linear-gradient(90deg, var(--surface-low), var(--surface-mid), var(--surface-high), var(--surface-peak));"></span> |X(s)| 등고</div>
+    </div>
+
+    <div class="note">
+      <strong>슬라이드 15 메시지</strong>: "Take a slice of the LT on the jω axis (where σ=0)" — LT가 더 일반적인 도구이고, FT는 그 한 단면. 단, <strong>ROC ⊃ jω축</strong>이라는 전제 필요.
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const slider = document.getElementById('b-slider');
+  const bValue = document.getElementById('b-value');
+  const canvas = document.getElementById('surface-canvas');
+  const ctx = canvas.getContext('2d');
+  const ftFillPath = document.getElementById('ft-fill-path');
+  const ftCurve = document.getElementById('ft-curve');
+  const ftStatus = document.getElementById('ft-status');
+
+  const ltFormula = document.getElementById('lt-formula');
+  const polePos = document.getElementById('pole-pos');
+  const rocBound = document.getElementById('roc-bound');
+  const containsJw = document.getElementById('contains-jw');
+  const ftValid = document.getElementById('ft-valid');
+  const ftDC = document.getElementById('ft-dc');
+
+  // s-plane: σ ∈ [-3, 3], ω ∈ [-3, 3]
+  const sigmaMin = -3, sigmaMax = 3;
+  const omegaMin = -3, omegaMax = 3;
+  const W = canvas.width, H = canvas.height;
+
+  // CSS variable resolver
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function lerpColor(c1, c2, t) {
+    // c1, c2 = "#rrggbb" or rgb() — assume hex
+    const hex = (c) => {
+      const m = c.match(/#([0-9a-f]{6})/i);
+      if (!m) return [128, 128, 128];
+      const n = parseInt(m[1], 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    };
+    const [r1, g1, b1] = hex(c1);
+    const [r2, g2, b2] = hex(c2);
+    return `rgb(${Math.round(r1 + (r2 - r1) * t)}, ${Math.round(g1 + (g2 - g1) * t)}, ${Math.round(b1 + (b2 - b1) * t)})`;
+  }
+
+  function magnitudeColor(mag, maxMag) {
+    // map [0, maxMag] → color stops
+    const t = Math.min(1, mag / maxMag);
+    const low = cssVar('--surface-low');
+    const mid = cssVar('--surface-mid');
+    const high = cssVar('--surface-high');
+    const peak = cssVar('--surface-peak');
+    if (t < 0.33) return lerpColor(low, mid, t / 0.33);
+    else if (t < 0.66) return lerpColor(mid, high, (t - 0.33) / 0.33);
+    else return lerpColor(high, peak, (t - 0.66) / 0.34);
+  }
+
+  function drawSurface(b) {
+    ctx.fillStyle = cssVar('--panel');
+    ctx.fillRect(0, 0, W, H);
+
+    // 라스터 grid
+    const cellSize = 4;
+    const maxMag = 3.0; // saturate above this
+    for (let py = 0; py < H; py += cellSize) {
+      for (let px = 0; px < W; px += cellSize) {
+        const sigma = sigmaMin + (px / W) * (sigmaMax - sigmaMin);
+        const omega = omegaMax - (py / H) * (omegaMax - omegaMin);
+        // |X(s)| = |1/(s+b)| = 1 / sqrt((σ+b)^2 + ω^2)
+        const denom = Math.sqrt((sigma + b) ** 2 + omega ** 2);
+        const mag = denom < 0.05 ? maxMag : Math.min(maxMag, 1 / denom);
+        ctx.fillStyle = magnitudeColor(mag, maxMag);
+        ctx.fillRect(px, py, cellSize, cellSize);
+      }
+    }
+
+    // 등고선 (간단히 격자 위에 몇 줄)
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.lineWidth = 0.5;
+    const levels = [0.3, 0.5, 0.8, 1.2, 2.0];
+    for (const level of levels) {
+      ctx.beginPath();
+      for (let px = 0; px <= W; px += 2) {
+        const sigma = sigmaMin + (px / W) * (sigmaMax - sigmaMin);
+        // 1/sqrt((σ+b)^2 + ω^2) = level  →  ω = ±sqrt(1/level^2 - (σ+b)^2)
+        const rad2 = (1 / (level ** 2)) - (sigma + b) ** 2;
+        if (rad2 <= 0) continue;
+        const omega = Math.sqrt(rad2);
+        const py = H - ((omega - omegaMin) / (omegaMax - omegaMin)) * H;
+        if (px === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.beginPath();
+      for (let px = 0; px <= W; px += 2) {
+        const sigma = sigmaMin + (px / W) * (sigmaMax - sigmaMin);
+        const rad2 = (1 / (level ** 2)) - (sigma + b) ** 2;
+        if (rad2 <= 0) continue;
+        const omega = -Math.sqrt(rad2);
+        const py = H - ((omega - omegaMin) / (omegaMax - omegaMin)) * H;
+        if (px === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+
+    // 축
+    ctx.strokeStyle = cssVar('--axis');
+    ctx.lineWidth = 1.2;
+    const sigma0X = ((0 - sigmaMin) / (sigmaMax - sigmaMin)) * W;
+    const omega0Y = H - ((0 - omegaMin) / (omegaMax - omegaMin)) * H;
+    // σ축 (수평)
+    ctx.beginPath();
+    ctx.moveTo(0, omega0Y); ctx.lineTo(W, omega0Y);
+    ctx.stroke();
+
+    // jω축 (수직, 빨간색)
+    ctx.strokeStyle = cssVar('--jomega');
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(sigma0X, 0); ctx.lineTo(sigma0X, H);
+    ctx.stroke();
+
+    // pole marker (X 표시) at s = -b
+    const poleX = ((-b - sigmaMin) / (sigmaMax - sigmaMin)) * W;
+    const poleY = omega0Y;
+    if (poleX >= 0 && poleX <= W) {
+      ctx.strokeStyle = cssVar('--pole');
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(poleX - 8, poleY - 8); ctx.lineTo(poleX + 8, poleY + 8);
+      ctx.moveTo(poleX + 8, poleY - 8); ctx.lineTo(poleX - 8, poleY + 8);
+      ctx.stroke();
+    }
+
+    // 라벨
+    ctx.fillStyle = cssVar('--axis');
+    ctx.font = '11px monospace';
+    ctx.fillText('σ', W - 14, omega0Y - 4);
+    ctx.fillStyle = cssVar('--jomega');
+    ctx.fillText('jω', sigma0X + 6, 14);
+  }
+
+  function drawFTSlice(b) {
+    // |X(jω)| = 1/sqrt(b^2 + ω^2)
+    const ftXmin = 40, ftXmax = 530;
+    const ftYmax = 170, ftYmin = 20;
+    const omegaMin = -3, omegaMax = 3;
+    const ftScale = 60;
+
+    const samples = 200;
+    let path = '';
+    let fill = `M ${ftXmin} ${ftYmax}`;
+    for (let i = 0; i <= samples; i++) {
+      const omega = omegaMin + (i / samples) * (omegaMax - omegaMin);
+      const x = ftXmin + (i / samples) * (ftXmax - ftXmin);
+      let val = 1 / Math.sqrt(b * b + omega * omega);
+      if (!isFinite(val) || val > 4) val = 4;
+      const y = Math.max(ftYmin, ftYmax - val * ftScale);
+      if (i === 0) path = `M ${x} ${y}`;
+      else path += ` L ${x} ${y}`;
+      fill += ` L ${x} ${y}`;
+    }
+    fill += ` L ${ftXmax} ${ftYmax} Z`;
+
+    ftCurve.setAttribute('d', path);
+    ftFillPath.setAttribute('d', fill);
+  }
+
+  function update() {
+    const b = parseFloat(slider.value);
+    bValue.textContent = b.toFixed(2);
+
+    drawSurface(b);
+    drawFTSlice(b);
+
+    // 상태
+    ltFormula.textContent = `1/(s${b >= 0 ? '+' : ''}${b.toFixed(2)})`;
+    polePos.textContent = `s = ${(-b).toFixed(2)}`;
+    rocBound.textContent = (-b).toFixed(2);
+
+    const valid = b > 0.001;
+    if (valid) {
+      containsJw.innerHTML = '<span class="badge ok">YES</span>';
+      ftValid.innerHTML = '<span class="badge ok">YES — FT = LT slice</span>';
+      ftStatus.textContent = `FT 슬라이스 유효 (ROC ⊃ j𝜔축, pole이 좌반평면)`;
+      ftStatus.style.fill = cssVar('--muted');
+    } else {
+      containsJw.innerHTML = '<span class="badge bad">NO</span>';
+      ftValid.innerHTML = '<span class="badge bad">NO — pole이 j𝜔축 위/우반</span>';
+      ftStatus.textContent = `⚠ pole이 j𝜔축 위/우반평면 → 단면은 발산 적분의 형식 결과일 뿐, FT로 해석 불가`;
+      ftStatus.style.fill = cssVar('--jomega');
+    }
+
+    // DC magnitude |X(j0)| = 1/|b|
+    if (Math.abs(b) < 0.01) {
+      ftDC.textContent = '∞';
+    } else {
+      ftDC.textContent = (1 / Math.abs(b)).toFixed(2);
+    }
+  }
+
+  slider.addEventListener('input', update);
+
+  // 다크/라이트 모드 변경 시 다시 그림
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', update);
+
+  update();
+})();
+</script>
+
+</body>
+</html>

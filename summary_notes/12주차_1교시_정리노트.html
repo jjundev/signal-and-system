@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laplace Transform 정리노트 — 12주차 1교시</title>
+<link rel="stylesheet" href="./assets/katex/katex.min.css">
+<style>
+:root{
+  --bg:#f7f7f8; --panel:#ffffff; --text:#1a1a1a; --muted:#5f6368;
+  --border:#e3e3e6; --accent:#0b66c3; --quote-bar:#c9ccd1;
+  --code-bg:#f0f1f3; --table-head:#f0f2f5;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1115; --panel:#161922; --text:#e6e6e6; --muted:#9aa0a6;
+    --border:#2a2e38; --accent:#4cc2ff; --quote-bar:#3a3f4b;
+    --code-bg:#1c2029; --table-head:#1b1f29;
+  }
+}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  line-height:1.7; -webkit-text-size-adjust:100%;
+}
+.note{max-width:820px; margin:0 auto; padding:40px 24px 120px; scroll-padding-top:1em;}
+.note h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; border-bottom:2px solid var(--border); padding-bottom:.3em;}
+.note h2{font-size:1.4rem; margin:1.8em 0 .6em; border-bottom:1px solid var(--border); padding-bottom:.25em;}
+.note h3{font-size:1.15rem; margin:1.4em 0 .5em;}
+.note h4{font-size:1.02rem; margin:1.1em 0 .4em; color:var(--muted);}
+.note h2,.note h3,.note h4{scroll-margin-top:1em;}
+.note a{color:var(--accent); text-decoration:none;}
+.note a:hover{text-decoration:underline;}
+.note p{margin:.7em 0;}
+.note ul,.note ol{margin:.5em 0; padding-left:1.5em;}
+.note li{margin:.25em 0;}
+.note li input[type=checkbox]{margin-right:.5em; transform:translateY(1px);}
+.note blockquote{
+  margin:1em 0; padding:.5em 1em; border-left:4px solid var(--quote-bar);
+  background:var(--panel); border-radius:0 6px 6px 0;
+}
+.note blockquote p{margin:.3em 0;}
+.note code{background:var(--code-bg); padding:.12em .4em; border-radius:4px; font-size:.92em;
+  font-family:"Cascadia Code","Consolas","D2Coding",ui-monospace,monospace;}
+.note pre{background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow-x:auto;
+  border:1px solid var(--border); line-height:1.5;}
+.note pre code{background:none; padding:0; font-size:.88rem;}
+.note table{border-collapse:collapse; margin:1.1em 0; font-size:.95rem; display:block; overflow-x:auto;}
+.note th,.note td{border:1px solid var(--border); padding:.5em .7em; text-align:left; vertical-align:top;}
+.note th{background:var(--table-head); font-weight:600;}
+.note tr:nth-child(even) td{background:var(--panel);}
+.note hr{border:none; border-top:1px solid var(--border); margin:2em 0;}
+.note img{max-width:100%;}
+.katex-display{overflow-x:auto; overflow-y:hidden; padding:.3em 0;}
+.note .rh-footer{margin-top:60px; padding-top:16px; border-top:1px solid var(--border);
+  color:var(--muted); font-size:.82rem;}
+</style>
+</head>
+<body>
+<main class="note">
+<h1 id="laplace-transform-정리노트--12주차-1교시">Laplace Transform 정리노트 — 12주차 1교시</h1>
+<blockquote>
+<p><strong>출처</strong>: 12주차 1교시 슬라이드 (<code>../12주차/lecture_notes/6-1 Laplace Transform.pdf</code>, p.1~27) + STT 전사본 (<code>../12주차/lecture_stt/2026-1 신호및시스템12주차-1교시.txt</code>)
+<strong>선행</strong>: <a href="./11주차_2교시_정리노트.html">11주차 2교시 정리노트</a>
+<strong>포커스</strong>: 11주차에서 마무리한 Sampling 전체를 첫 30분 종합 리뷰로 묶어내고, <strong>Chapter 6 Laplace Transform</strong>의 출발 — <em>"왜 FT만으로는 부족한가 → 감쇠 인자 $e^{-\sigma t}$ 도입 → 변수 $s=\sigma+j\omega$, s-plane → ROC → FT는 LT의 j𝜔축 슬라이스"</em> — 까지 정의·예제·성질 표 전부를 한 번에 펼친다. 워크시트 없음.</p>
+<p>워크시트 미매칭 — §W 섹션 생략됨.</p>
+</blockquote>
+<hr />
+<h2 id="0-직전-강의11주차-2교시-핵심-복습">0. 직전 강의(11주차 2교시) 핵심 복습</h2>
+<ul>
+<li><strong>Sampling Theorem 3조건</strong>: (i) Bandlimited, (ii) Uniform Sampling, (iii) $F_s \geq 2B$.</li>
+<li>샘플 신호 스펙트럼 <strong>(Aliased Sum)</strong>: $\tilde{X}(f) = \frac{1}{T_s}\sum_n X(f-nF_s)$ — 원 스펙트럼을 $F_s$ 간격으로 복사.</li>
+<li><strong>Sinc 보간 복원</strong>: 이상적 LPF 통과 = 시간 도메인에서 $\sum_n x(nT_s)\,\mathrm{sinc}(\cdot)$ 합산.</li>
+<li><strong>Aliasing</strong>: $F_s &lt; 2B$에서 인접 복사본이 겹쳐 스펙트럼 모양 훼손 — 1Hz vs 6Hz folding 동일 결과.</li>
+<li><strong>Anti-Aliasing Filter</strong>: 실제 신호는 not bandlimited → ADC 앞에 LPF로 인공 대역제한 (CD 44.1 kHz 예: 20 kHz 위 잘라냄).</li>
+<li>LTI 시스템은 <strong>Frequency Response</strong> $H(\omega) \equiv \mathcal{F}\{h(t)\}$로 특성화 ← 오늘은 이걸 <strong>Transfer Function $H(s)$로 일반화</strong> 하는 단계.</li>
+</ul>
+<blockquote>
+<p><strong>"이어서 이제는이어서 이제는이제는 어디로 들어가냐면 6장으로 들어갑니다. 6장의 라플라스 변환 그다음에 라플라스 변환으로부터 나오는 전달 함수. 이 전달 함수는 푸리에 트랜스폼을 이용하면 프리퀀시 리스폰스 $H(\omega)$가 나왔죠. 거기에 대항되는 부분이 이 전달 함수가 됩니다."</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-강의-흐름-개관">1. 강의 흐름 개관</h2>
+<pre><code>[§0~1] 샘플링 종합 리뷰 (Ch.5 전체) — 약 35분
+   │
+   ▼
+[§2]  왜 LT인가? — CTFT의 한계 + 두 가지 새 능력
+   │     (a) 더 큰 신호 클래스   (b) 초기조건 있는 미분방정식
+   │
+   ▼
+[§3]  정의: X(s) = ∫ x(t)e^(-st) dt,  s = σ + jω
+   │     ↳ LT = &quot;x(t)·e^(-σt) 의 푸리에 변환&quot;
+   │
+   ▼
+[§4]  s-Plane (σ, jω 직교 2D 정의역)
+   │
+   ▼
+[§5]  예제: x(t)=e^(-bt)u(t)
+   │     ↳ ROC: Re{s} &gt; -b
+   │     ↳ ROC ⊃ jω축  ⇔  FT 존재
+   │
+   ▼
+[§6]  ROC Properties 1·2·3
+   │
+   ▼
+[§7]  Connection: FT는 LT를 jω축에서 자른 slice
+   │
+   ▼
+[§8]  Short Table of Laplace Transforms (17쌍)
+   │
+   ▼
+[§9]  Inverse LT — PFE + 표 lookup (Example 1, 2)
+   │
+   ▼
+[§10] LT Properties 표 + Transfer Function H(s) 정의
+   │     ↳ ★★★ Time Differentiation: IC 자동 반영
+</code></pre>
+<hr />
+<h2 id="2--왜-laplace-transform-인가-slide-45">2. ★ 왜 Laplace Transform 인가? (slide 4~5)</h2>
+<h3 id="21-ctft의-한계">2.1 CTFT의 한계</h3>
+<p>CTFT가 <em>유용</em>한 도구인 이유는 두 가지:</p>
+<ol>
+<li><strong>Signal Analysis</strong> — 신호의 스펙트럼 구조 파악</li>
+<li><strong>System Analysis &amp; Design</strong> — Convolution Property 기반</li>
+</ol>
+<p>그러나 CT FT가 <strong>존재</strong>하려면:</p>
+<ul>
+<li>(i) Systems in <strong>zero-state</strong> (초기조건 0)</li>
+<li>(ii) $\int_{-\infty}^{\infty}|x(t)|dt &lt; \infty$ 또는 $\int_{-\infty}^{\infty}|x(t)|^2 dt &lt; \infty$</li>
+</ul>
+<blockquote>
+<p>예외 — Sinusoids, Periodic signals, Unit step $u(t)$, Signum 은 임펄스 함수를 통해 우회적으로 표현 (앞에서 다뤘음).</p>
+</blockquote>
+<h3 id="22-lt가-여는-두-가지-새-영역-slide-5-빨간-박스">2.2 LT가 여는 두 가지 새 영역 (slide 5 빨간 박스)</h3>
+<pre><code>┌────────────────────────────────┐   ┌────────────────────────────────┐
+│ Solve differential equations   │   │ Characterize systems using the │
+│ with non-zero initial          │   │ &quot;Transfer Function&quot;            │
+│ conditions                     │   │                                │
+└────────────────────────────────┘   └────────────────────────────────┘
+</code></pre>
+<ul>
+<li>$x(t)$ 와 $h(t)$ 가 absolutely integrable 일 수도, 아닐 수도 있다.</li>
+<li>따라서 <strong>LT는 FT가 하는 모든 것을 하면서, 더 큰 신호/시스템 부류를 다룬다</strong>.</li>
+<li>★★★ Transfer Function $H(s)$는 LTI 시스템 분석에 <strong>a new horizon</strong>을 연다 — 푸리에로는 갈 수 없던 영역.</li>
+<li>LT는 zero-state · zero-input solution <strong>"ALL AT ONCE"</strong> 동시 처리.</li>
+</ul>
+<blockquote>
+<p><strong>"$H(\omega)$ 가 푸리에로는 할 수 없는 새로운 영역이다. 그것이 중요합니다."</strong></p>
+</blockquote>
+<hr />
+<h2 id="3--laplace-transform-정의-slide-68">3. ★★★ Laplace Transform 정의 (slide 6~8)</h2>
+<h3 id="31-핵심-도입">3.1 핵심 도입: $j\omega \to s = \sigma + j\omega$</h3>
+<p>CT FT 정의:</p>
+<p>$$X(\omega) = \int_{-\infty}^{\infty} x(t)e^{-j\omega t}\,dt$$</p>
+<p>는 일부 신호에서 발산. <strong>감쇠 인자</strong>를 적분의 핵 안에 끼워 넣어 수렴시키자:</p>
+<p>$$\boxed{\ X(s) = \int_{-\infty}^{\infty} x(t)e^{-st}\,dt,\qquad s = \sigma + j\omega\ }$$</p>
+<p>$s$는 <strong>complex frequency</strong> (s-frequency / complex frequency) — 슬라이드는 그냥 "s-frequency"로도 부른다.</p>
+<h3 id="32-lt--의-ft-해석-slide-7">3.2 LT = "$x'(t)$의 FT" 해석 (slide 7)</h3>
+<p>$e^{-st} = e^{-(\sigma+j\omega)t} = e^{-\sigma t}e^{-j\omega t}$ 분해:</p>
+<p>$$X(s) = \int_{-\infty}^{\infty}\bigl[x(t)\underbrace{e^{-\sigma t}}_{\text{decay factor}}\bigr]e^{-j\omega t}\,dt = \mathcal{F}\bigl\{x'(t)\bigr\}$$</p>
+<p>여기서 $x'(t) \equiv x(t)e^{-\sigma t}$. ★ <strong>핵심 통찰</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>보는 방식</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LT = FT의 일반화</td>
+<td>$s$가 순허수 ($\sigma=0$)일 때 LT = FT</td>
+</tr>
+<tr>
+<td>LT = 변형된 신호의 FT</td>
+<td>$x(t)$ 자체가 아닌 $x(t)e^{-\sigma t}$ 의 FT</td>
+</tr>
+</tbody>
+</table>
+<p>→ $\sigma$ 값에 따라 $x'(t)$가 <strong>decay</strong> 또는 <strong>grow</strong> → $\sigma$가 변환 적분의 수렴을 <em>컨트롤</em>.</p>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/12_1_decay_factor.html">12_1_decay_factor.html</a>
+$\sigma$ 슬라이더로 $x(t)\cdot e^{-\sigma t}$ 의 시간 도메인 변형을 직접 관찰 — 같은 $x(t)$가 $\sigma$ 한 개로 어떻게 수렴 가능 신호로 바뀌는지.</p>
+</blockquote>
+<h3 id="33-ft는-lt의-j𝜔축-단면-slide-7-위쪽-박스">3.3 FT는 LT의 j𝜔축 단면 (slide 7 위쪽 박스)</h3>
+<p>$\sigma = 0$ 대입:</p>
+<p>$$\boxed{\ X(\omega) = X(s)\bigm|_{s=j\omega}\ }$$</p>
+<p>단, <strong>ROC가 jω축을 포함할 때만</strong> (§7에서 정식화).</p>
+<h3 id="34-two-sided-vs-one-sided-slide-8">3.4 Two-Sided vs One-Sided (slide 8)</h3>
+<table>
+<thead>
+<tr>
+<th>종류</th>
+<th>정의</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Bilateral (Two-Sided)</strong> LT</td>
+<td>$X_2(s) = \displaystyle\int_{-\infty}^{\infty} x(t)e^{-st}\,dt$</td>
+<td>일반 정의</td>
+</tr>
+<tr>
+<td><strong>Unilateral (One-Sided)</strong> LT</td>
+<td>$X_1(s) = \displaystyle\int_{0}^{\infty} x(t)e^{-st}\,dt$</td>
+<td>공학용</td>
+</tr>
+</tbody>
+</table>
+<p>★ <strong>공학에서의 의미</strong>: 시스템이 $t=0$에서 초기조건을 갖고, 입력 $x(t)$가 $t=0$에 인가 → $x(t)=0,\ t&lt;0$. 이때 $X_2(s) = X_1(s)$.</p>
+<blockquote>
+<p><strong>"공학에서 이 라프라스 트랜스폼을 사용할 때는 대부분, 어떤 시점에서 초기값이 주어지고 그 이후에 인풋을 집어넣죠. t &lt; 0 에서는 인풋이 안 들어가니까 두 정의가 동일하다. 우리는 이 강의에서 앞으로는 unilateral 정의를 사용하겠습니다."</strong></p>
+</blockquote>
+<hr />
+<h2 id="4-s-plane-slide-910">4. s-Plane (slide 9~10)</h2>
+<h3 id="41-정의역">4.1 정의역</h3>
+<p>$s = \sigma + j\omega$ 는 두 개의 <strong>독립 변수</strong> $\sigma, \omega$로 구성. 따라서:</p>
+<pre><code>            ↑ jIm{s} = jω
+            │
+            │       ●  s = σ + jω
+            │      /
+            │     /
+            │    /
+            │   /  &quot;s-plane&quot;
+            │  /
+       ─────┼────────────── → Re{s} = σ
+            │
+            │
+</code></pre>
+<ul>
+<li>가로축: $\sigma = \mathrm{Re}\{s\}$</li>
+<li>세로축: $j\omega = j\,\mathrm{Im}\{s\}$</li>
+<li>이 2D 평면 = <strong>정의역 (domain)</strong> = s-plane</li>
+<li>$X(s)$는 <strong>complex-valued function of a complex variable</strong> — 2개의 실수 입력 → 1개의 복소 출력 (2개의 실수)</li>
+</ul>
+<h3 id="42---는-3d-plot-slide-9">4.2 $|X(s)|$, $\angle X(s)$ 는 3D plot (slide 9)</h3>
+<p>독립 변수가 두 개이므로 magnitude/phase plot은 <strong>3D 곡면</strong> ($z$ 축이 $|X(s)|$).</p>
+<p>★ FT magnitude $|X(\omega)|$는 1D 곡선이었지만, LT는 면 — <strong>표현 방식 자체가 한 차원 올라간다</strong>.</p>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/12_1_lt_surface_slice.html">12_1_lt_surface_slice.html</a>
+$|1/(s+b)|$ 의 3D 표면(등고선)을 SVG로, j𝜔축 슬라이스를 별도 패널의 FT $|X(j\omega)|$로. b 슬라이더로 pole 위치 이동.</p>
+</blockquote>
+<hr />
+<h2 id="5--첫-lt-예제--slide-1113">5. ★★★ 첫 LT 예제: $x(t)=e^{-bt}u(t)$ (slide 11~13)</h2>
+<h3 id="51-정의-대입">5.1 정의 대입</h3>
+<p>$b \in \mathbb{R}$ (FT 때는 $b&gt;0$ 강제했지만, LT는 부호 무관):</p>
+<p>$$X(s) = \int_0^\infty e^{-bt}e^{-st}\,dt = \int_0^\infty e^{-(s+b)t}\,dt = -\frac{1}{s+b}\Bigl[e^{-(s+b)t}\Bigr]_0^\infty = -\frac{1}{s+b}\Bigl[\lim_{t\to\infty}e^{-(s+b)t} - 1\Bigr]$$</p>
+<h3 id="52--수렴-조건--roc-유도">5.2 ★ 수렴 조건 → ROC 유도</h3>
+<p>$$e^{-(s+b)t} = e^{-(\sigma+b)t}\,e^{-j\omega t}$$</p>
+<p>오실레이션은 $e^{-j\omega t}$ 인자, decay/growth는 $e^{-(\sigma+b)t}$ 인자.</p>
+<p>$$\lim_{t\to\infty} e^{-(s+b)t} = 0 \quad\Longleftrightarrow\quad \sigma + b &gt; 0 \quad\Longleftrightarrow\quad \sigma &gt; -b$$</p>
+<p><strong>경계 $\sigma = -b$ 포함 안 됨</strong>: $\sigma=-b$이면 $e^{-(\sigma+b)t} = 1$, 무한대에서 진동만 계속 → 수렴 안 함.</p>
+<p>따라서:</p>
+<p>$$\boxed{\ e^{-bt}u(t) \;\longleftrightarrow\; X(s) = \frac{1}{s+b},\quad \mathrm{Re}\{s\} &gt; -b\ }$$</p>
+<p>이때 $s$ 집합 $\{s : \mathrm{Re}\{s\} &gt; -b\}$ = <strong>Region of Convergence (ROC)</strong>.</p>
+<blockquote>
+<p><strong>"여기에 이콜 안 붙는 거 보세요. 시그마 = -b 가 되면 1이 돼서 진동만 하고 수렴 안 합니다. 그래서 반드시 strict inequality. 점점점으로 표시한 것은 경계 미포함."</strong></p>
+</blockquote>
+<h3 id="53--두-경우-비교-slide-13">5.3 ★ 두 경우 비교 (slide 13)</h3>
+<table>
+<thead>
+<tr>
+<th>경우</th>
+<th>$x(t)$ 거동</th>
+<th>ROC</th>
+<th>FT 존재?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>$b &gt; 0$</strong></td>
+<td>$e^{-bt}u(t)$ 자체가 decay</td>
+<td>$\sigma &gt; -b\ (&lt;0)$ — <strong>jω축 포함</strong></td>
+<td>✓ (FT가 LT의 슬라이스)</td>
+</tr>
+<tr>
+<td><strong>$b &lt; 0$</strong></td>
+<td>$e^{-bt}u(t)$ "explodes" (지수 증가)</td>
+<td>$\sigma &gt; -b\ (&gt;0)$ — jω축 <strong>미포함</strong></td>
+<td>✗ (LT만 존재)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Re{s}만 ROC 결정</strong> — Im{s} = $\omega$는 영향 없음. ROC는 s-plane에서 <strong>$j\omega$축 평행한 띠 (vertical strip)</strong>.</p>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/12_1_roc_jomega.html">12_1_roc_jomega.html</a>
+$b$ 슬라이더로 $e^{-bt}u(t)$의 $b$ 부호를 바꿔가며 시간 도메인 거동·ROC 영역·j𝜔축 포함 여부·FT 존재성을 동시 관찰.</p>
+</blockquote>
+<hr />
+<h2 id="6-roc-properties-slide-14">6. ROC Properties (slide 14)</h2>
+<h3 id="61-property-1-roc는-s-plane에서-jω축에-평행한-띠-strip">6.1 Property 1: ROC는 s-plane에서 jω축에 평행한 띠 (strip)</h3>
+<p><strong>Why</strong>: ROC의 정의 $\{s : \int_{-\infty}^{\infty} x(t)e^{-st}\,dt \text{ converges}\}$ 의 수렴 조건은 $|e^{-st}| = e^{-\sigma t}$ 에만 의존 → 오로지 $\mathrm{Re}\{s\}=\sigma$ 에 의해서만 결정.</p>
+<h3 id="62-property-2-유한-지속절대-적분-가능-신호--roc--entire-s-plane">6.2 Property 2: 유한 지속·절대 적분 가능 신호 → ROC = entire s-plane</h3>
+<p><strong>Why</strong>: $x(t)$ 가 magnitude-bounded이고 유한 구간 → 임의 지수함수 곱해도 유한 구간 내 적분 유한 → 어떤 $s$에서도 수렴.</p>
+<h3 id="63-property-3-rational-lt--roc는-어떤-pole도-포함하지-않는다">6.3 Property 3: rational LT → ROC는 어떤 pole도 포함하지 않는다</h3>
+<p><strong>Why</strong>: pole에서 $X(s) = \infty$, 적분 수렴 불가.</p>
+<blockquote>
+<p><em>(상세 논의는 §10 이후 슬라이드에서 — slide 14는 "Let us discuss this property later"로 표시.)</em></p>
+</blockquote>
+<hr />
+<h2 id="7-connection-between-ct-ft-and-lt-slide-1517">7. Connection Between CT FT and LT (slide 15~17)</h2>
+<h3 id="71-외형적-관계-slide-15">7.1 외형적 관계 (slide 15)</h3>
+<p>$$\text{CTFT: } X(\omega) = \int x(t)\,e^{-j\omega t}\,dt \quad\Longleftrightarrow\quad \text{LT: } X(\sigma+j\omega) = \int x(t)\,e^{-(\sigma+j\omega)t}\,dt$$</p>
+<p>"$\sigma = 0$ 만 대입하면 FT" 처럼 보임. <strong>하지만 이것은 ROC가 jω축을 포함할 때만 참.</strong></p>
+<h3 id="72-기하학적-그림-slide-15-그림">7.2 기하학적 그림 (slide 15 그림)</h3>
+<ul>
+<li>라플라스 변환 $|X(s)|$ = s-plane 위의 3D 곡면.</li>
+<li>$\sigma=0$ 평면 (jω축) 으로 <strong>칼로 자른 단면</strong> = $|X(j\omega)|$ = FT magnitude.</li>
+<li>"Take a slice of the LT on the jω axis."</li>
+</ul>
+<h3 id="73-두-경우-slide-1617">7.3 두 경우 (slide 16~17)</h3>
+<p>$x(t) = e^{-bt}u(t)$ 예제 재방문:</p>
+<p><strong>Case $b &gt; 0$</strong>: ROC = $\{\sigma &gt; -b\}$, $-b&lt;0$ → ROC가 jω축 포함.</p>
+<p>$$X(s)\bigm|_{s=j\omega} = \Bigl[\frac{1}{s+b}\Bigr]_{s=j\omega} = \frac{1}{j\omega + b} \quad\text{(= FT 표의 그 형태)}$$</p>
+<p><strong>Case $b \leq 0$</strong>: ROC = $\{\sigma &gt; -b\}$, $-b\geq 0$ → ROC가 jω축 미포함 (또는 경계).</p>
+<p>$$X(s)\bigm|_{s=j\omega} \quad\text{**does not exist!**}$$</p>
+<blockquote>
+<p>★ <strong>결론</strong>: ROC ⊃ jω축 ↔ FT가 "embedded in" the LT. 그렇지 않으면 FT는 존재하지 않고 LT만 의미를 갖는다.</p>
+</blockquote>
+<hr />
+<h2 id="8-short-table-of-laplace-transforms-slide-18-17쌍">8. Short Table of Laplace Transforms (slide 18, <strong>17쌍</strong>)</h2>
+<p>좌측 12쌍 (기본형):</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>$x(t)$</th>
+<th>$X(s)$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>$\delta(t)$</td>
+<td>$1$</td>
+</tr>
+<tr>
+<td>2</td>
+<td>$\delta(t-c),\ c&gt;0$</td>
+<td>$e^{-cs}$</td>
+</tr>
+<tr>
+<td>3</td>
+<td>$u(t)$</td>
+<td>$1/s$</td>
+</tr>
+<tr>
+<td>4</td>
+<td>$t^n u(t),\ n=1,2,3,\dots$</td>
+<td>$n!/s^{n+1}$</td>
+</tr>
+<tr>
+<td>5</td>
+<td>$e^{-bt}u(t)$, $b$ real or complex</td>
+<td>$1/(s+b)$</td>
+</tr>
+<tr>
+<td>6</td>
+<td>$t^n e^{-bt}u(t)$</td>
+<td>$n!/(s+b)^{n+1}$</td>
+</tr>
+<tr>
+<td>7</td>
+<td>$\cos(\omega_0 t)u(t)$</td>
+<td>$s/(s^2+\omega_0^2)$</td>
+</tr>
+<tr>
+<td>8</td>
+<td>$\sin(\omega_0 t)u(t)$</td>
+<td>$\omega_0/(s^2+\omega_0^2)$</td>
+</tr>
+<tr>
+<td>9</td>
+<td>$e^{-bt}\cos(\omega_0 t)u(t)$</td>
+<td>$(s+b)/[(s+b)^2+\omega_0^2]$</td>
+</tr>
+<tr>
+<td>10</td>
+<td>$e^{-bt}\sin(\omega_0 t)u(t)$</td>
+<td>$\omega_0/[(s+b)^2+\omega_0^2]$</td>
+</tr>
+<tr>
+<td>11</td>
+<td>$\cosh(\omega_0 t)u(t)$</td>
+<td>$s/(s^2-\omega_0^2)$</td>
+</tr>
+<tr>
+<td>12</td>
+<td>$\sinh(\omega_0 t)u(t)$</td>
+<td>$\omega_0/(s^2-\omega_0^2)$</td>
+</tr>
+</tbody>
+</table>
+<p>우측 5쌍 (시간 곱 $t$, 일반화):</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>$x(t)$</th>
+<th>$X(s)$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>13</td>
+<td>$t\cos(\omega_0 t)u(t)$</td>
+<td>$(s^2-\omega_0^2)/(s^2+\omega_0^2)^2$</td>
+</tr>
+<tr>
+<td>14</td>
+<td>$t\sin(\omega_0 t)u(t)$</td>
+<td>$2\omega_0 s/(s^2+\omega_0^2)^2$</td>
+</tr>
+<tr>
+<td>15</td>
+<td>$t e^{-bt}\cos(\omega_0 t)u(t)$</td>
+<td>$[(s+b)^2-\omega_0^2]/[(s+b)^2+\omega_0^2]^2$</td>
+</tr>
+<tr>
+<td>16</td>
+<td>$t e^{-bt}\sin(\omega_0 t)u(t)$</td>
+<td>$2\omega_0(s+b)/[(s+b)^2+\omega_0^2]^2$</td>
+</tr>
+</tbody>
+</table>
+<p>★ 17번 (slide 18 우측 박스 3종) — <strong>range 신호 $re^{-\alpha t}\cos(\beta t + \theta)u(t)$ 의 LT</strong> — 세 가지 동등 표현:</p>
+<pre><code>17a:  1/2 · [ re^(jθ)/(s+α-jβ) + re^(-jθ)/(s+α+jβ) ]
+17b:  [(rcosθ)s + (αrcosθ - βrsinθ)] / [s² + 2αs + (α²+β²)]
+17c:  (As+B)/(s²+2αs+C²)  with  C² = α²+β²,  β = √(C²−α²),  r = √(A²C²+B²−2ABα)/β,  θ = tan⁻¹((Aα−B)/(Aβ))
+</code></pre>
+<p>★ 17은 inverse LT 때 핵심: 임의의 2차 분모 $s^2+2\alpha s + C^2$를 시간 도메인 $r e^{-\alpha t}\cos(\beta t+\theta)u(t)$로 되돌리는 만능 공식.</p>
+<h3 id="81-표-활용-패턴---이동">8.1 표 활용 패턴 — $s \mapsto s+b$ 이동</h3>
+<p>7번 → 9번: $\cos\omega_0 t \cdot u(t)$ 에 $e^{-bt}$를 곱하면, $s$ 대신 $s+b$ 대입 ($X(s) \to X(s+b)$). 이는 §10의 <strong>Multiplication by Exponential</strong> 성질을 미리 사용한 것.</p>
+<hr />
+<h2 id="9-inverse-laplace-transform-slide-1922">9. Inverse Laplace Transform (slide 19~22)</h2>
+<h3 id="91-정의-slide-20">9.1 정의 (slide 20)</h3>
+<p>$$x(t) = \frac{1}{2\pi j}\int_{c-j\infty}^{c+j\infty} X(s)\,e^{st}\,ds$$</p>
+<ul>
+<li>$c$는 $s=c+j\omega$가 ROC에 들어가도록 선택.</li>
+<li><strong>s-plane 상의 complex line integral</strong> — 직접 계산은 어려움.</li>
+</ul>
+<h3 id="92-실용-경로-rational---pfe--표-lookup">9.2 실용 경로: Rational $X(s)$ + PFE + 표 lookup</h3>
+<p>LTI 시스템에서 보는 LT는 거의 다 rational:</p>
+<p>$$X(s) = \frac{b_M s^M + b_{M-1}s^{M-1} + \cdots + b_0}{s^N + a_{N-1}s^{N-1} + \cdots + a_0}$$</p>
+<p>→ <strong>Partial Fraction Expansion (PFE)</strong> → 각 항을 표 5번/6번/7번 등으로 변환.</p>
+<h3 id="93--example-1-slide-21">9.3 ★ Example 1 (slide 21)</h3>
+<p>$$Y(s) = \frac{s+1}{s^3 + 0.75s^2 + 0.125s}$$</p>
+<p>MATLAB <code>[r,p,k] = residue([1 1], [1 0.75 0.125 0])</code>:</p>
+<ul>
+<li>$r = [4,\ -12,\ 8]$, $p = [-0.5,\ -0.25,\ 0]$, $k = []$</li>
+</ul>
+<p>→</p>
+<p>$$Y(s) = \frac{4}{s+0.5} + \frac{-12}{s+0.25} + \frac{8}{s} = \frac{4}{s+\tfrac{1}{2}} - \frac{12}{s+\tfrac{1}{4}} + \frac{8}{s}$$</p>
+<p>표 5번 ($e^{-bt}u(t) \leftrightarrow 1/(s+b)$) + 3번 ($u(t)\leftrightarrow 1/s$):</p>
+<p>$$\boxed{\ y(t) = 4e^{-0.5t}u(t) - 12e^{-0.25t}u(t) + 8u(t)\ }$$</p>
+<h3 id="94--example-2-slide-22--roc-교집합">9.4 ★★ Example 2 (slide 22) — <strong>ROC 교집합</strong></h3>
+<p>$$X(s) = \frac{1}{(s+1)(s+2)},\qquad \mathrm{Re}\{s\} &gt; -1$$</p>
+<p>PFE:</p>
+<p>$$X(s) = \frac{A}{s+1} + \frac{B}{s+2} = \frac{1}{s+1} - \frac{1}{s+2}$$</p>
+<p>각 항:</p>
+<table>
+<thead>
+<tr>
+<th>항</th>
+<th>$x(t)$</th>
+<th>자체 ROC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$1/(s+1)$</td>
+<td>$e^{-t}u(t)$</td>
+<td>$\mathrm{Re}\{s\} &gt; -1$</td>
+</tr>
+<tr>
+<td>$-1/(s+2)$</td>
+<td>$-e^{-2t}u(t)$</td>
+<td>$\mathrm{Re}\{s\} &gt; -2$</td>
+</tr>
+</tbody>
+</table>
+<p><strong>결합 ROC</strong> = 두 ROC의 <strong>교집합</strong>:</p>
+<p>$$\boxed{\ \mathrm{ROC} = R_1 \cap R_2 = \{\mathrm{Re}\{s\} &gt; -1\} \cap \{\mathrm{Re}\{s\} &gt; -2\} = \{\mathrm{Re}\{s\} &gt; -1\}\ }$$</p>
+<p>$$\therefore\ x(t) = (e^{-t} - e^{-2t})u(t),\quad \mathrm{Re}\{s\} &gt; -1$$</p>
+<p>★ s-plane pole-zero plot에서 pole 두 개 $-2, -1$ 중 <strong>오른쪽 (가장 큰 실수부)</strong> pole이 ROC 경계 결정.</p>
+<h3 id="95--핵심-룰">9.5 ★ 핵심 룰</h3>
+<blockquote>
+<p>$\{R_1, R_2\} \Rightarrow \mathrm{ROC} = R_1 \cap R_2$ — PFE든 합·차든 두 LT를 결합할 때마다 ROC는 <strong>공통 영역</strong>.</p>
+</blockquote>
+<hr />
+<h2 id="10-laplace-transform-properties-slide-2427">10. Laplace Transform Properties (slide 24~27)</h2>
+<h3 id="101-표-한-장-정리-slide-27">10.1 표 한 장 정리 (slide 27)</h3>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Time Domain</th>
+<th>Transform Domain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linearity</td>
+<td>$ax(t)+by(t)$</td>
+<td>$aX(s)+bY(s)$,  ROC ⊇ $R_1\cap R_2$</td>
+</tr>
+<tr>
+<td><strong>Time Shift</strong></td>
+<td>$x(t-t_0),\ t_0&gt;0$</td>
+<td>$e^{-st_0}X(s)$</td>
+</tr>
+<tr>
+<td>Time Scaling</td>
+<td>$x(at),\ a&gt;0$ (causal)</td>
+<td>$\tfrac{1}{a}X(s/a)$</td>
+</tr>
+<tr>
+<td>Mult. by $t^n$</td>
+<td>$t^n x(t)$</td>
+<td>$(-1)^n \frac{d^n}{ds^n}X(s)$</td>
+</tr>
+<tr>
+<td><strong>Mult. by Exp</strong> (Shift in s)</td>
+<td>$e^{at}x(t)$</td>
+<td>$X(s-a)$</td>
+</tr>
+<tr>
+<td>Mult. by Cosine</td>
+<td>$x(t)\cos\omega_0 t$</td>
+<td>$\tfrac{1}{2}[X(s-j\omega_0)+X(s+j\omega_0)]$</td>
+</tr>
+<tr>
+<td>Mult. by Sine</td>
+<td>$x(t)\sin\omega_0 t$</td>
+<td>$\tfrac{1}{2j}[X(s-j\omega_0)-X(s+j\omega_0)]$</td>
+</tr>
+<tr>
+<td>★★★ Time Differentiation</td>
+<td>$x^{(n)}(t)$</td>
+<td>$s^n X(s) - s^{n-1}x(0) - \cdots - x^{(n-1)}(0)$</td>
+</tr>
+<tr>
+<td>Time Integration</td>
+<td>$\int_{-\infty}^t x(\tau)d\tau$</td>
+<td>$X(s)/s$</td>
+</tr>
+<tr>
+<td><strong>Convolution</strong></td>
+<td>$x(t)*y(t)$</td>
+<td>$X(s)Y(s)$,  ROC ⊇ $R_1\cap R_2$</td>
+</tr>
+<tr>
+<td>Mult. in Time</td>
+<td>$x(t)y(t)$</td>
+<td>$\tfrac{1}{2\pi j}X(s)*Y(s)$</td>
+</tr>
+<tr>
+<td>Initial-Value</td>
+<td>$x(0)=\lim_{s\to\infty}sX(s)$</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Final-Value</td>
+<td>$\lim_{t\to\infty}x(t)=\lim_{s\to 0}sX(s)$</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="102--time-differentiation-slide-25--ft와-결정적-차이">10.2 ★★★ Time Differentiation (slide 25) — <strong>FT와 결정적 차이</strong></h3>
+<p>1차:</p>
+<p>$$x^{(1)}(t) \;\longleftrightarrow\; sX(s) - x(0)$$</p>
+<p>2차:</p>
+<p>$$x^{(2)}(t) \;\longleftrightarrow\; s^2 X(s) - sx(0) - x^{(1)}(0)$$</p>
+<p>$n$차 (일반):</p>
+<p>$$\boxed{\ x^{(n)}(t) \;\longleftrightarrow\; s^n X(s) - s^{n-1}x(0) - s^{n-2}x^{(1)}(0) - \cdots - x^{(n-1)}(0)\ }$$</p>
+<p>★ FT 미분 성질 ($x^{(n)} \leftrightarrow (j\omega)^n X(\omega)$) 과 <strong>결정적으로 다른</strong> 점: 초기조건 $x(0), x^{(1)}(0), \dots$ 가 변환식 안으로 <strong>자동으로 들어옴</strong>.</p>
+<blockquote>
+<p><em>"매우 중요합니다. 예, 푸리에 트랜스폼에서는 없죠. 이것 때문에 라프라스 트랜스폼을 사용하면 IC를 핸들 할 수가 있고요."</em></p>
+</blockquote>
+<p>★ 불연속 케이스: $x^{(n)}(t)$가 $t=0$에서 불연속이면 $x^{(n)}(0)$ 대신 <strong>$x^{(n)}(0^-)$</strong> 사용.</p>
+<h3 id="103-time-integration-slide-25">10.3 Time Integration (slide 25)</h3>
+<p>$$\int_{-\infty}^t x(\tau)\,d\tau \;\longleftrightarrow\; \frac{X(s)}{s}$$</p>
+<p><strong>시간 미분 ↔ s 곱하기</strong>, <strong>시간 적분 ↔ s 나누기</strong> — 미분방정식 풀이의 핵심.</p>
+<h3 id="104--convolution--transfer-function-slide-26">10.4 ★★★ Convolution → Transfer Function (slide 26)</h3>
+<p>$$x(t)*y(t) \;\longleftrightarrow\; X(s)Y(s)$$</p>
+<p>LTI 시스템:</p>
+<pre><code>        x(t) ──→  [ LTI: h(t) ]  ──→  y(t) = x(t) * h(t)
+        X(s) ──→  [ H(s)     ]  ──→  Y(s) = X(s) H(s)
+</code></pre>
+<p><strong>Transfer Function</strong> 정의:</p>
+<p>$$\boxed{\ H(s) \;\equiv\; \mathcal{L}\{h(t)\} \;\equiv\; \frac{Y(s)}{X(s)}\ }$$</p>
+<p>(한국어: <strong>전달함수</strong>)</p>
+<p>★★★ <strong>Transfer Function is a generalization of Frequency Response.</strong></p>
+<p>$H(j\omega) = H(s)\big|_{s=j\omega}$ — Frequency Response가 다시 한 번 LT의 jω축 슬라이스로 회수됨 (단, ROC ⊃ jω축).</p>
+<h3 id="105-initial-value--final-value-theorem">10.5 Initial-Value · Final-Value Theorem</h3>
+<p>$$x(0) = \lim_{s\to\infty} sX(s),\qquad \lim_{t\to\infty} x(t) = \lim_{s\to 0} sX(s)\ \text{(단, 극한 존재 시)}$$</p>
+<p>$F(s)$의 모든 pole이 좌반평면(LHP)에 있거나 원점에 단순 pole 1개일 때만 final-value theorem 적용 가능 (이건 다음 시간 보충).</p>
+<blockquote>
+<p><strong>"오늘 여기까지 하겠습니다."</strong> (1교시 종료)</p>
+</blockquote>
+<hr />
+<h2 id="끝-2-한-페이지-요약">(끝-2). 한 페이지 요약</h2>
+<pre><code>┌────────────────────────────────────────────────────────────────────────┐
+│                                                                        │
+│  [전제] CT FT는 절대적분 가능 신호에만 존재 — 한계                     │
+│           │                                                            │
+│           ▼                                                            │
+│  [도입]  jω → s = σ + jω         감쇠 인자 e^(-σt) 추가                 │
+│           │                                                            │
+│           ▼                                                            │
+│  [정의]  X(s) = ∫ x(t)e^(-st) dt  =  F{x(t)·e^(-σt)}                   │
+│           │                                                            │
+│           ▼                                                            │
+│  [구조]  s-plane 2D 정의역 (σ, ω) ─ |X(s)|, ∠X(s) 는 3D 곡면          │
+│           │                                                            │
+│           ▼                                                            │
+│  [예제]  e^(-bt)u(t) ↔ 1/(s+b),  ROC: Re{s} &gt; -b                      │
+│           │                                                            │
+│           ▼                                                            │
+│  [ROC]   - jω축 평행 띠 (σ만 결정)                                    │
+│           - rational LT는 pole 미포함                                  │
+│           - 결합 시 교집합                                             │
+│           │                                                            │
+│           ▼                                                            │
+│  [연결]  ROC ⊃ jω축  ⇔  FT = X(s)|_{s=jω}  (slice)                   │
+│           │                                                            │
+│           ▼                                                            │
+│  [도구]  표 17쌍 + PFE + Properties 표 (시간미분이 IC 자동 흡수)     │
+│           │                                                            │
+│           ▼                                                            │
+│  [최종]  H(s) = L{h(t)} = Y(s)/X(s)                                   │
+│            ── Frequency Response $H(\omega)$의 일반화                  │
+│            ── &quot;a new horizon for LTI characterization&quot;                 │
+│                                                                        │
+└────────────────────────────────────────────────────────────────────────┘
+</code></pre>
+<hr />
+<h2 id="끝-1-시험퀴즈-포인트-체크리스트">(끝-1). 시험·퀴즈 포인트 체크리스트</h2>
+<h3 id="-정의개념">★ 정의·개념</h3>
+<ul>
+<li><input type="checkbox" disabled> $s = \sigma + j\omega$ 에서 $\sigma$의 역할을 한 문장으로 — <strong>"감쇠 인자 $e^{-\sigma t}$로 변환 적분의 수렴을 컨트롤"</strong>?</li>
+<li><input type="checkbox" disabled> LT를 "$x(t)e^{-\sigma t}$의 FT"로 해석하는 방법을 식으로 쓸 수 있나? (§3.2 — slide 7)</li>
+<li><input type="checkbox" disabled> Bilateral vs Unilateral LT 차이, 그리고 공학적 가정 ($x(t)=0,\ t&lt;0$)에서 둘이 같은 이유?</li>
+</ul>
+<h3 id="-roc">★★★ ROC</h3>
+<ul>
+<li><input type="checkbox" disabled> $e^{-bt}u(t)$의 LT와 ROC를 정의식부터 한 줄 한 줄 유도할 수 있나?</li>
+<li><input type="checkbox" disabled> <strong>ROC 경계 $\sigma = -b$가 ROC에 포함되지 않는 이유</strong>를 $e^{-(\sigma+b)t}$ 극한으로 설명?</li>
+<li><input type="checkbox" disabled> ROC가 jω축 평행 띠인 이유 (Property 1) — 절대적분 조건이 $\sigma$에만 의존하는 논리?</li>
+<li><input type="checkbox" disabled> rational LT의 ROC는 pole을 포함하지 않는다 (Property 3) — 왜?</li>
+<li><input type="checkbox" disabled> 두 개 PFE 항의 결합 ROC는 <strong>교집합</strong> — 가장 오른쪽 pole이 경계 결정.</li>
+</ul>
+<h3 id="-ft--lt-연결">★ FT ↔ LT 연결</h3>
+<ul>
+<li><input type="checkbox" disabled> "FT = LT의 jω축 슬라이스" 의 정확한 전제조건은? (<strong>ROC ⊃ jω축</strong>)</li>
+<li><input type="checkbox" disabled> $b&lt;0$ 인 경우 $e^{-bt}u(t)$ 의 FT가 존재하지 않는데 LT는 존재하는 이유 — ROC와 jω축 관계로 설명?</li>
+</ul>
+<h3 id="-inverse-lt">★ Inverse LT</h3>
+<ul>
+<li><input type="checkbox" disabled> Rational $X(s)$에 대해 PFE → 표 lookup 절차 (Example 1 따라하기)</li>
+<li><input type="checkbox" disabled> $X(s) = 1/[(s+1)(s+2)]$의 inverse를 PFE로 구하고, 결합 ROC가 $\{\mathrm{Re}\{s\}&gt;-1\}$ 인 이유 설명?</li>
+<li><input type="checkbox" disabled> 17번 일반식 $(As+B)/(s^2+2\alpha s+C^2)$ → $re^{-\alpha t}\cos(\beta t+\theta)u(t)$ 변환에서 $r, \theta, \beta$ 구하는 공식?</li>
+</ul>
+<h3 id="-properties">★★★ Properties</h3>
+<ul>
+<li><input type="checkbox" disabled> <strong>Time Differentiation 성질에 초기조건 $x(0), x'(0), \dots$ 가 자동 흡수되는 이유</strong>를 LT 정의 + 부분적분으로 설명?</li>
+<li><input type="checkbox" disabled> FT의 미분 성질 $(j\omega)^n X(\omega)$ 과 LT의 미분 성질 $s^n X(s) - \cdots$ 의 결정적 차이?</li>
+<li><input type="checkbox" disabled> Convolution Property + Transfer Function 정의 $H(s) = Y(s)/X(s)$ — 이 두 가지가 어떻게 미분방정식 풀이를 "ALL AT ONCE" 가능하게 하는가?</li>
+<li><input type="checkbox" disabled> Initial-/Final-Value Theorem 식 + 사용 가능 조건 (모든 pole LHP 또는 원점 단순 pole)</li>
+</ul>
+<h3 id="-휘발-메모-stt-강조">★ 휘발 메모 (STT 강조)</h3>
+<ul>
+<li><input type="checkbox" disabled> 라프라스 변환은 수학 시간에 많이 다뤘기 때문에, 신호및시스템에서는 <em>모든 과정</em>이 아니라 <em>시스템 해석에 필요한 부분</em>만 다룬다 (실수부 / pole / Transfer Function 중심).</li>
+<li><input type="checkbox" disabled> 다음 시간 예고: <strong>Time Integration·Properties의 간단한 증명</strong> + <strong>Transfer Function 본격 도입</strong>.</li>
+</ul>
+<hr />
+<h2 id="끝-직전-강의11주차-2교시와의-연결-흐름">(끝). 직전 강의(11주차 2교시)와의 연결 흐름</h2>
+<table>
+<thead>
+<tr>
+<th>11주차 (Ch.5 Sampling)</th>
+<th>12주차 1교시 (Ch.6 LT 도입)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>시간↔주파수 양쪽 모두 <em>실수 변수</em> $\omega$ 사용 (FT)</td>
+<td>$\omega \to s = \sigma+j\omega$ — <strong>복소 변수</strong>로 확장</td>
+</tr>
+<tr>
+<td>신호의 절대적분 가능성 필수</td>
+<td>$\sigma$ 도입으로 절대적분 안 되는 신호도 다룸</td>
+</tr>
+<tr>
+<td>LTI 시스템 = <strong>Frequency Response</strong> $H(\omega)$</td>
+<td>LTI 시스템 = <strong>Transfer Function</strong> $H(s)$ — 일반화</td>
+</tr>
+<tr>
+<td>Sampling Theorem 으로 CT-DT 변환 완결</td>
+<td>CT 신호·시스템 해석 도구를 <strong>한 차원 끌어올려</strong> 미분방정식·IC·Pole 분석 가능 영역으로 진입</td>
+</tr>
+<tr>
+<td><code>X̃(f) = (1/Ts)Σ X(f−nFs)</code> — <em>주파수</em> 도메인 핵심식</td>
+<td><code>X(s) = F{x·e^(-σt)}</code> — <em>복소 주파수</em> 도메인 핵심식</td>
+</tr>
+<tr>
+<td>Anti-Aliasing Filter로 실용 신호 다룸 (실세계 접근)</td>
+<td>Transfer Function이 LTI 분석에 "new horizon"을 연다 (이론 도구 확장)</td>
+</tr>
+</tbody>
+</table>
+<p>★ <strong>공통 메타 원리</strong>: 두 강의 모두 <em>"순수 FT로는 부족하다 → 한 단계 일반화"</em> 의 같은 패턴. 11주차는 <em>시간 축</em> 일반화(연속→이산), 12주차는 <em>주파수 축</em> 일반화(실수 ω → 복소 s).</p>
+<div class="rh-footer">자동 생성 읽기 뷰 — 정본: <code>12주차_1교시_정리노트.md</code> · KaTeX 수식 렌더 · 다크/라이트 자동</div>
+</main>
+<script defer src="./assets/katex/katex.min.js"></script>
+<script defer src="./assets/katex/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,strict:false});"></script>
+</body>
+</html>

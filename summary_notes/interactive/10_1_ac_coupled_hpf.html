@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AC-Coupled HPF — 펄스 vs Modulated 펄스 (10주차 1교시)</title>
+<style>
+  :root {
+    --bg: #f7f7f8;
+    --panel: #ffffff;
+    --panel-border: #e3e4e8;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --accent: #0066cc;
+    --grid: #d8dade;
+    --axis: #999ca3;
+    --c-x: #1f7a8c;
+    --c-h: #7b3f99;
+    --c-y: #c9405b;
+    --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --panel-border: #2a2e38;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --accent: #4cc2ff;
+      --grid: #2a2e38;
+      --axis: #5a5e68;
+      --c-x: #4dc1d8;
+      --c-h: #c98aff;
+      --c-y: #ff7a92;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 12px rgba(0,0,0,0.4);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.5;
+  }
+  h1 { font-size: 1.4rem; font-weight: 700; margin: 0 0 4px 0; }
+  .sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 18px; }
+  code {
+    font-family: "JetBrains Mono", "Consolas", monospace;
+    background: var(--panel);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 0.85em;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+    gap: 16px;
+  }
+  @media (max-width: 880px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+  }
+  .panel h2 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin: 0 0 8px 0;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .subpanel {
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    background: var(--bg);
+    margin-bottom: 8px;
+  }
+  .subpanel .title {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .controls { margin-bottom: 14px; }
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+  .ctrl-row label { font-size: 0.9rem; min-width: 80px; }
+  input[type="range"] { flex: 1; min-width: 140px; accent-color: var(--accent); }
+  .val {
+    font-family: "JetBrains Mono", "Consolas", monospace;
+    font-size: 0.85rem;
+    color: var(--accent);
+    min-width: 90px;
+    text-align: right;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  .mode-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .mode-btn {
+    flex: 1;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--panel-border);
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .mode-btn:hover { border-color: var(--accent); }
+  .mode-btn.active {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  .card {
+    background: var(--bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .card .title {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .card .eq {
+    font-family: "JetBrains Mono", "Consolas", monospace;
+    font-size: 0.9rem;
+  }
+  .energy-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .energy-bar .track {
+    flex: 1;
+    height: 8px;
+    background: var(--panel-border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .energy-bar .fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--c-y), var(--c-y));
+    transition: width 0.2s;
+  }
+  .legend {
+    display: flex;
+    gap: 14px;
+    font-size: 0.8rem;
+    margin-top: 4px;
+    color: var(--muted);
+  }
+  .legend span::before { content: "■"; margin-right: 4px; }
+  .legend .x::before { color: var(--c-x); }
+  .legend .h::before { color: var(--c-h); }
+  .legend .y::before { color: var(--c-y); }
+  /* SVG classes */
+  .grid-line { stroke: var(--grid); stroke-width: 1; }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .axis-label { fill: var(--muted); font-size: 10px; font-family: "JetBrains Mono", monospace; }
+  .curve-x { fill: none; stroke: var(--c-x); stroke-width: 1.8; }
+  .fill-x { fill: var(--c-x); fill-opacity: 0.18; }
+  .curve-h { fill: none; stroke: var(--c-h); stroke-width: 1.8; }
+  .curve-y { fill: none; stroke: var(--c-y); stroke-width: 1.8; }
+  .fill-y { fill: var(--c-y); fill-opacity: 0.22; }
+  .zero-line { stroke: var(--axis); stroke-width: 1; }
+</style>
+</head>
+<body>
+  <h1>AC-Coupled HPF — 펄스 vs Modulated Pulse</h1>
+  <div class="sub">
+    출처: <code>10주차_1교시_정리노트.md</code> §6.2~6.3 (슬라이드 p.33~39)
+    · H(ω) = jωR<sub>eq</sub>C / (1 + jωR<sub>eq</sub>C) — DC 차단 HPF
+    · 입력 X(ω) 와 |H(ω)| 의 정렬에 따라 출력 에너지가 결정됨
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>주파수 영역 (|·|)</h2>
+      <div class="subpanel">
+        <div class="title">입력 스펙트럼 |X(ω)|</div>
+        <svg id="plotX" viewBox="0 0 600 130"></svg>
+      </div>
+      <div class="subpanel">
+        <div class="title">채널 |H(ω)| — AC-coupled HPF</div>
+        <svg id="plotH" viewBox="0 0 600 130"></svg>
+      </div>
+      <div class="subpanel">
+        <div class="title">출력 |Y(ω)| = |X(ω)|·|H(ω)|</div>
+        <svg id="plotY" viewBox="0 0 600 130"></svg>
+      </div>
+      <div class="legend">
+        <span class="x">X(ω)</span>
+        <span class="h">H(ω) cutoff at ω<sub>c</sub></span>
+        <span class="y">Y(ω) — energy through system</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>모드 / 컨트롤</h2>
+      <div class="mode-row">
+        <button class="mode-btn active" data-mode="rect">① 직사각 펄스</button>
+        <button class="mode-btn" data-mode="mod">② Modulated Pulse</button>
+      </div>
+
+      <div class="controls">
+        <div class="ctrl-row">
+          <label>펄스폭 τ</label>
+          <input type="range" id="tau" min="0.005" max="0.1" step="0.001" value="0.02">
+          <span class="val" id="tauVal">0.020 s</span>
+        </div>
+        <div class="ctrl-row" id="w0row">
+          <label>캐리어 ω₀</label>
+          <input type="range" id="w0" min="50" max="3000" step="10" value="500">
+          <span class="val" id="w0Val">500 rad/s</span>
+        </div>
+        <div class="ctrl-row">
+          <label>R<sub>eq</sub>C</label>
+          <input type="range" id="rc" min="-4" max="-1" step="0.05" value="-2.5">
+          <span class="val" id="rcVal">3.16e-3</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="title">현재 설정</div>
+        <div class="eq" id="modeDesc"></div>
+        <div class="eq">τ = <span id="tauText"></span> s</div>
+        <div class="eq">R<sub>eq</sub>C = <span id="rcText"></span> s</div>
+        <div class="eq">cutoff ω<sub>c</sub> = 1/RC = <span id="wcText"></span> rad/s</div>
+      </div>
+
+      <div class="card">
+        <div class="title">출력 에너지 (Parseval)</div>
+        <div class="eq">E<sub>y</sub> / E<sub>x</sub> = <span id="energyText"></span></div>
+        <div class="energy-bar">
+          <div class="track"><div class="fill" id="energyFill" style="width: 0%"></div></div>
+          <span class="val" id="energyPct"></span>
+        </div>
+      </div>
+
+      <div class="card" style="background: transparent; border: 1px dashed var(--panel-border);">
+        <div class="title">관찰 포인트</div>
+        <ul style="margin:4px 0 0 16px; padding:0; font-size:0.85rem; color: var(--muted);">
+          <li>① 모드: X 에너지가 DC 근처에 집중 → H의 0 노치와 겹침 → Y ≈ 0 (전달 실패)</li>
+          <li>② 모드: X 에너지가 ±ω₀ 로 이동 → H 통과대역과 정렬 → Y ≈ X 모양 보존</li>
+          <li>ω₀ 슬라이더 ↑ → 캐리어 위치를 통과대역 깊숙이</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function() {
+  const $ = (id) => document.getElementById(id);
+  function svgEl(tag, attrs) {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+
+  let mode = "rect";   // "rect" or "mod"
+
+  // sinc helper (unnormalized, sin(x)/x)
+  function sinc_u(x) {
+    if (Math.abs(x) < 1e-9) return 1;
+    return Math.sin(x) / x;
+  }
+
+  // Input |X(ω)|
+  // rect: X(ω) = τ * sinc(ωτ/2) = τ * sin(ωτ/2)/(ωτ/2)
+  // mod:  X(ω) = (τ/2) * [sinc((ω-ω0)τ/2) + sinc((ω+ω0)τ/2)]
+  function Xmag(w, tau, w0) {
+    if (mode === "rect") {
+      return Math.abs(tau * sinc_u(w * tau / 2));
+    } else {
+      const a = tau * sinc_u((w - w0) * tau / 2) / 2;
+      const b = tau * sinc_u((w + w0) * tau / 2) / 2;
+      return Math.abs(a + b);
+    }
+  }
+
+  // Channel |H(ω)| = |ω|RC / sqrt(1 + (ωRC)^2)
+  function Hmag(w, RC) {
+    return Math.abs(w * RC) / Math.sqrt(1 + (w * RC)**2);
+  }
+
+  // === Plot helper ===
+  function drawPlot(svgId, fn, opts) {
+    const svg = $(svgId);
+    svg.innerHTML = "";
+    const W = svg.viewBox.baseVal.width;
+    const H = svg.viewBox.baseVal.height;
+    const m = { l: 38, r: 14, t: 10, b: 22 };
+    const pW = W - m.l - m.r, pH = H - m.t - m.b;
+
+    const wMax = opts.wMax;
+    const wMin = -wMax;
+    const yMax = opts.yMax;
+    const wToX = (w) => m.l + pW * (w - wMin) / (wMax - wMin);
+    const yToPx = (y) => m.t + pH * (1 - y / yMax);
+
+    // box
+    svg.appendChild(svgEl("rect", { fill: "none", x: m.l, y: m.t, width: pW, height: pH, stroke: "var(--axis)" }));
+    // y grid 4 lines
+    for (let i = 0; i <= 4; i++) {
+      const y = m.t + pH * (1 - i/4);
+      svg.appendChild(svgEl("line", { class: "grid-line", x1: m.l, y1: y, x2: m.l + pW, y2: y }));
+      svg.appendChild(svgEl("text", { class: "axis-label", x: m.l - 4, y: y + 3, "text-anchor": "end" })).textContent = (yMax * i/4).toExponential(1);
+    }
+    // x ticks
+    const xticks = [-wMax, -wMax/2, 0, wMax/2, wMax];
+    xticks.forEach(w => {
+      const x = wToX(w);
+      svg.appendChild(svgEl("line", { class: "grid-line", x1: x, y1: m.t, x2: x, y2: m.t + pH }));
+      svg.appendChild(svgEl("text", { class: "axis-label", x: x, y: m.t + pH + 13, "text-anchor": "middle" })).textContent = (w / Math.PI).toFixed(0) + "π";
+    });
+    svg.appendChild(svgEl("text", { class: "axis-label", x: m.l + pW/2, y: H - 3, "text-anchor": "middle" })).textContent = "ω (rad/s)";
+
+    // curve
+    let d = "", dFill = "";
+    const N = 600;
+    for (let i = 0; i <= N; i++) {
+      const w = wMin + (wMax - wMin) * i / N;
+      const v = Math.min(fn(w), yMax);
+      const x = wToX(w);
+      const y = yToPx(v);
+      d += (i === 0 ? "M" : "L") + x.toFixed(1) + "," + y.toFixed(1);
+      dFill += (i === 0 ? "M" : "L") + x.toFixed(1) + "," + y.toFixed(1);
+    }
+    if (opts.fillCls) {
+      dFill += "L" + wToX(wMax).toFixed(1) + "," + (m.t + pH).toFixed(1) + "L" + wToX(wMin).toFixed(1) + "," + (m.t + pH).toFixed(1) + "Z";
+      svg.appendChild(svgEl("path", { class: opts.fillCls, d: dFill }));
+    }
+    svg.appendChild(svgEl("path", { class: opts.curveCls, d: d }));
+  }
+
+  // === Update ===
+  function update() {
+    const tau = parseFloat($("tau").value);
+    const w0 = parseFloat($("w0").value);
+    const RC = Math.pow(10, parseFloat($("rc").value));
+
+    $("tauVal").textContent = tau.toFixed(3) + " s";
+    $("w0Val").textContent = w0 + " rad/s";
+    $("rcVal").textContent = RC.toExponential(2);
+    $("tauText").textContent = tau.toFixed(3);
+    $("rcText").textContent = RC.toExponential(2);
+    $("wcText").textContent = (1/RC).toExponential(2);
+
+    // Mode UI
+    $("w0row").style.display = (mode === "mod") ? "" : "none";
+    $("modeDesc").textContent = (mode === "rect")
+      ? "X₁(ω) = τ·sinc(ωτ/2) — DC peak"
+      : "X₂(ω) = ½[X₁(ω−ω₀)+X₁(ω+ω₀)] — shifted to ±ω₀";
+
+    // Plot range: adapt to mode
+    let wMax;
+    if (mode === "rect") {
+      wMax = Math.max(2 * Math.PI * 200, 12 / tau);
+    } else {
+      wMax = Math.max(w0 * 2.5, 2 * Math.PI * 200);
+    }
+    // Round wMax to nearest 100π for clean ticks
+    wMax = Math.ceil(wMax / (100 * Math.PI)) * 100 * Math.PI;
+
+    const xYmax = tau * 1.05;
+    drawPlot("plotX", (w) => Xmag(w, tau, w0), { wMax, yMax: xYmax, curveCls: "curve-x", fillCls: "fill-x" });
+    drawPlot("plotH", (w) => Hmag(w, RC), { wMax, yMax: 1.05, curveCls: "curve-h" });
+    drawPlot("plotY", (w) => Xmag(w, tau, w0) * Hmag(w, RC), { wMax, yMax: xYmax, curveCls: "curve-y", fillCls: "fill-y" });
+
+    // Energy ratio (numerical): E_y / E_x = ∫|X·H|² dω / ∫|X|² dω
+    // Use the same plot range for integration
+    const N = 600;
+    let Ey = 0, Ex = 0;
+    const wMin = -wMax;
+    const dw = (wMax - wMin) / N;
+    for (let i = 0; i <= N; i++) {
+      const w = wMin + dw * i;
+      const xv = Xmag(w, tau, w0);
+      const hv = Hmag(w, RC);
+      Ex += xv * xv * dw;
+      Ey += (xv * hv) * (xv * hv) * dw;
+    }
+    const ratio = Ey / Ex;
+    $("energyText").textContent = ratio.toFixed(4);
+    const pct = (100 * ratio);
+    $("energyFill").style.width = Math.min(100, pct).toFixed(1) + "%";
+    $("energyPct").textContent = pct.toFixed(1) + "%";
+  }
+
+  $("tau").addEventListener("input", update);
+  $("w0").addEventListener("input", update);
+  $("rc").addEventListener("input", update);
+  document.querySelectorAll(".mode-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      mode = btn.dataset.mode;
+      update();
+    });
+  });
+  update();
+})();
+</script>
+</body>
+</html>

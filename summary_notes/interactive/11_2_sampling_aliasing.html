@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>샘플링 스펙트럼 카피 & 에일리어싱 — Interactive</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --border: #e2e2e2;
+    --accent: #0066cc;
+    --original: #cf3a3a;
+    --copy: #4a8de0;
+    --alias: #ff8800;
+    --lpf: #4caf50;
+    --axis: #888;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --border: #2a2e36;
+      --accent: #4cc2ff;
+      --original: #ff6b6b;
+      --copy: #6fb1ff;
+      --alias: #ffb547;
+      --lpf: #69d97a;
+      --axis: #6a7180;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { padding: 24px; max-width: 1280px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 700; }
+  .sub { color: var(--muted); margin-bottom: 18px; font-size: 13px; }
+  .sub code { background: var(--panel); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); }
+  .layout {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 880px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .panel h2 {
+    margin: 0 0 12px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  svg { display: block; width: 100%; height: auto; }
+  .control-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 10px 0;
+    font-size: 13px;
+  }
+  .control-row label { flex: 0 0 110px; color: var(--muted); }
+  .control-row input[type=range] { flex: 1; }
+  .control-row .val { flex: 0 0 70px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .status-card {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .status-card .ok { color: var(--lpf); font-weight: 700; }
+  .status-card .bad { color: var(--alias); font-weight: 700; }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .dot { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
+  .formula { font-family: "Consolas", "Menlo", monospace; background: var(--bg); padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); font-size: 13px; margin: 8px 0; }
+  text { fill: var(--text); font-family: inherit; }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .axis-label { font-size: 11px; fill: var(--muted); }
+</style>
+</head>
+<body>
+  <h1>샘플링 스펙트럼 카피 &amp; 에일리어싱</h1>
+  <div class="sub">
+    출처: <code>11주차_2교시_정리노트.md</code> §4, §8 · 임펄스 샘플된 신호의 스펙트럼 X̃(f) = (1/Tₛ)·Σ X(f − nFₛ)
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>주파수 도메인 — X̃(f)</h2>
+      <svg id="spec" viewBox="0 0 720 360" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="legend">
+        <span><span class="dot" style="background: var(--original)"></span>원래 X(f)</span>
+        <span><span class="dot" style="background: var(--copy)"></span>카피들 (n ≠ 0)</span>
+        <span><span class="dot" style="background: var(--alias)"></span>겹침(aliasing)</span>
+        <span><span class="dot" style="background: var(--lpf); height: 2px; border: 1px dashed var(--lpf);"></span>이상적 LPF (−Fₛ/2, +Fₛ/2)</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>제어 &amp; 상태</h2>
+
+      <div class="control-row">
+        <label>신호 BW <i>B</i></label>
+        <input id="B" type="range" min="1" max="12" step="0.2" value="3">
+        <span class="val" id="Bval"></span>
+      </div>
+
+      <div class="control-row">
+        <label>샘플링 <i>Fₛ</i></label>
+        <input id="Fs" type="range" min="2" max="30" step="0.2" value="10">
+        <span class="val" id="Fsval"></span>
+      </div>
+
+      <div class="status-card" id="status"></div>
+
+      <div class="formula" id="fmt"></div>
+
+      <div style="margin-top: 14px; font-size: 12.5px; color: var(--muted); line-height: 1.6;">
+        <strong>관찰 포인트</strong><br>
+        ① <i>Fₛ</i> 슬라이더를 <em>2B</em> 위 아래로 움직여 보세요. 임계점에서 카피들이 정확히 닿습니다.<br>
+        ② <i>Fₛ &lt; 2B</i>일 때 옆 카피들이 중앙 삼각형 안으로 들어와 (주황색) 원래 모양을 깹니다.<br>
+        ③ 초록색 LPF는 그 망가진 결과만 잘라낼 뿐, 형태를 복원하지 못합니다.
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function() {
+    const svg = document.getElementById('spec');
+    const W = 720, H = 360;
+    const padL = 50, padR = 20, padT = 30, padB = 50;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const fMin = -30, fMax = 30;
+    const ampScale = plotH * 0.85;
+
+    const Bel = document.getElementById('B');
+    const Fsel = document.getElementById('Fs');
+    const Bval = document.getElementById('Bval');
+    const Fsval = document.getElementById('Fsval');
+    const status = document.getElementById('status');
+    const fmt = document.getElementById('fmt');
+
+    function fToX(f) {
+      return padL + (f - fMin) / (fMax - fMin) * plotW;
+    }
+    function aToY(a) {
+      return padT + plotH - a * ampScale;
+    }
+
+    // Triangle X(f): peak = 1 at f=0, 0 at ±B
+    function tri(f, B) {
+      const a = 1 - Math.abs(f) / B;
+      return a > 0 ? a : 0;
+    }
+
+    function render() {
+      const B = parseFloat(Bel.value);
+      const Fs = parseFloat(Fsel.value);
+      const Ts = 1 / Fs;
+      const ampGain = Ts;
+      Bval.textContent = B.toFixed(1) + ' Hz';
+      Fsval.textContent = Fs.toFixed(1) + ' Hz';
+
+      // Clear
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+      // Background grid baseline
+      const xAxis = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      xAxis.setAttribute('x1', padL);
+      xAxis.setAttribute('y1', aToY(0));
+      xAxis.setAttribute('x2', W - padR);
+      xAxis.setAttribute('y2', aToY(0));
+      xAxis.setAttribute('class', 'axis-line');
+      svg.appendChild(xAxis);
+
+      // X axis ticks
+      for (let f = fMin; f <= fMax; f += 5) {
+        const tx = fToX(f);
+        const tick = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        tick.setAttribute('x1', tx); tick.setAttribute('x2', tx);
+        tick.setAttribute('y1', aToY(0) - 3); tick.setAttribute('y2', aToY(0) + 3);
+        tick.setAttribute('class', 'axis-line');
+        svg.appendChild(tick);
+        if (f !== 0) {
+          const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          lbl.setAttribute('x', tx);
+          lbl.setAttribute('y', aToY(0) + 16);
+          lbl.setAttribute('class', 'axis-label');
+          lbl.setAttribute('text-anchor', 'middle');
+          lbl.textContent = f;
+          svg.appendChild(lbl);
+        }
+      }
+      // f axis label
+      const flbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      flbl.setAttribute('x', W - padR);
+      flbl.setAttribute('y', aToY(0) + 32);
+      flbl.setAttribute('class', 'axis-label');
+      flbl.setAttribute('text-anchor', 'end');
+      flbl.textContent = 'f (Hz)';
+      svg.appendChild(flbl);
+
+      // Build composite: sum of triangles at nFs
+      // Determine which copies (n) overlap into the visible range
+      const ns = [];
+      const maxN = Math.ceil((fMax + B) / Fs) + 1;
+      for (let n = -maxN; n <= maxN; n++) ns.push(n);
+
+      // Sample composite over fine grid for overlap detection
+      const Npts = 1200;
+      const composite = new Float64Array(Npts);
+      const contribs = new Array(Npts).fill(0);
+      const fs = new Float64Array(Npts);
+      for (let i = 0; i < Npts; i++) {
+        const f = fMin + (fMax - fMin) * i / (Npts - 1);
+        fs[i] = f;
+        let total = 0, count = 0;
+        for (const n of ns) {
+          const v = tri(f - n * Fs, B);
+          if (v > 0) { total += v; count++; }
+        }
+        composite[i] = total * ampGain;
+        contribs[i] = count;
+      }
+
+      // Draw each copy (n ≠ 0) as light shape behind
+      for (const n of ns) {
+        if (n === 0) continue;
+        const pts = [];
+        for (let i = 0; i < Npts; i++) {
+          const v = tri(fs[i] - n * Fs, B) * ampGain;
+          pts.push(fToX(fs[i]) + ',' + aToY(v));
+        }
+        const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+        poly.setAttribute('points', pts.join(' '));
+        poly.setAttribute('fill', 'none');
+        poly.setAttribute('stroke', 'var(--copy)');
+        poly.setAttribute('stroke-width', '1.2');
+        poly.setAttribute('opacity', '0.7');
+        svg.appendChild(poly);
+      }
+
+      // Original X(f) (n=0) outlined in red
+      const origPts = [];
+      for (let i = 0; i < Npts; i++) {
+        const v = tri(fs[i], B) * ampGain;
+        origPts.push(fToX(fs[i]) + ',' + aToY(v));
+      }
+      const origPoly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      origPoly.setAttribute('points', origPts.join(' '));
+      origPoly.setAttribute('fill', 'none');
+      origPoly.setAttribute('stroke', 'var(--original)');
+      origPoly.setAttribute('stroke-width', '2');
+      svg.appendChild(origPoly);
+
+      // Composite (sum) - thick line in orange if overlap detected somewhere
+      let anyOverlap = false;
+      for (let i = 0; i < Npts; i++) if (contribs[i] >= 2) { anyOverlap = true; break; }
+      const compPts = [];
+      for (let i = 0; i < Npts; i++) {
+        compPts.push(fToX(fs[i]) + ',' + aToY(composite[i]));
+      }
+      const comp = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      comp.setAttribute('points', compPts.join(' '));
+      comp.setAttribute('fill', 'none');
+      comp.setAttribute('stroke', anyOverlap ? 'var(--alias)' : 'var(--copy)');
+      comp.setAttribute('stroke-width', '2.5');
+      comp.setAttribute('opacity', anyOverlap ? '0.95' : '0.45');
+      svg.appendChild(comp);
+
+      // LPF window  -Fs/2 .. Fs/2  at height = ampGain
+      const lpfY = aToY(ampGain);
+      const lpf = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const x1 = fToX(-Fs/2), x2 = fToX(Fs/2);
+      lpf.setAttribute('d',
+        `M ${x1} ${aToY(0)} L ${x1} ${lpfY} L ${x2} ${lpfY} L ${x2} ${aToY(0)}`);
+      lpf.setAttribute('fill', 'none');
+      lpf.setAttribute('stroke', 'var(--lpf)');
+      lpf.setAttribute('stroke-width', '2');
+      lpf.setAttribute('stroke-dasharray', '6 4');
+      svg.appendChild(lpf);
+
+      // ±Fs markers
+      for (const n of [-2, -1, 1, 2]) {
+        const x = fToX(n * Fs);
+        if (x < padL || x > W - padR) continue;
+        const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        lbl.setAttribute('x', x);
+        lbl.setAttribute('y', padT + 14);
+        lbl.setAttribute('class', 'axis-label');
+        lbl.setAttribute('text-anchor', 'middle');
+        lbl.setAttribute('fill', 'var(--copy)');
+        lbl.textContent = (n === 1) ? 'Fₛ' : (n === -1 ? '−Fₛ' : (n + 'Fₛ'));
+        svg.appendChild(lbl);
+      }
+
+      // Status
+      const isNyq = Math.abs(Fs - 2*B) < 0.15;
+      const isUnder = Fs < 2*B;
+      let html = '';
+      html += `<div>샘플링 조건: <b>Fₛ = ${Fs.toFixed(1)} Hz</b>, &nbsp; <b>2B = ${(2*B).toFixed(1)} Hz</b></div>`;
+      if (isNyq) {
+        html += `<div class="ok" style="margin-top:6px">★ Critical Sampling (Nyquist Rate, Fₛ = 2B)</div>`;
+        html += `<div style="margin-top:4px; color: var(--muted)">카피들이 정확히 인접 — 이상적 LPF로만 복원 가능.</div>`;
+      } else if (isUnder) {
+        html += `<div class="bad" style="margin-top:6px">⚠ Under-Sampling (Fₛ &lt; 2B) → Spectral Aliasing 발생</div>`;
+        html += `<div style="margin-top:4px; color: var(--muted)">카피들이 중앙 삼각형과 겹쳐 원래 형태가 파괴됨. LPF로는 복원 불가.</div>`;
+      } else {
+        html += `<div class="ok" style="margin-top:6px">✓ Over-Sampling (Fₛ &gt; 2B)</div>`;
+        html += `<div style="margin-top:4px; color: var(--muted)">카피 사이 간격 = ${(Fs - 2*B).toFixed(1)} Hz · 실용 LPF로도 OK.</div>`;
+      }
+      status.innerHTML = html;
+
+      fmt.innerHTML =
+        `X̃(f) = (1/Tₛ) · Σ X(f − nFₛ),   Tₛ = ${Ts.toFixed(3)} s,   1/Tₛ = ${ampGain.toFixed(3)}`;
+    }
+
+    Bel.addEventListener('input', render);
+    Fsel.addEventListener('input', render);
+    render();
+  })();
+  </script>
+</body>
+</html>

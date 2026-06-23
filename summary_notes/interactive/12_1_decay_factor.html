@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decay Factor e^(-σt) — Interactive (12주차 1교시)</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --panel-border: #e2e4e8;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --accent: #0066cc;
+    --grid: #d8d8d8;
+    --axis: #333;
+    --original: #0066cc;
+    --decay-fac: #ff8800;
+    --modified: #cc3344;
+    --modified-fill: rgba(204, 51, 68, 0.18);
+    --ok: #009966;
+    --bad: #cc3344;
+    --warn: #cc8800;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --panel-border: #2a2d35;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --accent: #4cc2ff;
+      --grid: #2c3038;
+      --axis: #c0c0c0;
+      --original: #4cc2ff;
+      --decay-fac: #ffb14e;
+      --modified: #ff6b7a;
+      --modified-fill: rgba(255, 107, 122, 0.20);
+      --ok: #2bd99a;
+      --bad: #ff6b7a;
+      --warn: #ffb14e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  h1 { font-size: 22px; margin: 0 0 6px 0; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .sub code { background: var(--panel); padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+  .layout {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 880px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .panel h2 {
+    font-size: 14px;
+    margin: 0 0 12px 0;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .controls { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; }
+  .ctrl-row {
+    display: grid;
+    grid-template-columns: 70px 1fr 70px;
+    align-items: center;
+    gap: 10px;
+  }
+  .ctrl-row label { font-size: 13px; color: var(--muted); }
+  .ctrl-row input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .ctrl-row .value { font-family: monospace; font-size: 13px; text-align: right; color: var(--accent); }
+  .signal-picker {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+  }
+  .signal-picker button {
+    flex: 1;
+    min-width: 80px;
+    padding: 6px 8px;
+    border: 1px solid var(--panel-border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .signal-picker button.active {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+  }
+  .status-card {
+    background: var(--bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+  .status-card .row { display: flex; justify-content: space-between; padding: 4px 0; }
+  .status-card .row span:first-child { color: var(--muted); }
+  .status-card .row span:last-child { font-family: monospace; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .badge.ok { background: var(--ok); color: white; }
+  .badge.bad { background: var(--bad); color: white; }
+  .badge.warn { background: var(--warn); color: white; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .swatch { width: 14px; height: 14px; border-radius: 2px; }
+  .note {
+    font-size: 12px;
+    color: var(--muted);
+    border-top: 1px solid var(--panel-border);
+    padding-top: 10px;
+    margin-top: 12px;
+    line-height: 1.5;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  text { font-family: monospace; }
+</style>
+</head>
+<body>
+
+<h1>Decay Factor e^(-σt) 효과</h1>
+<div class="sub">출처: <code>12주차_1교시_정리노트.md</code> §3.2 (slide 6·7) — LT를 "$x(t)e^{-σt}$ 의 FT"로 보는 직관</div>
+
+<div class="layout">
+
+  <!-- 시각화 -->
+  <div class="panel">
+    <h2>시간 도메인 (원 신호 ↔ 변형 신호)</h2>
+
+    <svg id="signal-svg" viewBox="0 0 540 300" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <pattern id="grid-t" width="50" height="30" patternUnits="userSpaceOnUse">
+          <path d="M 50 0 L 0 0 0 30" fill="none" style="stroke: var(--grid); stroke-width: 0.5;"/>
+        </pattern>
+      </defs>
+      <rect width="540" height="300" fill="url(#grid-t)"/>
+
+      <!-- 축 -->
+      <line x1="40" y1="150" x2="530" y2="150" style="stroke: var(--axis); stroke-width: 1.5;"/>
+      <line x1="40" y1="20" x2="40" y2="280" style="stroke: var(--axis); stroke-width: 1.5;"/>
+      <text x="525" y="165" style="fill: var(--axis); font-size: 11px;" text-anchor="end">t</text>
+      <text x="35" y="25" style="fill: var(--axis); font-size: 11px;" text-anchor="end">amplitude</text>
+      <text x="35" y="165" style="fill: var(--axis); font-size: 10px;" text-anchor="end">0</text>
+
+      <!-- 가로 +1, -1 reference -->
+      <line x1="40" y1="90" x2="530" y2="90" style="stroke: var(--grid); stroke-width: 0.6; stroke-dasharray: 3,3;"/>
+      <line x1="40" y1="210" x2="530" y2="210" style="stroke: var(--grid); stroke-width: 0.6; stroke-dasharray: 3,3;"/>
+      <text x="35" y="93" style="fill: var(--muted); font-size: 9px;" text-anchor="end">+1</text>
+      <text x="35" y="213" style="fill: var(--muted); font-size: 9px;" text-anchor="end">-1</text>
+
+      <!-- 신호 곡선들 -->
+      <path id="decay-envelope" fill="none" style="stroke: var(--decay-fac); stroke-width: 1.5; stroke-dasharray: 5,3; opacity: 0.85;"/>
+      <path id="decay-envelope-neg" fill="none" style="stroke: var(--decay-fac); stroke-width: 1.5; stroke-dasharray: 5,3; opacity: 0.85;"/>
+      <path id="original-path" fill="none" style="stroke: var(--original); stroke-width: 2; opacity: 0.85;"/>
+      <path id="modified-fill" style="fill: var(--modified-fill); stroke: none;"/>
+      <path id="modified-path" fill="none" style="stroke: var(--modified); stroke-width: 2.5;"/>
+
+      <text x="270" y="15" style="fill: var(--muted); font-size: 11px;" text-anchor="middle">파란 = x(t) 원 신호 / 빨간 = x(t)·e^(-σt) 변형 / 주황 점선 = ±e^(-σt) 포락선</text>
+    </svg>
+  </div>
+
+  <!-- 상태/설명 -->
+  <div class="panel">
+    <h2>파라미터</h2>
+    <div class="controls">
+      <div class="ctrl-row">
+        <label>신호 x(t)</label>
+        <div class="signal-picker" id="signal-picker" style="grid-column: span 2;">
+          <button data-sig="step" class="active">u(t)</button>
+          <button data-sig="cos">cos(ω₀t)u(t)</button>
+          <button data-sig="exp_pos">e^(0.3t)u(t)</button>
+        </div>
+      </div>
+      <div class="ctrl-row">
+        <label>σ</label>
+        <input id="sigma-slider" type="range" min="-1" max="2" step="0.02" value="0.5">
+        <span class="value" id="sigma-value">0.50</span>
+      </div>
+    </div>
+
+    <h2>상태 카드</h2>
+    <div class="status-card">
+      <div class="row"><span>x(t) 원 신호</span><span id="signal-name">u(t)</span></div>
+      <div class="row"><span>변형: x(t)·e^(-σt)</span><span id="modified-formula">u(t)·e^(-0.5t)</span></div>
+      <div class="row"><span>x(t) 단독 절대적분?</span><span id="orig-converges"><span class="badge bad">NO</span></span></div>
+      <div class="row"><span>x(t)·e^(-σt) 절대적분?</span><span id="mod-converges"><span class="badge ok">YES</span></span></div>
+      <div class="row"><span>FT 존재 (σ=0)?</span><span id="ft-orig"><span class="badge bad">NO</span></span></div>
+      <div class="row"><span>LT 존재 (현 σ)?</span><span id="lt-current"><span class="badge ok">YES</span></span></div>
+    </div>
+
+    <h2>해석</h2>
+    <div id="explanation" style="font-size: 13px; line-height: 1.65;">
+      <p style="margin: 0 0 8px 0;">σ가 충분히 크면 e^(-σt) 포락선이 x(t)를 빠르게 0으로 끌어내려 <strong>x(t)·e^(-σt) 가 절대적분 가능</strong>해진다 → 이 변형 신호의 FT가 곧 LT.</p>
+      <p style="margin: 0;">σ가 너무 작으면 (특히 음수) 오히려 신호가 증폭되어 적분 발산 → 그 σ는 ROC 밖.</p>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item"><span class="swatch" style="background: var(--original);"></span> 원 x(t)</div>
+      <div class="legend-item"><span class="swatch" style="background: var(--modified);"></span> x(t)·e^(-σt)</div>
+      <div class="legend-item"><span class="swatch" style="background: var(--decay-fac);"></span> ±e^(-σt) 포락선</div>
+    </div>
+
+    <div class="note">
+      <strong>핵심 식</strong>: X(s) = ∫ x(t)·e^(-st) dt = ∫ [x(t)·e^(-σt)]·e^(-jωt) dt = ℱ{x(t)·e^(-σt)}. 즉 LT = "<strong>변형 신호의 FT</strong>". σ는 적분의 수렴을 조절하는 손잡이.
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const sigmaSlider = document.getElementById('sigma-slider');
+  const sigmaValue = document.getElementById('sigma-value');
+  const signalPicker = document.getElementById('signal-picker');
+  const originalPath = document.getElementById('original-path');
+  const modifiedPath = document.getElementById('modified-path');
+  const modifiedFill = document.getElementById('modified-fill');
+  const decayEnv = document.getElementById('decay-envelope');
+  const decayEnvNeg = document.getElementById('decay-envelope-neg');
+
+  const signalName = document.getElementById('signal-name');
+  const modifiedFormula = document.getElementById('modified-formula');
+  const origConverges = document.getElementById('orig-converges');
+  const modConverges = document.getElementById('mod-converges');
+  const ftOrig = document.getElementById('ft-orig');
+  const ltCurrent = document.getElementById('lt-current');
+
+  // 시간 도메인 좌표: t=0 to 8s, x in [-1.5, 1.5]
+  const tMax = 8;
+  const tXmin = 40, tXmax = 530;
+  const tYmin = 20, tYmax = 280;
+  const tYzero = 150;
+  const yScale = 60; // px per amplitude unit
+
+  let currentSignal = 'step';
+
+  // signal definitions
+  // returns x(t) for t >= 0
+  const signals = {
+    step: {
+      name: 'u(t)',
+      x: (t) => 1,
+      // x(t) 단독으로 ∫|x|dt = ∞ → no FT
+      origIntegrable: false,
+      // condition for ∫|x·e^(-σt)|dt < ∞ : σ > 0
+      modIntegrable: (sigma) => sigma > 0.001
+    },
+    cos: {
+      name: 'cos(ω₀t)u(t)',
+      x: (t) => Math.cos(2 * Math.PI * 1.0 * t),
+      origIntegrable: false,
+      modIntegrable: (sigma) => sigma > 0.001
+    },
+    exp_pos: {
+      name: 'e^(0.3t)u(t)',
+      x: (t) => Math.exp(0.3 * t),
+      origIntegrable: false, // explodes
+      modIntegrable: (sigma) => sigma > 0.3 + 0.001 // need σ > 0.3
+    }
+  };
+
+  signalPicker.addEventListener('click', (e) => {
+    if (e.target.tagName === 'BUTTON') {
+      currentSignal = e.target.dataset.sig;
+      Array.from(signalPicker.children).forEach(b => b.classList.toggle('active', b === e.target));
+      update();
+    }
+  });
+
+  function update() {
+    const sigma = parseFloat(sigmaSlider.value);
+    sigmaValue.textContent = sigma.toFixed(2);
+
+    const sig = signals[currentSignal];
+
+    // build paths
+    let origPath = '';
+    let modPath = '';
+    let modFillPath = `M ${tXmin} ${tYzero}`;
+    let envPath = '';
+    let envNegPath = '';
+
+    const samples = 240;
+    for (let i = 0; i <= samples; i++) {
+      const t = (i / samples) * tMax;
+      const x = tXmin + (t / tMax) * (tXmax - tXmin);
+
+      let origY = sig.x(t);
+      let envelope = Math.exp(-sigma * t);
+      let modY = origY * envelope;
+
+      // clamp
+      function clampY(v) {
+        const yPx = tYzero - v * yScale;
+        return Math.max(tYmin, Math.min(tYmax, yPx));
+      }
+
+      const yo = clampY(origY);
+      const ym = clampY(modY);
+      const ye = clampY(envelope);
+      const yeNeg = clampY(-envelope);
+
+      if (i === 0) {
+        origPath = `M ${x} ${yo}`;
+        modPath = `M ${x} ${ym}`;
+        envPath = `M ${x} ${ye}`;
+        envNegPath = `M ${x} ${yeNeg}`;
+      } else {
+        origPath += ` L ${x} ${yo}`;
+        modPath += ` L ${x} ${ym}`;
+        envPath += ` L ${x} ${ye}`;
+        envNegPath += ` L ${x} ${yeNeg}`;
+      }
+      modFillPath += ` L ${x} ${ym}`;
+    }
+    modFillPath += ` L ${tXmax} ${tYzero} Z`;
+
+    originalPath.setAttribute('d', origPath);
+    modifiedPath.setAttribute('d', modPath);
+    modifiedFill.setAttribute('d', modFillPath);
+    decayEnv.setAttribute('d', envPath);
+    decayEnvNeg.setAttribute('d', envNegPath);
+
+    // 상태 카드
+    signalName.textContent = sig.name;
+    modifiedFormula.textContent = `${sig.name}·e^(${sigma >= 0 ? '-' : '+'}${Math.abs(sigma).toFixed(2)}t)`;
+
+    origConverges.innerHTML = sig.origIntegrable
+      ? '<span class="badge ok">YES</span>'
+      : '<span class="badge bad">NO</span>';
+
+    const modOK = sig.modIntegrable(sigma);
+    modConverges.innerHTML = modOK
+      ? '<span class="badge ok">YES</span>'
+      : '<span class="badge bad">NO</span>';
+
+    // FT (σ=0) 존재: orig 자체가 절대적분 가능
+    ftOrig.innerHTML = sig.origIntegrable
+      ? '<span class="badge ok">YES</span>'
+      : '<span class="badge bad">NO</span>';
+
+    // LT (현 σ) 존재
+    ltCurrent.innerHTML = modOK
+      ? '<span class="badge ok">YES — σ는 ROC 안</span>'
+      : '<span class="badge bad">NO — σ는 ROC 밖</span>';
+  }
+
+  sigmaSlider.addEventListener('input', update);
+  update();
+})();
+</script>
+
+</body>
+</html>

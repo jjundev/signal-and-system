@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modulation — Complex Exp vs Cosine — Interactive</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --accent: #0066cc;
+    --signal: #d94e6e;
+    --shifted: #2a8f3d;
+    --shifted2: #a26bd1;
+    --axis: #888888;
+    --grid: #e6e6e6;
+    --border: #d8d8d8;
+    --shadow: rgba(0, 0, 0, 0.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --accent: #4cc2ff;
+      --signal: #ff7894;
+      --shifted: #5fd17a;
+      --shifted2: #c89cf5;
+      --axis: #6a6a6a;
+      --grid: #2a2e36;
+      --border: #2a2e36;
+      --shadow: rgba(0, 0, 0, 0.3);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.5;
+  }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 0.875rem; margin-bottom: 20px; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", "Consolas", monospace;
+    background: var(--grid);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 0.9em;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    box-shadow: 0 1px 3px var(--shadow);
+  }
+  .panel h2 { font-size: 1rem; margin: 0 0 12px; color: var(--accent); }
+  svg { display: block; width: 100%; height: auto; }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .grid-line { stroke: var(--grid); stroke-width: 0.5; }
+  .orig-line { fill: none; stroke: var(--signal); stroke-width: 2; opacity: 0.4; }
+  .orig-fill { fill: var(--signal); opacity: 0.18; }
+  .shift-line { fill: none; stroke: var(--shifted); stroke-width: 2; }
+  .shift-fill { fill: var(--shifted); opacity: 0.25; }
+  .shift2-line { fill: none; stroke: var(--shifted2); stroke-width: 2; }
+  .shift2-fill { fill: var(--shifted2); opacity: 0.25; }
+  .ref-line { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3,3; opacity: 0.5; }
+  .label { font-size: 12px; fill: var(--text); }
+  .axis-label { font-size: 11px; fill: var(--muted); }
+  .control { margin-bottom: 14px; }
+  .control label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: 0.9rem;
+  }
+  .value {
+    font-family: "JetBrains Mono", monospace;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+  .seg button {
+    background: transparent;
+    color: var(--text);
+    border: none;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-family: inherit;
+  }
+  .seg button.active {
+    background: var(--accent);
+    color: white;
+  }
+  .stat {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px dashed var(--border);
+    font-size: 0.9rem;
+  }
+  .stat:last-child { border-bottom: none; }
+  .stat-key { color: var(--muted); }
+  .stat-val { font-family: "JetBrains Mono", monospace; color: var(--text); }
+  .formula {
+    background: var(--grid);
+    padding: 10px 12px;
+    border-radius: 6px;
+    margin: 10px 0;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.85rem;
+    overflow-x: auto;
+  }
+  .key { color: var(--signal); font-weight: 700; }
+  .note {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-left: 3px solid var(--accent);
+    background: var(--grid);
+    border-radius: 4px;
+  }
+  .legend {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 4px;
+    vertical-align: middle;
+    border-radius: 2px;
+  }
+</style>
+</head>
+<body>
+  <h1>Modulation — Complex Exp vs Cosine</h1>
+  <div class="sub">
+    출처: <code>9주차_2교시_정리노트.md</code> §6 ·
+    <span class="key">x(t)e^(jω₀t) ↔ X(ω-ω₀)</span> (단방향) vs
+    <span class="key">x(t)cos(ω₀t) ↔ ½[X(ω-ω₀)+X(ω+ω₀)]</span> (양방향)
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>주파수 영역 스펙트럼</h2>
+      <svg id="plot" viewBox="0 0 600 320" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="legend">
+        <span class="swatch" style="background: var(--signal);"></span>원본 X(ω) (참고)
+        &nbsp;&nbsp;
+        <span class="swatch" style="background: var(--shifted);"></span>+ω₀ shifted
+        &nbsp;&nbsp;
+        <span class="swatch" style="background: var(--shifted2);"></span>-ω₀ shifted (cosine만)
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>제어 &amp; 상태</h2>
+
+      <div class="seg" id="mode">
+        <button data-mode="cexp" class="active">Complex Exp</button>
+        <button data-mode="cos">Cosine</button>
+      </div>
+
+      <div class="control">
+        <label>캐리어 주파수 <code>ω₀</code> <span class="value" id="w0v">5.0</span> rad/s</label>
+        <input type="range" id="w0" min="-12" max="12" step="0.1" value="5">
+      </div>
+
+      <div class="control">
+        <label>대역폭 <code>B</code> (메시지 신호 폭, $\Delta$) <span class="value" id="Bv">1.5</span></label>
+        <input type="range" id="B" min="0.5" max="3" step="0.1" value="1.5">
+      </div>
+
+      <div class="stat"><span class="stat-key">모드</span><span class="stat-val" id="modeOut">Complex Exp</span></div>
+      <div class="stat"><span class="stat-key">상측 대역 중심</span><span class="stat-val" id="upper">+5.0</span></div>
+      <div class="stat"><span class="stat-key">하측 대역 중심</span><span class="stat-val" id="lower">N/A (단방향)</span></div>
+      <div class="stat"><span class="stat-key">진폭 (원본 대비)</span><span class="stat-val" id="amp">×1.0</span></div>
+
+      <div class="formula" id="formulaBox">
+        F{x(t)·e^(jω₀t)} = <span class="key">X(ω - ω₀)</span><br>
+        한 방향으로만 시프트 (진폭 그대로)
+      </div>
+
+      <div class="note">
+        ★ Complex exp는 <b>단방향 시프트</b>, cosine은 오일러 공식 ½(e^(jω₀t)+e^(-jω₀t))로 분해되어
+        <b>±ω₀ 양방향 시프트</b>(각 1/2 진폭). 실수 신호 변조는 모두 cosine 형태이므로 양방향 시프트가 일반적.
+      </div>
+    </div>
+  </div>
+
+<script>
+(function() {
+  const svg = document.getElementById('plot');
+  const w0In = document.getElementById('w0');
+  const BIn = document.getElementById('B');
+  const w0v = document.getElementById('w0v');
+  const Bv = document.getElementById('Bv');
+  const upper = document.getElementById('upper');
+  const lower = document.getElementById('lower');
+  const amp = document.getElementById('amp');
+  const modeOut = document.getElementById('modeOut');
+  const formulaBox = document.getElementById('formulaBox');
+  const modeButtons = document.querySelectorAll('#mode button');
+
+  let mode = 'cexp';
+  modeButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      modeButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      mode = btn.dataset.mode;
+      draw();
+    });
+  });
+
+  const W = 600, H = 320;
+  const PAD_L = 50, PAD_R = 20, PAD_T = 30, PAD_B = 40;
+  const PW = W - PAD_L - PAD_R;
+  const PH = H - PAD_T - PAD_B;
+  const OMEGA_MAX = 16;
+
+  function ns(tag, attrs, parent) {
+    const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function clear() { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+
+  function omegaToX(omega) {
+    return PAD_L + (omega + OMEGA_MAX) / (2 * OMEGA_MAX) * PW;
+  }
+  function magToY(m, maxM) {
+    return PAD_T + PH - (m / maxM) * PH;
+  }
+
+  // Triangular bump (smooth profile), centered at c, half-width B, peak A
+  function tri(omega, c, B, A) {
+    const x = omega - c;
+    if (Math.abs(x) >= B) return 0;
+    return A * (1 - Math.abs(x) / B);
+  }
+
+  function drawSpectrum(centerW, B, A, lineClass, fillClass) {
+    const pts = [];
+    const left = centerW - B;
+    const right = centerW + B;
+    // Use 60 samples within the support for smoothness
+    for (let i = 0; i <= 60; i++) {
+      const omega = left + (right - left) * i / 60;
+      pts.push([omegaToX(omega), magToY(tri(omega, centerW, B, A), 1.05)]);
+    }
+    // Fill (polygon to baseline)
+    const baseY = magToY(0, 1.05);
+    let fillD = 'M' + omegaToX(left).toFixed(2) + ',' + baseY.toFixed(2);
+    pts.forEach(p => { fillD += 'L' + p[0].toFixed(2) + ',' + p[1].toFixed(2); });
+    fillD += 'L' + omegaToX(right).toFixed(2) + ',' + baseY.toFixed(2) + 'Z';
+    ns('path', { d: fillD, class: fillClass }, svg);
+    // Line
+    let lineD = '';
+    pts.forEach((p, i) => { lineD += (i === 0 ? 'M' : 'L') + p[0].toFixed(2) + ',' + p[1].toFixed(2); });
+    ns('path', { d: lineD, class: lineClass }, svg);
+  }
+
+  function draw() {
+    const w0 = parseFloat(w0In.value);
+    const B = parseFloat(BIn.value);
+    clear();
+
+    // Background frame
+    ns('rect', { x: PAD_L, y: PAD_T, width: PW, height: PH, fill: 'var(--bg)', stroke: 'var(--border)', 'stroke-width': '0.5' }, svg);
+
+    // Grid lines & ticks
+    for (let w = -OMEGA_MAX; w <= OMEGA_MAX; w += 2) {
+      const x = omegaToX(w);
+      ns('line', { x1: x, y1: PAD_T, x2: x, y2: PAD_T + PH, class: 'grid-line' }, svg);
+    }
+    // Axis (zero)
+    ns('line', { x1: PAD_L, y1: PAD_T + PH, x2: W - PAD_R, y2: PAD_T + PH, class: 'axis-line' }, svg);
+    // Vertical axis at omega=0
+    ns('line', { x1: omegaToX(0), y1: PAD_T, x2: omegaToX(0), y2: PAD_T + PH, class: 'axis-line' }, svg);
+
+    // Original X(ω) at origin (reference, semi-transparent)
+    drawSpectrum(0, B, 1, 'orig-line', 'orig-fill');
+
+    // Shifted spectra
+    if (mode === 'cexp') {
+      // Single shift to ω - ω₀, full amplitude 1
+      drawSpectrum(w0, B, 1, 'shift-line', 'shift-fill');
+    } else {
+      // Cosine: two halves at ±ω₀, amplitude 1/2
+      drawSpectrum(w0, B, 0.5, 'shift-line', 'shift-fill');
+      drawSpectrum(-w0, B, 0.5, 'shift2-line', 'shift2-fill');
+    }
+
+    // Tick labels (selected)
+    [-OMEGA_MAX, -w0, 0, w0, OMEGA_MAX].forEach(t => {
+      if (t < -OMEGA_MAX - 0.01 || t > OMEGA_MAX + 0.01) return;
+      const x = omegaToX(t);
+      ns('line', { x1: x, y1: PAD_T + PH, x2: x, y2: PAD_T + PH + 4, class: 'axis-line' }, svg);
+      const txt = Math.abs(t) < 0.05 ? '0' : (t > 0 ? '+' : '') + t.toFixed(1);
+      ns('text', { x: x, y: PAD_T + PH + 16, class: 'axis-label', 'text-anchor': 'middle' }, svg).textContent = txt;
+    });
+
+    // ω₀ markers (vertical)
+    if (Math.abs(w0) > 0.05) {
+      ns('line', { x1: omegaToX(w0), y1: PAD_T, x2: omegaToX(w0), y2: PAD_T + PH, class: 'ref-line' }, svg);
+      ns('text', { x: omegaToX(w0), y: PAD_T - 8, class: 'label', 'text-anchor': 'middle', fill: 'var(--shifted)' }, svg).textContent = '+ω₀';
+      if (mode === 'cos') {
+        ns('line', { x1: omegaToX(-w0), y1: PAD_T, x2: omegaToX(-w0), y2: PAD_T + PH, class: 'ref-line' }, svg);
+        ns('text', { x: omegaToX(-w0), y: PAD_T - 8, class: 'label', 'text-anchor': 'middle', fill: 'var(--shifted2)' }, svg).textContent = '-ω₀';
+      }
+    }
+
+    // Y-axis labels
+    ns('text', { x: PAD_L - 6, y: magToY(1, 1.05) + 4, class: 'axis-label', 'text-anchor': 'end' }, svg).textContent = 'A';
+    ns('text', { x: PAD_L - 6, y: magToY(0.5, 1.05) + 4, class: 'axis-label', 'text-anchor': 'end' }, svg).textContent = 'A/2';
+    ns('text', { x: PAD_L - 6, y: magToY(0, 1.05) + 4, class: 'axis-label', 'text-anchor': 'end' }, svg).textContent = '0';
+    ns('text', { x: omegaToX(0), y: H - 8, class: 'axis-label', 'text-anchor': 'middle' }, svg).textContent = 'ω (rad/s)';
+
+    // Update HUD
+    w0v.textContent = w0.toFixed(1);
+    Bv.textContent = B.toFixed(1);
+    modeOut.textContent = (mode === 'cexp' ? 'Complex Exponential e^(jω₀t)' : 'Cosine cos(ω₀t)');
+    upper.textContent = (w0 >= 0 ? '+' : '') + w0.toFixed(1);
+    if (mode === 'cexp') {
+      lower.textContent = 'N/A (단방향)';
+      amp.textContent = '×1.0';
+      formulaBox.innerHTML =
+        'F{x(t)·e^(jω₀t)} = <span class="key">X(ω - ω₀)</span><br>한 방향으로만 시프트 (진폭 그대로)';
+    } else {
+      lower.textContent = (-w0 >= 0 ? '+' : '') + (-w0).toFixed(1);
+      amp.textContent = '×0.5 (양쪽 각각)';
+      formulaBox.innerHTML =
+        'F{x(t)·cos(ω₀t)} = <span class="key">½[X(ω-ω₀) + X(ω+ω₀)]</span><br>양방향 시프트 (각 1/2 진폭)';
+    }
+  }
+
+  w0In.addEventListener('input', draw);
+  BIn.addEventListener('input', draw);
+  draw();
+})();
+</script>
+</body>
+</html>

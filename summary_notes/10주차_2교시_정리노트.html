@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>신호 주파수 특성 — 주파수 응답 / CT 필터 정리노트 — 10주차 2교시</title>
+<link rel="stylesheet" href="./assets/katex/katex.min.css">
+<style>
+:root{
+  --bg:#f7f7f8; --panel:#ffffff; --text:#1a1a1a; --muted:#5f6368;
+  --border:#e3e3e6; --accent:#0b66c3; --quote-bar:#c9ccd1;
+  --code-bg:#f0f1f3; --table-head:#f0f2f5;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1115; --panel:#161922; --text:#e6e6e6; --muted:#9aa0a6;
+    --border:#2a2e38; --accent:#4cc2ff; --quote-bar:#3a3f4b;
+    --code-bg:#1c2029; --table-head:#1b1f29;
+  }
+}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  line-height:1.7; -webkit-text-size-adjust:100%;
+}
+.note{max-width:820px; margin:0 auto; padding:40px 24px 120px; scroll-padding-top:1em;}
+.note h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; border-bottom:2px solid var(--border); padding-bottom:.3em;}
+.note h2{font-size:1.4rem; margin:1.8em 0 .6em; border-bottom:1px solid var(--border); padding-bottom:.25em;}
+.note h3{font-size:1.15rem; margin:1.4em 0 .5em;}
+.note h4{font-size:1.02rem; margin:1.1em 0 .4em; color:var(--muted);}
+.note h2,.note h3,.note h4{scroll-margin-top:1em;}
+.note a{color:var(--accent); text-decoration:none;}
+.note a:hover{text-decoration:underline;}
+.note p{margin:.7em 0;}
+.note ul,.note ol{margin:.5em 0; padding-left:1.5em;}
+.note li{margin:.25em 0;}
+.note li input[type=checkbox]{margin-right:.5em; transform:translateY(1px);}
+.note blockquote{
+  margin:1em 0; padding:.5em 1em; border-left:4px solid var(--quote-bar);
+  background:var(--panel); border-radius:0 6px 6px 0;
+}
+.note blockquote p{margin:.3em 0;}
+.note code{background:var(--code-bg); padding:.12em .4em; border-radius:4px; font-size:.92em;
+  font-family:"Cascadia Code","Consolas","D2Coding",ui-monospace,monospace;}
+.note pre{background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow-x:auto;
+  border:1px solid var(--border); line-height:1.5;}
+.note pre code{background:none; padding:0; font-size:.88rem;}
+.note table{border-collapse:collapse; margin:1.1em 0; font-size:.95rem; display:block; overflow-x:auto;}
+.note th,.note td{border:1px solid var(--border); padding:.5em .7em; text-align:left; vertical-align:top;}
+.note th{background:var(--table-head); font-weight:600;}
+.note tr:nth-child(even) td{background:var(--panel);}
+.note hr{border:none; border-top:1px solid var(--border); margin:2em 0;}
+.note img{max-width:100%;}
+.katex-display{overflow-x:auto; overflow-y:hidden; padding:.3em 0;}
+.note .rh-footer{margin-top:60px; padding-top:16px; border-top:1px solid var(--border);
+  color:var(--muted); font-size:.82rem;}
+</style>
+</head>
+<body>
+<main class="note">
+<h1 id="신호-주파수-특성--주파수-응답--ct-필터-정리노트--10주차-2교시">신호 주파수 특성 — 주파수 응답 / CT 필터 정리노트 — 10주차 2교시</h1>
+<blockquote>
+<p><strong>출처</strong>: 10주차 2교시 슬라이드 (<code>../10주차/lecture_notes/4-1 Frequency Responses of Systems(Incl. Summary).pdf</code> + <code>../10주차/lecture_notes/4-2 CT Filters.pdf</code>) + STT 전사본 (<code>../10주차/lecture_stt/2026-1 신호및시스템10주차-2교시.txt</code>) + 워크시트 (<code>../10주차/worksheet/worksheet(10주차-2교시).pdf</code>)
+직전 정리노트가 없어 §0·§(끝) 섹션 생략됨.
+<strong>포커스</strong>: ★★★ LTI 시스템의 주파수 영역 해석을 완성한다 — 미분 방정식 풀지 않고도 $H(\omega)$ 한 번으로 sinusoid·주기·비주기 입력 응답을 모두 처리하며, 이어 그 응용으로 CT 필터(이상/실제)와 선형 위상 조건까지 도달.</p>
+</blockquote>
+<hr />
+<h2 id="1-푸리에-변환의-크기-위상-표현-ft-magnitude-phase-representation">1. 푸리에 변환의 크기-위상 표현 (FT: Magnitude-Phase Representation)</h2>
+<h3 id="11-스펙트럼--복소수">1.1 스펙트럼 = 복소수</h3>
+<p>$x(t)$의 푸리에 변환 $X(\omega)$는 일반적으로 <strong>복소수</strong>다. 오일러 형으로 풀면:</p>
+<p>$$\boxed{\,X(\omega) = |X(\omega)|\, e^{\,j\angle X(\omega)}\,}$$</p>
+<ul>
+<li>$|X(\omega)|$ : <strong>크기(magnitude) 스펙트럼</strong> — 각 주파수 성분의 강도</li>
+<li>$\angle X(\omega)$ : <strong>위상(phase) 스펙트럼</strong> — 각 주파수 성분의 위상</li>
+</ul>
+<p>분석식(Analysis)·합성식(Synthesis)은 그대로:</p>
+<p>$$X(\omega) = \int_{-\infty}^{\infty} x(t) e^{-j\omega t}\, dt \quad\leftrightarrow\quad x(t) = \frac{1}{2\pi}\int_{-\infty}^{\infty} X(\omega) e^{j\omega t}\, d\omega$$</p>
+<h3 id="12-실수-신호--허미션hermitian-대칭성-">1.2 실수 신호 ⇒ 허미션(Hermitian) 대칭성 ★</h3>
+<p>$x(t) \in \mathbb{R}$ 이면:</p>
+<p>$$|X(-\omega)| = |X(\omega)|\quad\text{(우대칭)},\qquad \angle X(-\omega) = -\angle X(\omega)\quad\text{(기대칭)}$$</p>
+<p>⇒ <strong>크기는 even, 위상은 odd</strong>. 합쳐서 <em>Hermitian symmetry</em>. 슬라이드 p.4 박스 강조.</p>
+<blockquote>
+<p><strong>"실수 신호는 무조건 허미션 시메트릭한 특성을 갖는다."</strong> — STT</p>
+</blockquote>
+<h3 id="13-시간-반전-time-reversal">1.3 시간 반전 (Time Reversal)</h3>
+<p>$$x(-t)\ \leftrightarrow\ X(-\omega) = \overline{X(\omega)}$$</p>
+<p>⇒ 시간 반전이면 크기는 그대로(even이므로), 위상만 부호 반전.
+참고 cf.: 시간 시프트 $x(t-t_0) \leftrightarrow X(\omega)e^{-j\omega t_0}$ 는 <strong>크기 불변, 선형 위상만 추가</strong> — 뒤 §7.3에서 다시 등장.</p>
+<h3 id="14-예시-감쇠-지수">1.4 예시: 감쇠 지수 $e^{-at}u(t),\ a&gt;0$</h3>
+<p>$$X(\omega) = \frac{1}{a+j\omega},\quad |X(\omega)| = \frac{1}{\sqrt{a^2+\omega^2}},\quad \angle X(\omega) = -\tan^{-1}\!\left(\frac{\omega}{a}\right)$$</p>
+<p>$|X(\omega)|$는 even, $\angle X(\omega)$는 odd. 슬라이드 p.5 그림으로 확인.</p>
+<hr />
+<h2 id="2-lti-시스템의-주파수-영역-해석">2. LTI 시스템의 주파수 영역 해석</h2>
+<h3 id="21-시간-영역-vs-주파수-영역-">2.1 시간 영역 vs 주파수 영역 ★★★</h3>
+<table>
+<thead>
+<tr>
+<th>영역</th>
+<th>입출력 관계</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>시간 영역</td>
+<td>$y(t) = x(t) * h(t) = \int_{-\infty}^{\infty} x(t-\tau)h(\tau)d\tau$ (합성곱 적분)</td>
+</tr>
+<tr>
+<td>주파수 영역</td>
+<td>$\boxed{\,Y(\omega) = X(\omega) H(\omega)\,}$ (단순 곱셈)</td>
+</tr>
+</tbody>
+</table>
+<p>FT의 <strong>합성곱 성질</strong>로 적분이 곱셈으로 바뀜. 여기서 $H(\omega) = \mathcal{F}\{h(t)\}$ = <strong>주파수 응답(frequency response)</strong>.</p>
+<p>크기·위상으로 분해하면:</p>
+<p>$$|Y(\omega)| = |X(\omega)|\,|H(\omega)|,\qquad \angle Y(\omega) = \angle X(\omega) + \angle H(\omega)$$</p>
+<blockquote>
+<p><strong>"오일로폼 때문에 메그니튜드는 곱, 페이즈는 합. 반드시 기억하세요."</strong> — STT, p.9 강조</p>
+</blockquote>
+<h3 id="22-복소-정현파complex-sinusoid-입력">2.2 복소 정현파(complex sinusoid) 입력</h3>
+<p>LTI 시스템에 $x(t) = A e^{j(\omega_0 t + \theta)}$ 를 넣으면:</p>
+<p>$$y(t) = A e^{j(\omega_0 t+\theta)} \int_{-\infty}^{\infty} h(t)e^{-j\omega_0 t}\,dt = H(\omega_0)\cdot A e^{j(\omega_0 t+\theta)}$$</p>
+<p>⇒ <strong>출력 = 입력 × 복소수 $H(\omega_0)$</strong>. 즉 LTI 시스템은 복소 정현파의 <em>주파수는 바꾸지 않고</em> 진폭·위상만 조정한다.</p>
+<p>복소수 $H(\omega_0) = |H(\omega_0)|e^{j\angle H(\omega_0)}$ 로 풀면:</p>
+<p>$$\boxed{\,y(t) = A\,|H(\omega_0)|\,e^{\,j[\omega_0 t + \theta + \angle H(\omega_0)]}\,}$$</p>
+<h3 id="23-실수-정현파real-sinusoid-입력-">2.3 실수 정현파(real sinusoid) 입력 ★</h3>
+<p>$x(t) = A\cos(\omega_0 t + \theta)$ 인 경우:</p>
+<p>$$\boxed{\,y(t) = A\,|H(\omega_0)|\cos\!\left[\omega_0 t + \theta + \angle H(\omega_0)\right]\,}$$</p>
+<ul>
+<li>주파수 $\omega_0$ : <strong>그대로 유지</strong> (LTI의 결정적 성질)</li>
+<li>진폭 : $A \to A|H(\omega_0)|$</li>
+<li>위상 : $\theta \to \theta + \angle H(\omega_0)$</li>
+</ul>
+<blockquote>
+<p><strong>"LTI 시스템이 sinusoid에 하는 일은 진폭과 위상 변경, 그것뿐."</strong> — 슬라이드 p.11 박스 + STT</p>
+</blockquote>
+<p>핵심은 이제 시간영역의 합성곱이나 미분방정식을 직접 풀지 않고 <strong>$H(\omega_0)$의 값 하나</strong>만 알면 됨.</p>
+<hr />
+<h2 id="3-주파수-응답--구하는-두-가지-방법">3. 주파수 응답 $H(\omega)$ 구하는 두 가지 방법</h2>
+<h3 id="31-ft-접근법--미분-방정식으로부터">3.1 FT 접근법 — 미분 방정식으로부터</h3>
+<p>CT LTI 시스템은 일반적으로 차수 $N$, $M$인 미분 방정식:</p>
+<p>$$\frac{d^N y}{dt^N} + a_{N-1}\frac{d^{N-1}y}{dt^{N-1}} + \cdots + a_0 y(t) = b_M\frac{d^M x}{dt^M} + \cdots + b_0 x(t)$$</p>
+<p>양변에 FT 취하고 <strong>미분 성질</strong> $\dfrac{d^n}{dt^n}x(t) \leftrightarrow (j\omega)^n X(\omega)$ 적용:</p>
+<p>$$\boxed{\,H(\omega) \equiv \frac{Y(\omega)}{X(\omega)} = \frac{b_M(j\omega)^M + b_{M-1}(j\omega)^{M-1} + \cdots + b_0}{(j\omega)^N + a_{N-1}(j\omega)^{N-1} + \cdots + a_0}\,}$$</p>
+<p><strong>입력 측 다항식 / 출력 측 다항식의 비</strong>로 $H(\omega)$가 즉시 결정. 미분 방정식의 계수만 알면 끝.</p>
+<blockquote>
+<p><strong>"이제 $H(\omega)$ 구하는 것은 아무런 문제가 되지 않는다."</strong> — STT</p>
+</blockquote>
+<h3 id="32-예시-rc-회로-lpf">3.2 예시: RC 회로 (LPF)</h3>
+<p>키르히호프 법칙에서 미분 방정식 도출:</p>
+<p>$$\frac{dy(t)}{dt} + \frac{1}{RC}y(t) = \frac{1}{RC}x(t)$$</p>
+<p>FT 후:</p>
+<p>$$\left(j\omega + \frac{1}{RC}\right)Y(\omega) = \frac{1}{RC}X(\omega) \ \Longrightarrow\ \boxed{\,H(\omega) = \frac{1}{1 + j\omega RC}\,}$$</p>
+<p>임펄스 응답까지 원하면 IFT (FT 테이블의 $e^{-at}u(t) \leftrightarrow 1/(a+j\omega)$, $a = 1/RC$):</p>
+<p>$$h(t) = \frac{1}{RC}\,e^{-t/RC}\,u(t)$$</p>
+<h3 id="33-phasor-접근법--rlc-회로-전용">3.3 Phasor 접근법 — RLC 회로 전용</h3>
+<p>회로이론에서 배운 방법: 회로 소자를 임피던스로, sinusoid 신호를 phasor로 바꾼 뒤 <strong>DC 해석</strong>(미분 방정식 없이 KVL/KCL + Voltage Divider)으로 출력 phasor를 구함.</p>
+<table>
+<thead>
+<tr>
+<th>소자</th>
+<th>임피던스</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$R$</td>
+<td>$Z_R(\omega) = R$</td>
+</tr>
+<tr>
+<td>$L$</td>
+<td>$Z_L(\omega) = j\omega L$</td>
+</tr>
+<tr>
+<td>$C$</td>
+<td>$Z_C(\omega) = 1/j\omega C$</td>
+</tr>
+</tbody>
+</table>
+<p>신호: $x(t) = A\cos(\omega t + \theta) \to \vec{x} = A e^{j\theta}$.</p>
+<p>RC 회로(R-C 직렬, C 양단 출력)를 Voltage Divider로:</p>
+<p>$$\vec{y} = \frac{Z_C(\omega)}{R + Z_C(\omega)}\vec{x} = \frac{1}{1+j\omega RC}\vec{x}\ \Longrightarrow\ H(\omega) = \frac{\vec{y}}{\vec{x}} = \frac{1}{1+j\omega RC}$$</p>
+<p>⇒ FT 접근과 <strong>정확히 동일</strong>. RLC 회로에서는 두 방법 모두 사용 가능.</p>
+<blockquote>
+<p>RLC 회로의 경우에는 Phasor Approach를 사용해 FT Approach와 동일한 결과를 얻을 수 있다. (슬라이드 p.20 박스)</p>
+</blockquote>
+<h3 id="34--수치-예제--rc-lpf-">3.4 ★ 수치 예제 — RC LPF, $cos(100t)+cos(3000t)$, $RC=1/1000$</h3>
+<p>슬라이드 p.21의 핵심 예제.</p>
+<p><strong>진폭 스펙트럼</strong>: $\displaystyle |H(\omega)| = \frac{1}{\sqrt{1+(\omega RC)^2}}$</p>
+<p><strong>위상 스펙트럼</strong>: 슬라이드 표기 — $\angle H(\omega) = -\tan^{-1}(\omega RC)$</p>
+<blockquote>
+<p>풀어 쓴 형태 (CLAUDE.md piecewise 형식)</p>
+<p>분모 $1 + j\omega RC$의 실수부 $1 &gt; 0$이므로 사분면 보정은 불필요하지만, $\tan^{-1}$ 인자를 모든 구간에서 양수로 유지하려면 부호를 밖으로 빼낸다.</p>
+</blockquote>
+<pre><code>∠H(ω) = ⎧  tan⁻¹( |ω|RC ) ,     ω &lt;  0
+        ⎨  0 ,                  ω =  0
+        ⎩  −tan⁻¹( ωRC ) ,      ω &gt;  0
+</code></pre>
+<p><strong>양수성 검증</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>구간</th>
+<th>$\tan^{-1}$ 인자</th>
+<th>부호</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$\omega &lt; 0$</td>
+<td>$\|\omega\|RC$</td>
+<td>$&gt;0$ ✓</td>
+</tr>
+<tr>
+<td>$\omega &gt; 0$</td>
+<td>$\omega RC$</td>
+<td>$&gt;0$ ✓</td>
+</tr>
+</tbody>
+</table>
+<p><strong>점근 거동</strong>:</p>
+<ul>
+<li>$\omega \to +\infty$ : $\|H\| \to 0$, $\angle H \to -\pi/2$</li>
+<li>$\omega \to -\infty$ : $\|H\| \to 0$, $\angle H \to +\pi/2$</li>
+<li>분자 차수 0, 분모 차수 1 ⇒ $\|H\|$ 1-pole roll-off, $\angle H$ 끝은 $\mp\pi/2$ — 일치.</li>
+</ul>
+<p><strong>수치 대입</strong> ($RC = 1/1000$):</p>
+<table>
+<thead>
+<tr>
+<th>$\omega$</th>
+<th>$\omega RC$</th>
+<th>$\|H(\omega)\|$</th>
+<th>$\angle H(\omega)$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$100$</td>
+<td>$0.1$</td>
+<td>$1/\sqrt{1.01} \approx 0.995$</td>
+<td>$-\tan^{-1}(0.1) \approx -5.7°$</td>
+</tr>
+<tr>
+<td>$3000$</td>
+<td>$3$</td>
+<td>$1/\sqrt{10} \approx 0.316$</td>
+<td>$-\tan^{-1}(3) \approx -71.6°$</td>
+</tr>
+</tbody>
+</table>
+<p><strong>입력</strong>: $x(t) = \cos(100t) + \cos(3000t)$ — 같은 진폭, 다른 주파수의 두 sinusoid 합.</p>
+<p><strong>중첩 원리</strong>(LTI라서) 적용하면 출력은 각 성분 응답의 합:</p>
+<p>$$\boxed{\,y(t) = 0.995\cos(100t - 5.7°) + 0.316\cos(3000t - 71.6°)\,}$$</p>
+<p><strong>해석</strong>: 저주파(100) 성분은 거의 그대로 통과(0.995, 거의 위상 변화 없음), 고주파(3000) 성분은 진폭 1/3 감쇠 + 큰 위상 지연 → 그림 상 빠른 진동이 크게 줄어듦. RC 필터는 본질적으로 <strong>저역통과 필터(LPF)</strong>.</p>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/10_2_rc_lpf.html">10_2_rc_lpf.html</a>
+RC 값을 슬라이더로 바꾸며 |H(ω)|·∠H(ω) 곡선과 두 입력 주파수(100, 3000)에서의 게인·위상이 어떻게 움직이는지 관찰.</p>
+</blockquote>
+<hr />
+<h2 id="4-lti-시스템의-주기-입력-응답">4. LTI 시스템의 주기 입력 응답</h2>
+<h3 id="41-일반-결과--fs-계수의-변환-">4.1 일반 결과 — FS 계수의 변환 ★★</h3>
+<p>입력이 <strong>주기 신호</strong> $x(t) = \sum_{k=-\infty}^{\infty} c_k^x e^{jk\omega_0 t}$ 이면, 중첩 원리 + 복소 정현파 입력 결과(§2.2)로 출력도 같은 fundamental frequency $\omega_0$ 의 주기 신호:</p>
+<p>$$y(t) = \sum_{k=-\infty}^{\infty} H(k\omega_0)\,c_k^x\, e^{jk\omega_0 t}$$</p>
+<p>⇒ <strong>출력 FS 계수</strong>:</p>
+<p>$$\boxed{\,c_k^y = H(k\omega_0)\, c_k^x\,}$$</p>
+<table>
+<thead>
+<tr>
+<th>관찰</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Periodic in, periodic out</td>
+<td>fundamental frequency $\omega_0$ 동일</td>
+</tr>
+<tr>
+<td>FS 계수만 변환</td>
+<td>새 적분 계산 불필요 — $H(k\omega_0)$ 한 점씩 곱하기만</td>
+</tr>
+</tbody>
+</table>
+<p>cos-합 형태로 풀면 ($x$가 실수일 때):</p>
+<p>$$x(t) = c_0^x + \sum_{k=1}^{\infty} 2|c_k^x|\cos[k\omega_0 t + \angle c_k^x]$$
+$$y(t) = H(0)c_0^x + \sum_{k=1}^{\infty} 2|H(k\omega_0)||c_k^x|\cos[k\omega_0 t + \angle c_k^x + \angle H(k\omega_0)]$$</p>
+<h3 id="42--응용-예제--디지털-클락을-rc-케이블로-보내기">4.2 ★ 응용 예제 — 디지털 클락을 RC 케이블로 보내기</h3>
+<p><strong>시나리오</strong> (슬라이드 p.25): A 보드의 디지털 클락(주기 2초, duty 50%의 rectangular pulse train)을 B 보드로 케이블 한 쌍으로 보냄. 케이블 = RC 회로 모델. <strong>수신단에서 클락이 어떤 모양으로 도착할 것인가?</strong> 그리고 사용 가능하려면 $RC$를 얼마로 골라야 하는가? (<em>Analysis Drives Design!</em>)</p>
+<p><strong>Step 1 — 입력 FS 계수 분석적 계산</strong> (rectangular pulse train, $A=1$, $T=2$, $\tau=1$):</p>
+<p>$$c_k^x = \begin{cases}
+1/(k\pi) &amp; k = \pm 1, \pm 5, \pm 9, \ldots \\
+-1/(k\pi) &amp; k = \pm 3, \pm 7, \pm 11, \ldots \\
+0 &amp; k = \pm 2, \pm 4, \pm 6, \ldots \\
+1/2 &amp; k = 0
+\end{cases}$$</p>
+<p>이론적으로 합은 무한대까지지만, 컴퓨터로 합성할 때는 유의미한 범위까지만(예: $|k| \le N$ s.t. $kf_0 \le 15$ Hz) <strong>truncated FS sum</strong>.</p>
+<p><strong>Step 2 — 채널의 주파수 응답</strong>: $H(\omega) = 1/(1+j\omega RC)$ (위와 동일한 RC LPF).</p>
+<p><strong>Step 3~4 — 시각화</strong>: 입력 $|c_k^x|$ stem plot, 채널 $|H(f)|$ 연속, 출력 $|c_k^y| = |H(k\omega_0)||c_k^x|$ stem.</p>
+<p><strong>Step 5 — 출력 합성</strong>: $y(t) \approx \sum_{|k|\le N} c_k^y e^{jk\omega_0 t}$ 를 시간축에 plot.</p>
+<p><strong>세 가지 $RC$ 값 결과</strong> (슬라이드 p.28~30):</p>
+<table>
+<thead>
+<tr>
+<th>$RC$</th>
+<th>채널 거동</th>
+<th>출력 클락</th>
+<th>평가</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.01 s</td>
+<td>고주파까지 거의 통과(roll-off 완만)</td>
+<td>입력과 거의 동일, 약간의 ripple만</td>
+<td><strong>사용 가능</strong> ✓</td>
+</tr>
+<tr>
+<td>0.1 s</td>
+<td>중간 — 큰 두 성분은 통과, 나머지 감쇠</td>
+<td>모서리 둥글어진 사다리꼴</td>
+<td>적당</td>
+</tr>
+<tr>
+<td>1 s</td>
+<td>DC + 1차 highline만 통과, 나머지 거의 0</td>
+<td><strong>삼각파에 가까움</strong></td>
+<td>클락 사용 부적합 ✗</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>"적어도 $RC \le 0.1$ s 정도는 돼야 클락으로 사용할 수 있겠다."</strong> — 설계 결론</p>
+</blockquote>
+<p>핵심 통찰: short RC → 큰 컷오프 주파수 → 고주파 통과 좋음 → square wave 모양 유지.</p>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/10_2_rc_cable_clock.html">10_2_rc_cable_clock.html</a>
+$RC$ 값을 변경하며 입력 FS 계수 → 채널 $|H(f)|$ → 출력 FS 계수 → 합성된 $y(t)$ 까지 4단계가 어떻게 연쇄적으로 바뀌는지 관찰.</p>
+</blockquote>
+<hr />
+<h2 id="5-lti-시스템의-비주기-입력-응답">5. LTI 시스템의 비주기 입력 응답</h2>
+<h3 id="51-일반-결과--합성곱-성질-그대로">5.1 일반 결과 — 합성곱 성질 그대로</h3>
+<p>비주기 입력은 FT로 표현 (적분 형태):</p>
+<p>$$x(t) = \frac{1}{2\pi}\int_{-\infty}^{\infty} X(\omega) e^{j\omega t}\,d\omega$$</p>
+<p>각 $e^{j\omega t}$ 성분이 $H(\omega)$ 만큼 곱해진 뒤 다시 합쳐지므로:</p>
+<p>$$y(t) = \frac{1}{2\pi}\int_{-\infty}^{\infty} H(\omega)X(\omega) e^{j\omega t}\,d\omega \quad\Longleftrightarrow\quad \boxed{\,Y(\omega) = H(\omega)X(\omega)\,}$$</p>
+<p>⇒ FT의 <strong>합성곱 성질</strong>이 그대로. 별도 새 도구 필요 없음.</p>
+<h3 id="52-예제--ac-결합-회로--rectangular-pulse">5.2 예제 — AC 결합 회로 + rectangular pulse</h3>
+<p><strong>시나리오</strong> (슬라이드 p.33~39): 컴퓨터 인터페이스 회로에 "다음 슬라이드" 같은 이벤트 신호 보내기. 첫 시도 — rectangular pulse $A\Pi(t/\tau)$.</p>
+<p><strong>시스템</strong>: AC 결합 트랜지스터 증폭기 (high-pass 특성):</p>
+<p>$$H(\omega) = \frac{j\omega R_{eq}C}{1 + j\omega R_{eq}C}$$</p>
+<p>크기 분석:</p>
+<table>
+<thead>
+<tr>
+<th>$\omega$</th>
+<th>$\|H(\omega)\|$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$0$</td>
+<td>$0$ — DC 완전 차단</td>
+</tr>
+<tr>
+<td>$\omega_c = 1/(R_{eq}C)$</td>
+<td>$1/\sqrt{2}$</td>
+</tr>
+<tr>
+<td>$\omega \gg \omega_c$</td>
+<td>$\to 1$ — 고주파 통과</td>
+</tr>
+</tbody>
+</table>
+<p>⇒ <strong>고역통과 필터(HPF)</strong>.</p>
+<p><strong>문제</strong>: rect pulse의 FT는 sinc, 에너지가 <strong>$\omega = 0$ 근처에 집중</strong>. 그런데 시스템은 $|H(0)| = 0$. 두 개를 곱하면 출력 $Y(\omega) = X(\omega)H(\omega)$는 거의 0. ⇒ <strong>거의 에너지가 통과하지 못함</strong>, pulse 신호 사용 불가.</p>
+<p><strong>해결책 — 변조(modulation)</strong>:</p>
+<p>$$x_2(t) = \Pi(t/\tau)\cos(\omega_0 t) \ \leftrightarrow\ X_2(\omega) = \frac{1}{2}[X(\omega-\omega_0) + X(\omega+\omega_0)]$$</p>
+<p>스펙트럼이 $\pm\omega_0$ 로 시프트 → $|H(\omega)|$ 가 큰 영역으로 이동 → 출력이 입력과 거의 같은 형태 유지. <strong>"$|X(\omega)|$가 큰 곳을 $|H(\omega)|$가 큰 곳으로 옮겨라."</strong></p>
+<blockquote>
+<p><strong>사이드 노트 (STT)</strong>: 이것이 <strong>modulation</strong>의 원리. 9주차에서 배운 frequency shift 성질을 응용 — 채널이 통과시키는 주파수 대역으로 신호를 옮겨가는 통신 시스템의 기본 아이디어.</p>
+</blockquote>
+<hr />
+<h2 id="6-lti-응답-요약-슬라이드-4-1-summary-p4047">6. LTI 응답 요약 (슬라이드 4-1 §Summary, p.40~47)</h2>
+<table>
+<thead>
+<tr>
+<th>입력 종류</th>
+<th>시간영역</th>
+<th>주파수영역</th>
+<th>출력</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>복소 sinusoid $Ae^{j(\omega_0 t+\theta)}$</td>
+<td>—</td>
+<td>$H(\omega_0)$ 한 점</td>
+<td>$A\|H(\omega_0)\|e^{j[\omega_0 t+\theta+\angle H(\omega_0)]}$</td>
+</tr>
+<tr>
+<td>실수 sinusoid $A\cos(\omega_0 t+\theta)$</td>
+<td>—</td>
+<td>$H(\omega_0)$ 한 점</td>
+<td>$A\|H(\omega_0)\|\cos[\omega_0 t+\theta+\angle H(\omega_0)]$</td>
+</tr>
+<tr>
+<td>주기 신호</td>
+<td>FS 표현</td>
+<td>$c_k^y = H(k\omega_0)c_k^x$</td>
+<td>FS 합성</td>
+</tr>
+<tr>
+<td>비주기 신호</td>
+<td>$y = x*h$</td>
+<td>$Y(\omega) = X(\omega)H(\omega)$</td>
+<td>IFT로 복귀 (필요 시)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>$H(\omega)$ 구하는 방법</strong>:
+- FT 접근법 — 미분 방정식 양변에 FT, 출력측/입력측 다항식의 비
+- Phasor 접근법 — RLC 회로 전용, 임피던스+phasor+DC 해석+voltage divider</p>
+<hr />
+<h2 id="7-ct-필터--이상-필터-ideal-filters">7. CT 필터 — 이상 필터 (Ideal Filters)</h2>
+<h3 id="71-필터의-정의">7.1 필터의 정의</h3>
+<p><strong>필터</strong> = 원하는 신호(good signal $x_g$)는 통과시키고 원치 않는 신호(bad signal $x_b$)는 차단하는 LTI 시스템.</p>
+<p>$$x(t) = x_g(t) + x_b(t)\ \to\ \boxed{h(t)/H(\omega)}\ \to\ y(t) = x_g(t)$$</p>
+<blockquote>
+<p><strong>"필터는 내가 마시고 싶은 물은 통과시키고 불순물은 제거하는 것."</strong> — STT 비유</p>
+</blockquote>
+<h3 id="72-이상-필터-4종">7.2 이상 필터 4종</h3>
+<p>크기 응답 형태로 분류:</p>
+<table>
+<thead>
+<tr>
+<th>종류</th>
+<th>통과대역</th>
+<th>정지대역</th>
+<th>용도 (good vs bad)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>LPF</strong> (Low-pass)</td>
+<td>$\|\omega\| &lt; \Omega$</td>
+<td>그 외</td>
+<td>$x_g$=저주파, $x_b$=고주파</td>
+</tr>
+<tr>
+<td><strong>HPF</strong> (High-pass)</td>
+<td>$\|\omega\| &gt; \Omega$</td>
+<td>그 외</td>
+<td>$x_g$=고주파, $x_b$=저주파</td>
+</tr>
+<tr>
+<td><strong>BSF</strong> (Band-stop) / <strong>Notch</strong></td>
+<td>두 외부 영역</td>
+<td>중간 좁은 대역</td>
+<td>$x_b$가 특정 좁은 대역에 밀집</td>
+</tr>
+<tr>
+<td><strong>BPF</strong> (Band-pass)</td>
+<td>중간 좁은 대역</td>
+<td>그 외</td>
+<td>$x_g$가 특정 좁은 대역에 한정</td>
+</tr>
+</tbody>
+</table>
+<p><strong>LPF 수학적 정의</strong>:</p>
+<p>$$|H(\omega)| = \begin{cases} 1, &amp; -\Omega &lt; \omega &lt; \Omega \\ 0, &amp; \text{otherwise}\end{cases}$$</p>
+<p>기반: FT의 <strong>합성곱 성질</strong> ($Y = HX$) + <strong>선형성</strong> — Q4(a) 워크시트 핵심.</p>
+<h3 id="73--위상-응답--선형-위상-조건">7.3 ★ 위상 응답 — 선형 위상 조건</h3>
+<p>크기만 1로 통과시키면 충분한가? <strong>NO.</strong> 위상도 매우 중요.</p>
+<p><strong>필요조건</strong>: 출력은 <strong>약간의 시간 지연을 허용한</strong> 형태:</p>
+<p>$$y(t) = x_g(t - t_d)\ \leftrightarrow\ Y(\omega) = X_g(\omega)e^{-j\omega t_d}$$</p>
+<p>따라서 통과대역 안에서:</p>
+<p>$$\boxed{\,|H(\omega)| = 1,\quad \angle H(\omega) = -\omega t_d\ (\text{선형 위상, slope }-t_d)\,}$$</p>
+<p><strong>왜 선형 위상이 필수인가</strong> (슬라이드 p.11~13 예제):</p>
+<p>입력 $x(t) = 9 - 5\cos(2\pi t) - 3\cos(2\pi 2t) - \cos(2\pi 3t)$ (사다리꼴 모양).</p>
+<p>크기 응답 $|H(f)| = 1$ for $f \in \{0,1,2,3\}$ Hz (이상적) 이지만 위상이 <strong>비선형</strong> → 각 주파수 성분이 서로 다른 양만큼 시간 지연 → 정렬 깨짐.</p>
+<p>출력:
+$$y(t) = 9 - 5\cos(2\pi t - \tfrac{\pi}{4}) - 3\cos(2\pi 2t - \pi) - \cos(2\pi 3t - \tfrac{\pi}{10})$$</p>
+<p>⇒ 사다리꼴이 아니라 <strong>완전히 다른 모양</strong> (피크 17까지 솟음).</p>
+<blockquote>
+<p><strong>"이상 크기 응답을 갖더라도 비선형 위상이면 비이상 크기 응답만큼 신호를 왜곡할 수 있다."</strong> — 슬라이드 p.13 박스</p>
+</blockquote>
+<p><strong>이상 LPF 완전 정의</strong>:</p>
+<p>$$H(\omega) = \begin{cases} 1\cdot e^{-j\omega t_d}, &amp; -\Omega &lt; \omega &lt; \Omega \\ 0, &amp; \text{otherwise}\end{cases}$$</p>
+<p><strong>이상 필터 요약</strong>:</p>
+<ol>
+<li><strong>크기 응답</strong>: (a) 통과대역에서 상수, (b) 정지대역에서 0</li>
+<li><strong>위상 응답</strong>: (a) 통과대역에서 선형(slope $= -t_d$), (b) 정지대역에서 undefined</li>
+</ol>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/10_2_ideal_filters.html">10_2_ideal_filters.html</a>
+LPF/HPF/BPF/BSF를 골라 컷오프를 조정하며 $|H(\omega)|$ 모양 변화 + 비선형 위상이 시간파형을 어떻게 왜곡하는지 비교 관찰.</p>
+</blockquote>
+<hr />
+<h2 id="8-실제-필터-real-world-filters">8. 실제 필터 (Real-World Filters)</h2>
+<h3 id="81-왜-이상-필터는-구현-불가능한가">8.1 왜 이상 필터는 구현 불가능한가</h3>
+<p>이상 LPF의 임펄스 응답을 IFT로 구하면:</p>
+<p>$$h(t) = \frac{\Omega}{\pi}\text{sinc}\!\left(\frac{\Omega t}{\pi}\right)$$</p>
+<p><strong>두 가지 치명적 문제</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>문제</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Duration이 $(-\infty, +\infty)$</td>
+<td>무한 길이 임펄스 응답 → 무한 메모리 필요</td>
+</tr>
+<tr>
+<td><strong>Non-causal</strong> ($t&lt;0$에서도 비영)</td>
+<td>임펄스 입력이 들어오기도 전에 출력이 나타남 — 물리적으로 불가</td>
+</tr>
+</tbody>
+</table>
+<p>⇒ 이상 필터는 <strong>realizable 하지 않음</strong>.</p>
+<h3 id="82-실제-필터의-세-가지-완화-조건-">8.2 실제 필터의 세 가지 완화 조건 ★★</h3>
+<table>
+<thead>
+<tr>
+<th>완화 항목</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Passband ripple $\delta_1$</strong></td>
+<td>통과대역 이득이 $1$ 정확값이 아니라 $1\pm\delta_1$ 허용</td>
+</tr>
+<tr>
+<td><strong>Stopband attenuation $\delta_2$</strong></td>
+<td>정지대역이 정확히 0이 아니라 $|H|\le\delta_2$ 면 OK</td>
+</tr>
+<tr>
+<td><strong>Transition band</strong></td>
+<td>통과 → 정지 사이에 비영(非零) 폭의 천이대역 ($\omega_p \to \omega_s$) 허용</td>
+</tr>
+</tbody>
+</table>
+<p>이 3가지를 모두 인정해야 비로소 구현 가능.</p>
+<h3 id="83-가장-간단한-실제-lpf--rc-회로">8.3 가장 간단한 실제 LPF — RC 회로</h3>
+<p>이미 §3.2에서 본 그것:</p>
+<p>$$H(\omega) = \frac{1}{1+j\omega RC}$$</p>
+<table>
+<thead>
+<tr>
+<th>영역</th>
+<th>$\|H(\omega)\|$</th>
+<th>비교 (이상 LPF)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Passband ($\omega$ 작음)</td>
+<td>거의 1, 천천히 감소</td>
+<td>$\delta_1 &gt; 0$</td>
+</tr>
+<tr>
+<td>Cutoff $\omega_c = 1/(RC)$</td>
+<td>$1/\sqrt{2}$</td>
+<td>이상은 정확히 0/1 천이</td>
+</tr>
+<tr>
+<td>Stopband ($\omega \gg \omega_c$)</td>
+<td>거의 0이지만 완전 0은 아님</td>
+<td>$\delta_2 &gt; 0$</td>
+</tr>
+<tr>
+<td>Transition</td>
+<td>$\omega_p \to \omega_s$ 천천히</td>
+<td>천이대역 폭 &gt; 0</td>
+</tr>
+</tbody>
+</table>
+<p>위상도 비선형. 슬라이드 p.17의 Bode 플롯에서 magnitude(dB)와 phase가 cutoff 부근에서 부드럽게 변하는 것 확인.</p>
+<blockquote>
+<p><strong>STT 강조</strong>: 이상 필터 = 수학적 이상화, 실제 필터 = 세 가지 완화를 받아들인 구현 가능 버전. RC 회로는 가장 단순한 1차 실제 LPF.</p>
+</blockquote>
+<hr />
+<h2 id="w-워크시트-연습-문제">W. 워크시트 연습 문제</h2>
+<blockquote>
+<p><strong>출처</strong>: <code>../10주차/worksheet/worksheet(10주차-2교시).pdf</code>
+모범답안은 본 정리노트에 포함하지 않음 (CLAUDE.md <code>worksheet 모범답안 모음(누적)/</code> 참조 금지). 풀이는 별도 자료에서 확인.</p>
+</blockquote>
+<h3 id="w1-lti-system-analysis--phasor-approach-r-c-직렬-l-c-병렬--인덕터-캐패시터-출력-회로">W.1 LTI System Analysis – Phasor Approach (R-C 직렬, L-C 병렬 + 인덕터-캐패시터 출력 회로)</h3>
+<blockquote>
+<p>다음 그림의 회로에 $x(t) = A\cos(\omega t + \theta)$와 같은 싸인파가 입력된다. (회로: R 직렬, 다음 노드에서 C와 L 병렬로 묶이고 y(t)는 그 양단) 다음 물음에 답하세요.
+(a) 입력신호 $x(t)$와 출력신호 $y(t)$ 각각을 페이저(phasor) 표현으로 나타내세요.
+(b) 회로의 구성요소인 저항($R$), 인덕턴스($L$), 및 캐패시턴스($C$) 각각을 임피던스로 표현하세요.
+(c) 입력신호의 페이저에 대한 출력신호의 페이저 표현식을 구하세요.
+(d) 입력신호의 페이저에 대한 출력신호 페이저의 비를 구함으로써, 입력신호 $x(t)$와 출력신호 $y(t)$로 정의되는 시스템의 주파수 응답(frequency response) $H(\omega)$를 구하세요.
+(e) $R = 100\,\Omega$, $L = 100\,\text{mH}$ 및 $C = 10\,\mu\text{F}$이며, $x(t) = \cos(10t + \pi/2) + \cos(1000t - \pi/4)$이다. 입력신호 $x(t)$와 출력신호 $y(t)$로 정의되는 시스템의 주파수 응답을 구하고, 출력신호 $y(t)$를 구하세요. <strong>(덧셈 연산에서 값들의 크기가 100배 이상 차이가 나는 경우에는 무시할 수 있음.)</strong>
+(f) $R = 100\,\Omega$, $L = 100\,\text{mH}$ 및 $C = 1000\,\mu\text{F}$이며, $x(t) = \cos(100t + \pi/2) + \cos(1000t - \pi/4)$이다. 입력신호 $x(t)$와 출력신호 $y(t)$로 정의되는 시스템의 주파수 응답을 구하고, 출력신호 $y(t)$를 구하세요. <strong>(덧셈 연산에서 값들의 크기가 100배 이상 차이가 나는 경우에는 무시할 수 있음.)</strong></p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#33-phasor-접근법--rlc-회로-전용">§3.3 Phasor 접근법</a> + <a href="#34--수치-예제--rc-lpf-">§3.4 수치 예제</a></li>
+<li><strong>접근 단서</strong>: 임피던스 변환 후 voltage divider로 $H(\omega) = Z_{LC,\parallel}/(R + Z_{LC,\parallel})$. 두 주파수 각각에서 $|H|\cdot\angle H$ 평가 후 §2.3 공식 대입. (e),(f)의 100배 차이 무시는 진폭이 작은 성분을 0으로 처리하는 근사.</li>
+</ul>
+<h3 id="w2-lti-system-response-to-periodic-inputs-">W.2 LTI System Response to Periodic Inputs ($H(\omega) = j\omega/(4+j\omega)$)</h3>
+<blockquote>
+<p>주파수 응답이 $H(\omega) = j\omega/(4 + j\omega)$인 LTI 시스템에 대하여, 입력신호가 $x(t) = X_0 + \sum_{k=1}^{\infty} X_k\cos[kt + \theta_k]$와 같이 주어진다. 다음 물음에 답하세요.
+(a) 입력신호의 푸리에 계수(Fourier Coefficient)들이 다음과 같다. $X_0 = 6, X_3 = 5, X_4 = 2, \theta_0 = 0, \theta_3 = -\pi/2, \theta_4 = -\pi/2$ (나머지 $X_k = 0$). 입력신호 $x(t)$의 표현식을 구하세요.
+(b) 입력신호가 포함하고 있는 모든 주파수 성분들에 해당하는 주파수 응답을 구하세요.
+(c) (a)와 (b)의 결과를 사용하여, 출력신호 $y(t)$의 표현식을 구하세요.
+(d) (c)의 결과로부터 출력신호 $y(t)$의 주기와 푸리에 계수(Fourier Coefficient)들을 구하세요.</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#41-일반-결과--fs-계수의-변환-">§4.1 일반 결과 — FS 계수의 변환</a></li>
+<li><strong>접근 단서</strong>: 입력은 DC + $k=3$ + $k=4$ 항만 존재 (fundamental frequency $\omega_0 = 1$). 각 주파수 성분 $k\omega_0 \in \{0, 3, 4\}$에서 $H(k\omega_0)$를 평가한 뒤 cos-합 공식 $y = H(0)X_0 + \sum 2|H(k\omega_0)||c_k^x|\cos[\cdot+\angle H]$에 대입. 주의: $H(0) = 0$.</li>
+</ul>
+<h3 id="w3-lti-system-response-to-aperiodic-inputs--">W.3 LTI System Response to Aperiodic Inputs ($H(\omega) = j\omega/(1+j\omega)$, $x(t) = e^{-t}u(t)$)</h3>
+<blockquote>
+<p>주파수 응답이 $H(\omega) = j\omega/(1+j\omega)$인 LTI 시스템에 대하여, 입력신호가 $x(t) = e^{-t}u(t)$에 대한 출력신호 $y(t)$를 구하세요.</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#51-일반-결과--합성곱-성질-그대로">§5.1 일반 결과 — 합성곱 성질</a> + <a href="#14-예시-감쇠-지수">§1.4 감쇠 지수</a></li>
+<li><strong>접근 단서</strong>: $X(\omega) = 1/(1+j\omega)$, $Y(\omega) = H(\omega)X(\omega) = j\omega/(1+j\omega)^2$ 형태. 부분분수 또는 FT 미분 성질 ($te^{-t}u(t) \leftrightarrow 1/(1+j\omega)^2$) 활용해 $y(t)$를 IFT로 복귀.</li>
+</ul>
+<h3 id="w4-ct-filters-3-개념-정리-질문">W.4 CT Filters (3 개념 정리 질문)</h3>
+<blockquote>
+<p>(a) CT LTI 필터는 푸리에 변환의 어떠한 성질에 기반을 두고 동작하는가?
+(b) 필터 출력에서 원하는 입력신호에 대한 왜곡을 일으키지 않기 위해서 CT LTI 필터가 만족해야 하는 진폭 특성과 위상 특성에 대한 조건은 무엇인가?
+(c) 현실 필터(Real-world filter)는 이상적인 필터(ideal filter)에 비하여 어떤 요구조건들을 완화시킨 것인가? 모든 요소들을 나열하세요.</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: (a) <a href="#71-필터의-정의">§7.1 필터의 정의</a>, (b) <a href="#73--위상-응답--선형-위상-조건">§7.3 위상 응답 — 선형 위상 조건</a>, (c) <a href="#82-실제-필터의-세-가지-완화-조건-">§8.2 실제 필터의 세 가지 완화 조건</a></li>
+<li><strong>접근 단서</strong>: 짧은 개념 답변. (a) 합성곱 성질($Y=HX$) + 선형성. (b) 통과대역에서 $|H|$ 상수 + 선형 위상. (c) 세 가지 완화 — passband ripple, stopband attenuation, transition band 폭.</li>
+</ul>
+<hr />
+<h2 id="끝-2-한-페이지-요약">(끝-2). 한 페이지 요약</h2>
+<pre><code>[FT의 합성곱 성질]
+        │
+        ▼
+[ y(t) = x(t)*h(t)  ⇔  Y(ω) = X(ω)H(ω) ]
+        │  ← 모든 LTI 해석의 출발점
+        ▼
+┌────── H(ω) 구하기 ──────┐
+│  • FT 접근:  미분방정식 → 다항식 비    │
+│  • Phasor:   RLC → 임피던스 + DC해석   │
+└─────────────────────────┘
+        │
+        ▼
+   ┌────────────────────────────────────┐
+   │ 입력 종류별 응답                              │
+   │  · sinusoid:   y = A|H(ω₀)|cos[ω₀t+θ+∠H]    │
+   │  · 주기:        c_k^y = H(kω₀) c_k^x        │
+   │  · 비주기:      Y(ω)  = H(ω)  X(ω)          │
+   └────────────────────────────────────┘
+        │
+        ▼
+[ 응용: 필터링 ]
+        │
+        ▼
+┌─── 이상 필터 ───┐    ┌─── 실제 필터 ───┐
+│ LPF/HPF/BPF/BSF │ ⇒ │ passband ripple δ₁ │
+│ |H|=1 in PB     │    │ stopband atten. δ₂ │
+│ ∠H = −ωt_d     │    │ transition band    │
+│ → realizable 불가│    │ → realizable      │
+└──────────────┘    └──────────────┘
+        │
+        ▼
+[ 다음: 11주차 샘플링/복원, AM/PM 변조 등 — modulation은 §5.2에서 미리 봄 ]
+</code></pre>
+<hr />
+<h2 id="끝-1-시험퀴즈-포인트-체크리스트">(끝-1). 시험·퀴즈 포인트 체크리스트</h2>
+<ul>
+<li><input type="checkbox" disabled> $Y(\omega) = X(\omega)H(\omega)$ 가 시간영역의 어떤 식과 어떻게 연결되는지 (FT 합성곱 성질) 한 줄로 설명할 수 있나?</li>
+<li><input type="checkbox" disabled> 실수 신호의 FT가 $|X(-\omega)| = |X(\omega)|$, $\angle X(-\omega) = -\angle X(\omega)$인 이유(허미션 대칭) — 유도 한 줄.</li>
+<li><input type="checkbox" disabled> LTI 시스템에 $A\cos(\omega_0 t+\theta)$를 넣었을 때 출력 식 $A|H(\omega_0)|\cos[\omega_0 t+\theta+\angle H(\omega_0)]$를 즉시 쓸 수 있나? "주파수는 안 바뀐다"의 의미를 한 줄로 설명할 수 있나?</li>
+<li><input type="checkbox" disabled> 미분 방정식 $\ddot{y}+2\dot{y}+y = \dot{x}+x$에서 $H(\omega)$ 즉시 도출 가능? (FT 접근, 차수+계수 한 번에)</li>
+<li><input type="checkbox" disabled> RLC 회로에서 Phasor 접근으로 $H(\omega)$ 도출 4단계 (임피던스 변환 → phasor 표현 → voltage divider/DC 해석 → $\vec{y}/\vec{x}$ 비) 순서대로 수행 가능?</li>
+<li><input type="checkbox" disabled> RC LPF의 $H(\omega) = 1/(1+j\omega RC)$의 $|H|$·$\angle H$를 ω=0, ω_c=1/RC, ω→∞에서 즉시 평가 가능?</li>
+<li><input type="checkbox" disabled> ∠H(ω) = −tan⁻¹(ωRC) 의 piecewise 형태(ω &lt; 0, =0, &gt; 0)와 점근 거동(±π/2)을 설명할 수 있나?</li>
+<li><input type="checkbox" disabled> 주기 입력에 대해 $c_k^y = H(k\omega_0)c_k^x$ 가 왜 성립하는지(중첩 + 복소 sinusoid 입력 결과) 한 단락으로 도출 가능?</li>
+<li><input type="checkbox" disabled> RC 케이블 + 클락 펄스 예제에서 $RC$ 가 커질수록 출력이 square→trapezoid→triangle 모양으로 변하는 이유를 주파수 영역으로 설명 가능?</li>
+<li><input type="checkbox" disabled> AC 결합 회로($H(\omega) = j\omega R_{eq}C/(1+j\omega R_{eq}C)$)에 rect pulse를 넣으면 왜 거의 통과 안 되는지, 그리고 변조(modulation)가 왜 해결책인지 한 줄씩.</li>
+<li><input type="checkbox" disabled> 이상 LPF/HPF/BPF/BSF 4종의 $|H(\omega)|$ 도형과 통과/정지 대역 정의 구간을 그릴 수 있나?</li>
+<li><input type="checkbox" disabled> 이상 필터에서 <strong>선형 위상</strong>이 필요한 이유 (시간 시프트 성질과 연결) — 한 단락 설명.</li>
+<li><input type="checkbox" disabled> 비선형 위상이 신호 모양을 어떻게 왜곡하는지 슬라이드 p.11~13 예제로 설명 가능?</li>
+<li><input type="checkbox" disabled> 이상 필터가 realizable 하지 않은 두 가지 이유 (non-causal + infinite duration)?</li>
+<li><input type="checkbox" disabled> 실제 필터의 3가지 완화 조건 — passband ripple $\delta_1$, stopband attenuation $\delta_2$, transition band — 정확한 명칭으로 답할 수 있나?</li>
+<li><input type="checkbox" disabled> W.1: 주어진 RLC 회로의 임피던스 변환과 phasor·voltage divider로 $H(\omega)$를 유도할 수 있나? — §3.3</li>
+<li><input type="checkbox" disabled> W.1(e)(f): "100배 이상 차이는 무시"의 의미 — 작은 진폭 성분 0 근사 — 를 적용해 두 sinusoid 합의 출력을 정리할 수 있나? — §3.3</li>
+<li><input type="checkbox" disabled> W.2: $H(\omega) = j\omega/(4+j\omega)$ 에서 $H(0)=0$, $H(3)$, $H(4)$를 평가하고 cos-합 공식으로 $y(t)$ 작성 가능? FS 계수 변환 — §4.1</li>
+<li><input type="checkbox" disabled> W.3: $H(\omega) = j\omega/(1+j\omega)$, $x = e^{-t}u(t)$ ⇒ $Y(\omega) = j\omega/(1+j\omega)^2$를 IFT로 시간영역으로 복귀 — FT 미분 성질 또는 부분분수 — §5.1</li>
+<li><input type="checkbox" disabled> W.4: (a) 합성곱 + 선형성, (b) 통과대역 $|H|$ 상수 + 선형 위상, (c) 세 가지 완화 조건 명명 — §7~§8 개념 질문에 즉답 가능?</li>
+</ul>
+<div class="rh-footer">자동 생성 읽기 뷰 — 정본: <code>10주차_2교시_정리노트.md</code> · KaTeX 수식 렌더 · 다크/라이트 자동</div>
+</main>
+<script defer src="./assets/katex/katex.min.js"></script>
+<script defer src="./assets/katex/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,strict:false});"></script>
+</body>
+</html>

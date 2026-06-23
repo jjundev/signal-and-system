@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>연속 주파수 ω → 디지털 주파수 Ω 매핑 — Interactive</title>
+<style>
+  :root {
+    --bg: #fafafa; --panel: #ffffff; --text: #1a1a1a;
+    --muted: #6a6a6a; --accent: #0066cc; --border: #e2e2e2;
+    --axis: #888888;
+    --cont: #0066cc;      /* 연속 주파수 */
+    --disc: #128a5b;      /* 디지털 주파수 */
+    --ghost: #9aa0a6;     /* 2π 주기 복사본 */
+    --alias: #d62828;     /* 접힘(앨리어싱) */
+    --band: rgba(18,138,91,0.13);
+    --ok: #128a5b; --bad: #d62828;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115; --panel: #181b22; --text: #e6e6e6;
+      --muted: #9aa0a6; --accent: #4cc2ff; --border: #2a2f3a;
+      --axis: #6b7280;
+      --cont: #4cc2ff; --disc: #5bd6a0; --ghost: #6b7280; --alias: #ff6b6b;
+      --band: rgba(91,214,160,0.16);
+      --ok: #5bd6a0; --bad: #ff6b6b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    background: var(--bg); color: var(--text);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.55;
+  }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 0.86rem; margin-bottom: 18px; }
+  .sub code { background: var(--border); padding: 1px 6px; border-radius: 4px; }
+  .layout { display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+  .panel h2 { font-size: 0.95rem; margin: 0 0 10px; }
+  svg { width: 100%; height: auto; display: block; }
+  .ctl { margin: 14px 0 4px; }
+  .ctl label { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 6px; }
+  .ctl .val { color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 600; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .card { font-size: 0.88rem; }
+  .card .row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px dashed var(--border); }
+  .card .row:last-child { border-bottom: none; }
+  .card .k { color: var(--muted); }
+  .card .v { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .formula { margin: 8px 0 2px; padding: 8px 10px; background: var(--border); border-radius: 8px; font-size: 0.9rem; text-align: center; }
+  .status { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 0.88rem; font-weight: 600; }
+  .status.ok  { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+  .status.bad { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+  .note { font-size: 0.8rem; color: var(--muted); margin-top: 12px; }
+  /* SVG classes */
+  .axisline { stroke: var(--axis); stroke-width: 1.4; }
+  .tick { stroke: var(--axis); stroke-width: 1; }
+  .ticktxt { fill: var(--muted); font-size: 11px; }
+  .plabel { fill: var(--text); font-size: 12px; font-weight: 600; }
+  .contdot { fill: var(--cont); }
+  .discdot { fill: var(--disc); }
+  .ghostdot { fill: none; stroke: var(--ghost); stroke-width: 1.5; }
+  .aliasdot { fill: var(--alias); }
+  .maplink { stroke: var(--disc); stroke-width: 1.8; }
+  .aliaslink { stroke: var(--alias); stroke-width: 1.6; stroke-dasharray: 5 3; }
+  .guide { stroke: var(--axis); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.6; }
+  .bandbox { fill: var(--band); }
+  .bandedge { stroke: var(--disc); stroke-width: 1.1; stroke-dasharray: 4 3; }
+</style>
+</head>
+<body>
+  <h1>연속 주파수 ω → 디지털 주파수 Ω 매핑</h1>
+  <div class="sub">출처: <code>14주차_1교시_정리노트.md</code> §5·§6 &nbsp;|&nbsp; Ω = ωT = 2πf / F<sub>s</sub> (rad/sample), 2π 주기</div>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>물리 주파수 f → 디지털 주파수 Ω</h2>
+      <svg id="plot" viewBox="0 0 560 320" role="img" aria-label="주파수축 매핑"></svg>
+      <div class="note">위 = 연속(아날로그) 주파수 f (Hz). 아래 = 디지털 주파수 Ω (rad/sample). 같은 물리 주파수 f₀ 가 Ω = 2πf₀/F<sub>s</sub> 로 내려오고, Ω축은 2π마다 같은 값이 반복(회색 빈 동그라미)된다. |f₀| > F<sub>s</sub>/2 이면 Ω이 −π~π 밖으로 나가 기본구간으로 접혀 들어온다(빨강).</div>
+    </div>
+
+    <div class="panel">
+      <h2>제어 & 상태</h2>
+      <div class="formula">Ω = 2π f<sub>0</sub> / F<sub>s</sub></div>
+      <div class="ctl">
+        <label><span>물리 주파수 f<sub>0</sub></span><span class="val" id="f0val">10 Hz</span></label>
+        <input id="f0" type="range" min="-95" max="95" step="1" value="10">
+      </div>
+      <div class="ctl">
+        <label><span>샘플링 주파수 F<sub>s</sub></span><span class="val" id="fsval">50 Hz</span></label>
+        <input id="fs" type="range" min="20" max="100" step="1" value="50">
+      </div>
+      <div class="card" style="margin-top:8px">
+        <div class="row"><span class="k">Nyquist F<sub>s</sub>/2</span><span class="v" id="nyq">25 Hz</span></div>
+        <div class="row"><span class="k">Ω = 2πf₀/F<sub>s</sub> (raw)</span><span class="v" id="omraw">0.40π</span></div>
+        <div class="row"><span class="k">기본구간 값 (−π~π)</span><span class="v" id="omp">0.40π</span></div>
+        <div class="row"><span class="k">f = F<sub>s</sub>/2 의 Ω</span><span class="v">π</span></div>
+      </div>
+      <div id="status" class="status ok"></div>
+      <div class="note">F<sub>s</sub> 를 키우면 같은 f₀ 가 Ω = 0 쪽으로 모이고(축이 늘어나는 효과), 줄이면 바깥으로 밀려 결국 −π~π 를 넘어 접힌다. 그래서 수치 계산은 한 주기 −π~π 만 하면 충분하다.</div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const plot = document.getElementById("plot");
+  const f0s = document.getElementById("f0");
+  const fss = document.getElementById("fs");
+
+  const W = 560, PADL = 34, PADR = 16;
+  const plotW = W - PADL - PADR;
+  const FMAX = 100;                 // 위 축 표시 범위 ±FMAX (Hz)
+  const OMAX = 3 * Math.PI;         // 아래 축 표시 범위 ±3π
+  const yTop = 78, yBot = 248;
+  const xTop = f => PADL + (f + FMAX) / (2 * FMAX) * plotW;
+  const xBot = om => PADL + (om + OMAX) / (2 * OMAX) * plotW;
+
+  function el(tag, attrs, txt) {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (txt != null) e.textContent = txt;
+    return e;
+  }
+  function piLabel(m) {
+    if (m === 0) return "0";
+    if (m === 1) return "π"; if (m === -1) return "−π";
+    return (m > 0 ? "" : "−") + Math.abs(m) + "π";
+  }
+  function wrap(om) { // to [-pi, pi)
+    let w = ((om + Math.PI) % (2 * Math.PI));
+    if (w < 0) w += 2 * Math.PI;
+    return w - Math.PI;
+  }
+
+  function render() {
+    const f0 = +f0s.value, Fs = +fss.value;
+    while (plot.firstChild) plot.removeChild(plot.firstChild);
+
+    const omRaw = 2 * Math.PI * f0 / Fs;
+    const omP = wrap(omRaw);
+    const aliased = Math.abs(f0) > Fs / 2 + 1e-9;
+
+    /* ---- TOP axis: f ---- */
+    plot.appendChild(el("text", { x: PADL, y: yTop - 30, class: "plabel" }, "연속 주파수  f (Hz)"));
+    plot.appendChild(el("line", { x1: PADL, y1: yTop, x2: W - PADR, y2: yTop, class: "axisline" }));
+    // ticks: 0, ±Fs/2, ±Fs
+    const topMarks = [{ f: 0, t: "0" }, { f: Fs / 2, t: "Fs/2" }, { f: -Fs / 2, t: "−Fs/2" }, { f: Fs, t: "Fs" }, { f: -Fs, t: "−Fs" }];
+    topMarks.forEach(m => {
+      if (Math.abs(m.f) > FMAX) return;
+      plot.appendChild(el("line", { x1: xTop(m.f), y1: yTop - 4, x2: xTop(m.f), y2: yTop + 4, class: "tick" }));
+      plot.appendChild(el("text", { x: xTop(m.f), y: yTop - 9, class: "ticktxt", "text-anchor": "middle" }, m.t));
+    });
+    // f0 marker
+    const f0c = Math.max(-FMAX, Math.min(FMAX, f0));
+    plot.appendChild(el("circle", { cx: xTop(f0c), cy: yTop, r: 6, class: "contdot" }));
+    plot.appendChild(el("text", { x: xTop(f0c), y: yTop + 18, class: "ticktxt", "text-anchor": "middle", fill: "var(--cont)" }, "f₀ = " + f0 + " Hz"));
+
+    /* ---- BOTTOM axis: Ω ---- */
+    plot.appendChild(el("text", { x: PADL, y: yBot + 40, class: "plabel" }, "디지털 주파수  Ω (rad/sample)"));
+    // fundamental band [-pi,pi]
+    plot.appendChild(el("rect", { x: xBot(-Math.PI), y: yBot - 26, width: xBot(Math.PI) - xBot(-Math.PI), height: 52, class: "bandbox" }));
+    plot.appendChild(el("line", { x1: xBot(-Math.PI), y1: yBot - 26, x2: xBot(-Math.PI), y2: yBot + 26, class: "bandedge" }));
+    plot.appendChild(el("line", { x1: xBot(Math.PI), y1: yBot - 26, x2: xBot(Math.PI), y2: yBot + 26, class: "bandedge" }));
+    plot.appendChild(el("line", { x1: PADL, y1: yBot, x2: W - PADR, y2: yBot, class: "axisline" }));
+    for (let m = -3; m <= 3; m++) {
+      const om = m * Math.PI;
+      plot.appendChild(el("line", { x1: xBot(om), y1: yBot - 4, x2: xBot(om), y2: yBot + 4, class: "tick" }));
+      plot.appendChild(el("text", { x: xBot(om), y: yBot + 18, class: "ticktxt", "text-anchor": "middle" }, piLabel(m)));
+    }
+    plot.appendChild(el("text", { x: xBot(0), y: yBot - 32, class: "ticktxt", "text-anchor": "middle", fill: "var(--disc)" }, "기본구간 −π ~ π (수치계산)"));
+
+    // 2π-periodic ghost copies of the principal value
+    for (let k = -1; k <= 1; k++) {
+      const om = omP + 2 * Math.PI * k;
+      if (Math.abs(om) > OMAX) continue;
+      if (k === 0) continue;
+      plot.appendChild(el("circle", { cx: xBot(om), cy: yBot, r: 6, class: "ghostdot" }));
+    }
+    // principal marker
+    plot.appendChild(el("circle", { cx: xBot(omP), cy: yBot, r: 6, class: aliased ? "aliasdot" : "discdot" }));
+    plot.appendChild(el("text", { x: xBot(omP), y: yBot - 9, class: "ticktxt", "text-anchor": "middle", fill: aliased ? "var(--alias)" : "var(--disc)" }, "Ω = " + (omP / Math.PI).toFixed(2) + "π"));
+
+    /* ---- mapping link ---- */
+    if (!aliased) {
+      plot.appendChild(el("line", { x1: xTop(f0c), y1: yTop + 8, x2: xBot(omP), y2: yBot - 8, class: "maplink", "marker-end": "url(#arrow)" }));
+    } else {
+      // raw position (outside band) then fold
+      const omRawC = Math.max(-OMAX, Math.min(OMAX, omRaw));
+      plot.appendChild(el("circle", { cx: xBot(omRawC), cy: yBot, r: 5, class: "ghostdot", stroke: "var(--alias)" }));
+      plot.appendChild(el("line", { x1: xTop(f0c), y1: yTop + 8, x2: xBot(omRawC), y2: yBot - 8, class: "aliaslink" }));
+      // fold arrow from raw to principal
+      plot.appendChild(el("path", { d: foldPath(xBot(omRawC), xBot(omP), yBot - 4), class: "aliaslink", fill: "none", "marker-end": "url(#arrow)" }));
+    }
+
+    // arrow marker def
+    const defs = el("defs", {});
+    const mk = el("marker", { id: "arrow", viewBox: "0 0 10 10", refX: "8", refY: "5", markerWidth: "6", markerHeight: "6", orient: "auto-start-reverse" });
+    mk.appendChild(el("path", { d: "M 0 0 L 10 5 L 0 10 z", fill: aliased ? "var(--alias)" : "var(--disc)" }));
+    defs.appendChild(mk);
+    plot.insertBefore(defs, plot.firstChild);
+
+    /* ---- cards ---- */
+    document.getElementById("f0val").textContent = f0 + " Hz";
+    document.getElementById("fsval").textContent = Fs + " Hz";
+    document.getElementById("nyq").textContent = (Fs / 2).toFixed(1) + " Hz";
+    document.getElementById("omraw").textContent = (omRaw / Math.PI).toFixed(2) + "π";
+    document.getElementById("omp").textContent = (omP / Math.PI).toFixed(2) + "π";
+
+    const st = document.getElementById("status");
+    if (!aliased) {
+      st.className = "status ok";
+      st.textContent = "|f₀| ≤ Fs/2  ⇒  |Ω| ≤ π : 기본구간 안에 유일하게 표현됨 (앨리어싱 없음)";
+    } else {
+      st.className = "status bad";
+      st.textContent = "|f₀| > Fs/2  ⇒  |Ω(raw)| > π : −π~π 밖으로 나가 기본구간으로 접힘(앨리어싱)";
+    }
+  }
+
+  function foldPath(x1, x2, y) {
+    const mx = (x1 + x2) / 2;
+    return "M " + x1 + " " + y + " Q " + mx + " " + (y + 26) + " " + x2 + " " + y;
+  }
+
+  f0s.addEventListener("input", render);
+  fss.addEventListener("input", render);
+  render();
+})();
+</script>
+</body>
+</html>

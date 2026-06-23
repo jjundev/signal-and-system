@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anti-Aliasing Filter — Interactive</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --accent: #0066cc;
+    --grid: #e0e0e0;
+    --axis: #333333;
+    --signal: #d93b3b;
+    --signal-tail: rgba(217, 59, 59, 0.35);
+    --aaf-box: rgba(0, 160, 80, 0.18);
+    --aaf-edge: #00a050;
+    --kept: #2a8e2a;
+    --kept-fill: rgba(42, 142, 42, 0.55);
+    --discarded: rgba(120, 120, 120, 0.25);
+    --copy: #3b8fd9;
+    --copy-fill: rgba(59, 143, 217, 0.45);
+    --overlap: rgba(217, 59, 59, 0.45);
+    --warn-bg: #fff3cd; --warn-text: #856404;
+    --ok-bg: #d4edda; --ok-text: #155724;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115; --panel: #181b22; --text: #e6e6e6;
+      --muted: #9aa0a6; --accent: #4cc2ff;
+      --grid: #2a2f38; --axis: #b0b0b0;
+      --signal: #ff7070; --signal-tail: rgba(255, 112, 112, 0.4);
+      --aaf-box: rgba(80, 220, 140, 0.18); --aaf-edge: #50dc8c;
+      --kept: #60d860; --kept-fill: rgba(96, 216, 96, 0.5);
+      --discarded: rgba(160, 160, 160, 0.22);
+      --copy: #6cb2ff; --copy-fill: rgba(108, 178, 255, 0.45);
+      --overlap: rgba(255, 112, 112, 0.5);
+      --warn-bg: #3a2f0a; --warn-text: #ffd95a;
+      --ok-bg: #0e3a1f; --ok-text: #7fe39a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    background: var(--bg); color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.5;
+  }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .sub code { background: var(--panel); padding: 2px 6px; border-radius: 3px; font-size: 12px; }
+  .layout { display: grid; grid-template-columns: 1fr 340px; gap: 20px; }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border-radius: 8px; padding: 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+  .controls { display: flex; flex-direction: column; gap: 14px; }
+  .control { display: flex; flex-direction: column; gap: 4px; }
+  .control-label {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 13px; color: var(--muted);
+  }
+  .control-value { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .toggle-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .toggle-row input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; }
+  .status {
+    margin-top: 10px; padding: 10px 12px; border-radius: 6px;
+    font-size: 13px; font-weight: 600;
+  }
+  .status.ok { background: var(--ok-bg); color: var(--ok-text); }
+  .status.warn { background: var(--warn-bg); color: var(--warn-text); }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .swatch { width: 14px; height: 8px; border-radius: 2px; }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .grid-line { stroke: var(--grid); stroke-width: 0.6; }
+  .label-text { fill: var(--text); font-size: 11px; }
+  .axis-text { fill: var(--muted); font-size: 10px; }
+  .panel-title { font-size: 12px; color: var(--muted); margin: 0 0 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+</style>
+</head>
+<body>
+  <h1>Anti-Aliasing Filter 파이프라인</h1>
+  <div class="sub">출처: <code>11주차_2교시_정리노트.md</code> §9, 워크시트 [4](d), [5](e)(f)</div>
+
+  <div class="layout">
+    <div class="panel">
+      <div class="panel-title">① 원 신호 X(f) — Non-bandlimited (꼬리가 무한대까지)</div>
+      <svg id="plot-orig" viewBox="0 0 720 130" preserveAspectRatio="xMidYMid meet"></svg>
+
+      <div class="panel-title">② AAF 통과 후 X_aa(f) — 강제 대역 제한 |f| ≤ F_s/2</div>
+      <svg id="plot-aaf" viewBox="0 0 720 130" preserveAspectRatio="xMidYMid meet"></svg>
+
+      <div class="panel-title">③ 샘플링 후 X̃(f) — F_s 간격 카피 (겹침 여부 관찰)</div>
+      <svg id="plot-sampled" viewBox="0 0 720 160" preserveAspectRatio="xMidYMid meet"></svg>
+
+      <div class="legend">
+        <div class="legend-item"><span class="swatch" style="background: var(--kept-fill);"></span>AAF 통과 (보존)</div>
+        <div class="legend-item"><span class="swatch" style="background: var(--discarded);"></span>AAF 차단 (정보 손실)</div>
+        <div class="legend-item"><span class="swatch" style="background: var(--copy-fill);"></span>인접 카피</div>
+        <div class="legend-item"><span class="swatch" style="background: var(--overlap);"></span>겹침 = Aliasing</div>
+        <div class="legend-item"><span class="swatch" style="border: 1.5px dashed var(--aaf-edge); background: var(--aaf-box);"></span>AAF: |f| ≤ F_s/2</div>
+      </div>
+    </div>
+
+    <div class="panel controls">
+      <div class="control">
+        <div class="control-label">
+          <span>샘플링 주파수 F<sub>s</sub></span>
+          <span class="control-value"><span id="Fs-val">40</span> Hz</span>
+        </div>
+        <input id="Fs" type="range" min="10" max="80" step="1" value="40">
+      </div>
+
+      <div class="toggle-row">
+        <input id="aaf-on" type="checkbox" checked>
+        <label for="aaf-on">Anti-Aliasing Filter 적용</label>
+      </div>
+
+      <div id="status" class="status ok">상태</div>
+
+      <div style="font-size: 12px; color: var(--muted); line-height: 1.6;">
+        <strong>실용 신호의 한계</strong>:<br>
+        모든 time-limited 신호 = bandwidth-unlimited.<br>
+        → 꼬리가 무한대까지 가서 어떤 F<sub>s</sub>로도 카피 꼬리가 만남.<br><br>
+
+        <strong>AAF 토글 효과</strong>:<br>
+        • <strong>OFF</strong>: 꼬리 그대로 → 카피 사이 전 영역에서 외곡<br>
+        • <strong>ON</strong>: cutoff 밖 정보 손실 + 카피끼리 분리<br><br>
+
+        <strong>CD 오디오 예</strong>: AAF cutoff 20 kHz + F<sub>s</sub> 44.1 kHz<br>
+        → 20 ~ 22.05 kHz guard band, 그 위는 의미 없으니 버림.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const Fslider = document.getElementById('Fs');
+    const FsVal = document.getElementById('Fs-val');
+    const aafToggle = document.getElementById('aaf-on');
+    const statusEl = document.getElementById('status');
+
+    const F_MAX = 120;
+
+    function ns(tag, attrs = {}, parent = null) {
+      const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+      if (parent) parent.appendChild(e);
+      return e;
+    }
+
+    function origSpectrum(f) {
+      const lobe = Math.exp(-f * f / (2 * 12 * 12));
+      const tail = 0.18 * Math.exp(-Math.abs(f) / 60);
+      return lobe + tail;
+    }
+
+    function makeFreqAxis(svg, w, h, margin) {
+      const W = w - margin.left - margin.right;
+      const H = h - margin.top - margin.bottom;
+      const Y = margin.top + H;
+      const f2px = (f) => margin.left + ((f + F_MAX) / (2 * F_MAX)) * W;
+      const a2px = (a, amax) => Y - (a / amax) * H;
+      return { f2px, a2px, Y, W, H, margin };
+    }
+
+    function drawAxis(svg, ax) {
+      ns('line', {
+        x1: ax.margin.left, y1: ax.Y,
+        x2: ax.margin.left + ax.W, y2: ax.Y,
+        class: 'axis-line'
+      }, svg);
+      for (let f = -F_MAX; f <= F_MAX; f += 20) {
+        if (f === 0) continue;
+        ns('line', {
+          x1: ax.f2px(f), y1: ax.Y - 3, x2: ax.f2px(f), y2: ax.Y + 3,
+          class: 'axis-line'
+        }, svg);
+        const tx = ns('text', {
+          x: ax.f2px(f), y: ax.Y + 14, 'text-anchor': 'middle', class: 'axis-text'
+        }, svg);
+        tx.textContent = f;
+      }
+      const xl = ns('text', {
+        x: ax.margin.left + ax.W - 4, y: ax.Y - 6, 'text-anchor': 'end', class: 'label-text'
+      }, svg);
+      xl.textContent = 'f [Hz]';
+    }
+
+    function plotSpectrum(svg, getValue, ax, fillCss, edgeCss, mask) {
+      const RES = 240;
+      let amax = 0;
+      const pts = [];
+      for (let i = 0; i <= RES; i++) {
+        const f = -F_MAX + (2 * F_MAX * i) / RES;
+        const v = getValue(f);
+        amax = Math.max(amax, v);
+        pts.push([f, v]);
+      }
+      amax = Math.max(amax, 1.1);
+      if (mask) {
+        const inside = pts.map(([f, v]) => (mask(f) ? v : 0));
+        const outside = pts.map(([f, v]) => (mask(f) ? 0 : v));
+        drawFill(svg, pts.map(([f], i) => [f, outside[i]]), ax, amax, 'var(--discarded)', null);
+        drawFill(svg, pts.map(([f], i) => [f, inside[i]]), ax, amax, fillCss, edgeCss);
+      } else {
+        drawFill(svg, pts, ax, amax, fillCss, edgeCss);
+      }
+      return amax;
+    }
+
+    function drawFill(svg, pts, ax, amax, fillCss, edgeCss) {
+      if (pts.length === 0) return;
+      let d = `M ${ax.f2px(pts[0][0])} ${ax.a2px(0, amax)}`;
+      for (const [f, v] of pts) d += ` L ${ax.f2px(f)} ${ax.a2px(v, amax)}`;
+      d += ` L ${ax.f2px(pts[pts.length - 1][0])} ${ax.a2px(0, amax)} Z`;
+      const attrs = { d, fill: fillCss, stroke: edgeCss || 'none', 'stroke-width': edgeCss ? 1.2 : 0 };
+      ns('path', attrs, svg);
+    }
+
+    function drawLPFBox(svg, ax, Fs, label) {
+      const x1 = ax.f2px(-Fs / 2);
+      const x2 = ax.f2px(Fs / 2);
+      ns('rect', {
+        x: x1, y: ax.margin.top + 2,
+        width: x2 - x1, height: ax.H - 2,
+        fill: 'var(--aaf-box)', stroke: 'var(--aaf-edge)',
+        'stroke-width': 1.4, 'stroke-dasharray': '4 3'
+      }, svg);
+      if (label) {
+        const tx = ns('text', {
+          x: (x1 + x2) / 2, y: ax.margin.top + 14,
+          'text-anchor': 'middle', class: 'label-text'
+        }, svg);
+        tx.textContent = label;
+      }
+    }
+
+    function render() {
+      const Fs = parseFloat(Fslider.value);
+      const aafOn = aafToggle.checked;
+      FsVal.textContent = Fs;
+
+      const origSvg = document.getElementById('plot-orig');
+      const aafSvg = document.getElementById('plot-aaf');
+      const sampSvg = document.getElementById('plot-sampled');
+      origSvg.innerHTML = aafSvg.innerHTML = sampSvg.innerHTML = '';
+
+      const margin = { top: 18, right: 24, bottom: 28, left: 30 };
+      const axOrig = makeFreqAxis(origSvg, 720, 130, margin);
+      const axAaf = makeFreqAxis(aafSvg, 720, 130, margin);
+      const axSamp = makeFreqAxis(sampSvg, 720, 160, margin);
+
+      drawLPFBox(origSvg, axOrig, Fs, `cutoff = F_s/2 = ${Fs/2}`);
+      plotSpectrum(origSvg, origSpectrum, axOrig, 'var(--signal-tail)', 'var(--signal)');
+      drawAxis(origSvg, axOrig);
+
+      const inAAF = (f) => aafOn ? (Math.abs(f) <= Fs / 2) : true;
+      const xAA = (f) => inAAF(f) ? origSpectrum(f) : 0;
+
+      drawLPFBox(aafSvg, axAaf, Fs);
+      plotSpectrum(aafSvg, origSpectrum, axAaf, 'var(--kept-fill)', 'var(--kept)', inAAF);
+      drawAxis(aafSvg, axAaf);
+
+      const RES = 260;
+      const fAxis = [];
+      for (let i = 0; i <= RES; i++) fAxis.push(-F_MAX + (2 * F_MAX * i) / RES);
+
+      const Ts = 1 / Fs;
+      const amp = 1 / Ts;
+      const nMax = Math.ceil((F_MAX + 60) / Fs) + 1;
+
+      const totals = fAxis.map((f) => {
+        let sum = 0;
+        for (let n = -nMax; n <= nMax; n++) sum += xAA(f - n * Fs);
+        return amp * sum;
+      });
+      const center = fAxis.map((f) => amp * xAA(f));
+      const neighbors = fAxis.map((f) => {
+        let s = 0;
+        for (let n = -nMax; n <= nMax; n++) {
+          if (n === 0) continue;
+          s += xAA(f - n * Fs);
+        }
+        return amp * s;
+      });
+
+      let amax = 0;
+      for (const v of totals) amax = Math.max(amax, v);
+      amax = Math.max(amax, 1.5);
+
+      const neighborsPts = fAxis.map((f, i) => [f, neighbors[i]]);
+      drawFill(sampSvg, neighborsPts, axSamp, amax, 'var(--copy-fill)', 'var(--copy)');
+      const centerPts = fAxis.map((f, i) => [f, center[i]]);
+      drawFill(sampSvg, centerPts, axSamp, amax, 'var(--signal-tail)', 'var(--signal)');
+
+      const overlapPts = fAxis.map((f, i) => [f, Math.min(center[i], neighbors[i])]);
+      const maxOverlap = Math.max(...overlapPts.map((p) => p[1]));
+      if (maxOverlap > 0.01) {
+        drawFill(sampSvg, overlapPts, axSamp, amax, 'var(--overlap)', null);
+      }
+
+      drawLPFBox(sampSvg, axSamp, Fs);
+      drawAxis(sampSvg, axSamp);
+
+      const yLabel = ns('text', { x: axSamp.f2px(0) + 6, y: axSamp.margin.top + 12, class: 'label-text' }, sampSvg);
+      yLabel.textContent = `X̃(f) — peak ≈ ${amp.toFixed(2)}`;
+
+      if (!aafOn) {
+        statusEl.className = 'status warn';
+        statusEl.innerHTML = `⚠ <strong>AAF OFF</strong> — 신호 꼬리가 무한대까지 가서 카피 사이 전 영역에서 외곡 발생. F<sub>s</sub>를 아무리 높여도 해결 불가.`;
+      } else {
+        const lobeWidth = 25;
+        if (Fs / 2 >= lobeWidth) {
+          statusEl.className = 'status ok';
+          statusEl.innerHTML = `✓ <strong>AAF ON, F<sub>s</sub>/2 = ${Fs/2} ≥ 신호 본대역 ${lobeWidth}</strong> — 카피 분리, 의미 있는 대역에서 외곡 없음. (꼬리 정보는 손실됨)`;
+        } else {
+          statusEl.className = 'status warn';
+          statusEl.innerHTML = `⚠ <strong>AAF ON이지만 F<sub>s</sub>/2 = ${Fs/2} < 본대역 ${lobeWidth}</strong> — AAF가 신호 본대역까지 잘라버려 정보 손실 큼. F<sub>s</sub>를 높이세요.`;
+        }
+      }
+    }
+
+    Fslider.addEventListener('input', render);
+    aafToggle.addEventListener('change', render);
+    render();
+  </script>
+</body>
+</html>

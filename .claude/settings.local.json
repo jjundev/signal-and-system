@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -c \"from pypdf import PdfReader; r = PdfReader\\('worksheet\\(8주차-2교시\\).pdf'\\); print\\(f'Pages: {len\\(r.pages\\)}'\\); [print\\(f'--- Page {i+1} ---'\\); print\\(p.extract_text\\(\\)\\) for i, p in enumerate\\(r.pages[:3]\\)]\")"
+    ]
+  }
+}

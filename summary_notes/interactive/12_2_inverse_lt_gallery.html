@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inverse Laplace 4 Cases — Interactive (12주차 2교시)</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --panel-border: #e2e4e8;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --accent: #0066cc;
+    --grid: #d8d8d8;
+    --axis: #333;
+    --pole: #cc3344;
+    --jomega: #ff8800;
+    --signal: #0066cc;
+    --signal-fill: rgba(0, 102, 204, 0.16);
+    --envelope: #cc3344;
+    --c1: #0066cc;
+    --c2: #009966;
+    --c3: #cc8800;
+    --c4: #cc3344;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --panel-border: #2a2d35;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --accent: #4cc2ff;
+      --grid: #2c3038;
+      --axis: #c0c0c0;
+      --pole: #ff6b7a;
+      --jomega: #ffb14e;
+      --signal: #4cc2ff;
+      --signal-fill: rgba(76, 194, 255, 0.18);
+      --envelope: #ff6b7a;
+      --c1: #4cc2ff;
+      --c2: #2bd99a;
+      --c3: #ffb14e;
+      --c4: #ff6b7a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  h1 { font-size: 22px; margin: 0 0 6px 0; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .sub code { background: var(--panel); padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+
+  .gallery {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 880px) {
+    .gallery { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .card h3 {
+    font-size: 14px;
+    margin: 0 0 4px 0;
+    font-weight: 700;
+  }
+  .case-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 10.5px;
+    font-weight: 700;
+    margin-right: 6px;
+    color: white;
+  }
+  .case-tag.c1 { background: var(--c1); }
+  .case-tag.c2 { background: var(--c2); }
+  .case-tag.c3 { background: var(--c3); }
+  .case-tag.c4 { background: var(--c4); }
+  .formula {
+    font-family: "JetBrains Mono", "SF Mono", Consolas, monospace;
+    background: var(--bg);
+    padding: 8px;
+    border-radius: 5px;
+    font-size: 11.5px;
+    line-height: 1.6;
+    margin: 8px 0;
+    border: 1px solid var(--panel-border);
+  }
+  .control { margin: 8px 0; }
+  .control label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    margin-bottom: 2px;
+  }
+  .control label .val { color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .control input[type=range] { width: 100%; }
+  svg { display: block; width: 100%; height: auto; }
+  .axis-line { stroke: var(--axis); stroke-width: 1.2; }
+  .grid-line { stroke: var(--grid); stroke-width: 0.5; }
+  .axis-label { fill: var(--muted); font-size: 10px; font-family: inherit; }
+  .splane-label { fill: var(--muted); font-size: 9px; font-family: inherit; }
+  .jomega-line { stroke: var(--jomega); stroke-width: 1; stroke-dasharray: 3 2; }
+  .legend { display: flex; gap: 10px; font-size: 11px; color: var(--muted); margin-top: 4px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+  <h1>Inverse Laplace — 4 Cases Gallery</h1>
+  <div class="sub">출처: <code>12주차_2교시_정리노트.md</code> §5.2 + slides 6-1a p.14, p.34 (Four Useful Transform Pairs)</div>
+
+  <div class="gallery">
+
+    <!-- Case 1: Distinct Real -->
+    <div class="card">
+      <h3><span class="case-tag c1">Case 1</span>Distinct Real</h3>
+      <div class="formula">F(s) = K/(s+a)<br>↓ ℒ⁻¹<br>f(t) = K·e<sup>-at</sup>·u(t)</div>
+      <div class="control">
+        <label>a (실수 폴 위치 = −a) <span class="val" id="v1a">2.0</span></label>
+        <input type="range" id="c1a" min="-2" max="5" step="0.1" value="2.0">
+      </div>
+      <div class="control">
+        <label>K (계수) <span class="val" id="v1K">1.0</span></label>
+        <input type="range" id="c1K" min="-2" max="2" step="0.1" value="1.0">
+      </div>
+      <svg id="plot1" viewBox="0 0 320 240"></svg>
+      <div class="legend">
+        <span>s-plane (왼쪽) + f(t) (오른쪽)</span>
+      </div>
+    </div>
+
+    <!-- Case 2: Repeated Real -->
+    <div class="card">
+      <h3><span class="case-tag c2">Case 2</span>Repeated Real</h3>
+      <div class="formula">F(s) = K/(s+a)<sup>r</sup><br>↓ ℒ⁻¹<br>f(t) = K·t<sup>r-1</sup>·e<sup>-at</sup>/(r-1)!·u(t)</div>
+      <div class="control">
+        <label>a (실수 폴 = −a) <span class="val" id="v2a">1.5</span></label>
+        <input type="range" id="c2a" min="0.1" max="5" step="0.1" value="1.5">
+      </div>
+      <div class="control">
+        <label>r (다중도) <span class="val" id="v2r">3</span></label>
+        <input type="range" id="c2r" min="1" max="5" step="1" value="3">
+      </div>
+      <svg id="plot2" viewBox="0 0 320 240"></svg>
+      <div class="legend">
+        <span>다중도 ↑ ⇒ 초기 상승 ↑ + 감쇠 지연</span>
+      </div>
+    </div>
+
+    <!-- Case 3: Distinct Complex -->
+    <div class="card">
+      <h3><span class="case-tag c3">Case 3</span>Distinct Complex</h3>
+      <div class="formula">F(s) = K/(s+α−jβ) + K*/(s+α+jβ)<br>↓ ℒ⁻¹<br>f(t) = 2|K|·e<sup>-αt</sup>·cos(βt + θ)·u(t)</div>
+      <div class="control">
+        <label>α (감쇠율) <span class="val" id="v3a">0.5</span></label>
+        <input type="range" id="c3a" min="-1" max="3" step="0.05" value="0.5">
+      </div>
+      <div class="control">
+        <label>β (진동 주파수) <span class="val" id="v3b">4.0</span></label>
+        <input type="range" id="c3b" min="0.5" max="8" step="0.1" value="4.0">
+      </div>
+      <svg id="plot3" viewBox="0 0 320 240"></svg>
+      <div class="legend">
+        <span>conjugate 쌍 (s-plane 대칭) → 감쇠 진동 cos</span>
+      </div>
+    </div>
+
+    <!-- Case 4: Repeated Complex -->
+    <div class="card">
+      <h3><span class="case-tag c4">Case 4</span>Repeated Complex</h3>
+      <div class="formula">F(s) = K/(s+α−jβ)<sup>r</sup> + K*/(s+α+jβ)<sup>r</sup><br>↓ ℒ⁻¹<br>f(t) = 2|K|·t<sup>r-1</sup>·e<sup>-αt</sup>·cos(βt+θ)/(r-1)!·u(t)</div>
+      <div class="control">
+        <label>α (감쇠율) <span class="val" id="v4a">0.5</span></label>
+        <input type="range" id="c4a" min="0" max="3" step="0.05" value="0.5">
+      </div>
+      <div class="control">
+        <label>β (진동 주파수) <span class="val" id="v4b">3.0</span></label>
+        <input type="range" id="c4b" min="0.5" max="8" step="0.1" value="3.0">
+      </div>
+      <div class="control">
+        <label>r (다중도) <span class="val" id="v4r">2</span></label>
+        <input type="range" id="c4r" min="1" max="3" step="1" value="2">
+      </div>
+      <svg id="plot4" viewBox="0 0 320 240"></svg>
+      <div class="legend">
+        <span>중복 complex pair (이중 X) → t·cos 진동 패턴</span>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // Each card has 2 sub-plots: s-plane (left half) and f(t) (right half)
+    // viewBox 320 x 240 — split 130 (s-plane) + 190 (f(t))
+
+    function drawSplane(poles, W=130, H=240) {
+      // s-plane: σ in [-6, 4], jω in [-9, 9]
+      const sigMin = -6, sigMax = 4;
+      const wMin = -9, wMax = 9;
+      const xS = re => (re - sigMin) / (sigMax - sigMin) * (W - 20) + 18;
+      const yS = im => H/2 - im / (wMax) * (H/2 - 14);
+      const cx = xS(0);
+      const cy = yS(0);
+
+      let svg = "";
+
+      // Grid + axis
+      for (let s = -6; s <= 4; s += 2) {
+        svg += `<line class="grid-line" x1="${xS(s)}" y1="10" x2="${xS(s)}" y2="${H-12}"/>`;
+        if (s !== 0) svg += `<text class="splane-label" x="${xS(s)}" y="${H-2}" text-anchor="middle">${s}</text>`;
+      }
+      for (let w = -8; w <= 8; w += 4) {
+        svg += `<line class="grid-line" x1="14" y1="${yS(w)}" x2="${W}" y2="${yS(w)}"/>`;
+      }
+      svg += `<line class="jomega-line" x1="${cx}" y1="10" x2="${cx}" y2="${H-12}"/>`;
+      svg += `<line class="axis-line" x1="14" y1="${cy}" x2="${W}" y2="${cy}"/>`;
+      svg += `<text class="splane-label" x="${W-4}" y="${cy-4}" text-anchor="end">σ</text>`;
+      svg += `<text class="splane-label" x="${cx+3}" y="14" fill="var(--jomega)">jω</text>`;
+
+      // poles
+      const r = 5;
+      poles.forEach(p => {
+        const px = xS(p.re), py = yS(p.im);
+        svg += `<line x1="${px-r}" y1="${py-r}" x2="${px+r}" y2="${py+r}" stroke="var(--pole)" stroke-width="2"/>`;
+        svg += `<line x1="${px+r}" y1="${py-r}" x2="${px-r}" y2="${py+r}" stroke="var(--pole)" stroke-width="2"/>`;
+        if (p.mult && p.mult > 1) {
+          svg += `<text class="splane-label" x="${px+r+2}" y="${py-r}" fill="var(--pole)" style="font-weight:700;">${p.mult}×</text>`;
+        }
+      });
+
+      return { content: svg, viewBox: `0 0 ${W} ${H}` };
+    }
+
+    function drawTime(samples, W=190, H=240, xOffset=130) {
+      // t in [-0.5, 6], auto y range
+      const tMin = -0.5, tMax = 6;
+      let yMax = 0.1, yMin = -0.1;
+      samples.forEach(s => {
+        if (s.y > yMax) yMax = s.y;
+        if (s.y < yMin) yMin = s.y;
+      });
+      // Symmetric padding
+      const pad = (yMax - yMin) * 0.1;
+      yMax += pad;
+      yMin -= pad;
+
+      const xT = t => xOffset + (t - tMin) / (tMax - tMin) * (W - 16) + 8;
+      const yT = y => H - 16 - (y - yMin) / (yMax - yMin) * (H - 28);
+
+      let svg = "";
+
+      // Grid
+      for (let t = 0; t <= 6; t += 1) {
+        svg += `<line class="grid-line" x1="${xT(t)}" y1="6" x2="${xT(t)}" y2="${H-16}"/>`;
+        svg += `<text class="axis-label" x="${xT(t)}" y="${H-3}" text-anchor="middle">${t}</text>`;
+      }
+
+      // x axis
+      svg += `<line class="axis-line" x1="${xT(tMin)}" y1="${yT(0)}" x2="${xT(tMax)}" y2="${yT(0)}"/>`;
+      svg += `<line class="axis-line" x1="${xT(0)}" y1="6" x2="${xT(0)}" y2="${H-16}"/>`;
+      svg += `<text class="axis-label" x="${xT(tMax)+2}" y="${yT(0)-3}" fill="var(--muted)">t</text>`;
+      svg += `<text class="axis-label" x="${xT(0)+3}" y="10" fill="var(--muted)">f(t)</text>`;
+
+      // y zero line + scale
+      svg += `<text class="axis-label" x="${xT(tMin)-2}" y="${yT(yMax)+8}" text-anchor="end">${yMax.toFixed(2)}</text>`;
+      svg += `<text class="axis-label" x="${xT(tMin)-2}" y="${yT(yMin)-2}" text-anchor="end">${yMin.toFixed(2)}</text>`;
+
+      // Path
+      let path = "";
+      samples.forEach((s, i) => {
+        const xp = xT(s.t).toFixed(1);
+        const yp = yT(s.y).toFixed(1);
+        path += (i === 0 ? "M" : "L") + xp + " " + yp + " ";
+      });
+      svg += `<path d="${path}" stroke="var(--signal)" stroke-width="2" fill="none"/>`;
+
+      // Envelope (for complex cases) — separate samples optional
+      return { content: svg };
+    }
+
+    function renderCard(plotId, poles, fSampler) {
+      const samples = [];
+      for (let i = 0; i <= 240; i++) {
+        const t = -0.5 + i / 240 * 6.5;
+        const y = t >= 0 ? fSampler(t) : 0;
+        samples.push({ t, y });
+      }
+      const s = drawSplane(poles);
+      const tm = drawTime(samples);
+      document.getElementById(plotId).innerHTML = s.content + tm.content;
+    }
+
+    // ---- Case 1 ----
+    function render1() {
+      const a = parseFloat(document.getElementById("c1a").value);
+      const K = parseFloat(document.getElementById("c1K").value);
+      document.getElementById("v1a").textContent = a.toFixed(2);
+      document.getElementById("v1K").textContent = K.toFixed(2);
+      renderCard("plot1", [{ re: -a, im: 0 }], t => K * Math.exp(-a * t));
+    }
+    document.getElementById("c1a").addEventListener("input", render1);
+    document.getElementById("c1K").addEventListener("input", render1);
+
+    // ---- Case 2 ----
+    function render2() {
+      const a = parseFloat(document.getElementById("c2a").value);
+      const r = parseInt(document.getElementById("c2r").value);
+      document.getElementById("v2a").textContent = a.toFixed(2);
+      document.getElementById("v2r").textContent = r;
+      const factorial = (n) => n <= 1 ? 1 : n * factorial(n-1);
+      renderCard("plot2", [{ re: -a, im: 0, mult: r }],
+        t => Math.pow(t, r-1) * Math.exp(-a * t) / factorial(r-1));
+    }
+    document.getElementById("c2a").addEventListener("input", render2);
+    document.getElementById("c2r").addEventListener("input", render2);
+
+    // ---- Case 3 ----
+    function render3() {
+      const a = parseFloat(document.getElementById("c3a").value);
+      const b = parseFloat(document.getElementById("c3b").value);
+      document.getElementById("v3a").textContent = a.toFixed(2);
+      document.getElementById("v3b").textContent = b.toFixed(2);
+      renderCard("plot3",
+        [{ re: -a, im: b }, { re: -a, im: -b }],
+        t => Math.exp(-a * t) * Math.cos(b * t));
+    }
+    document.getElementById("c3a").addEventListener("input", render3);
+    document.getElementById("c3b").addEventListener("input", render3);
+
+    // ---- Case 4 ----
+    function render4() {
+      const a = parseFloat(document.getElementById("c4a").value);
+      const b = parseFloat(document.getElementById("c4b").value);
+      const r = parseInt(document.getElementById("c4r").value);
+      document.getElementById("v4a").textContent = a.toFixed(2);
+      document.getElementById("v4b").textContent = b.toFixed(2);
+      document.getElementById("v4r").textContent = r;
+      const factorial = (n) => n <= 1 ? 1 : n * factorial(n-1);
+      renderCard("plot4",
+        [{ re: -a, im: b, mult: r }, { re: -a, im: -b, mult: r }],
+        t => Math.pow(t, r-1) * Math.exp(-a * t) * Math.cos(b * t) / factorial(r-1));
+    }
+    document.getElementById("c4a").addEventListener("input", render4);
+    document.getElementById("c4b").addEventListener("input", render4);
+    document.getElementById("c4r").addEventListener("input", render4);
+
+    render1(); render2(); render3(); render4();
+  </script>
+</body>
+</html>

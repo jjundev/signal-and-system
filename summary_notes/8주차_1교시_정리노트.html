@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>푸리에 변환 정리노트 — 8주차 1교시</title>
+<link rel="stylesheet" href="./assets/katex/katex.min.css">
+<style>
+:root{
+  --bg:#f7f7f8; --panel:#ffffff; --text:#1a1a1a; --muted:#5f6368;
+  --border:#e3e3e6; --accent:#0b66c3; --quote-bar:#c9ccd1;
+  --code-bg:#f0f1f3; --table-head:#f0f2f5;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1115; --panel:#161922; --text:#e6e6e6; --muted:#9aa0a6;
+    --border:#2a2e38; --accent:#4cc2ff; --quote-bar:#3a3f4b;
+    --code-bg:#1c2029; --table-head:#1b1f29;
+  }
+}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  line-height:1.7; -webkit-text-size-adjust:100%;
+}
+.note{max-width:820px; margin:0 auto; padding:40px 24px 120px; scroll-padding-top:1em;}
+.note h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; border-bottom:2px solid var(--border); padding-bottom:.3em;}
+.note h2{font-size:1.4rem; margin:1.8em 0 .6em; border-bottom:1px solid var(--border); padding-bottom:.25em;}
+.note h3{font-size:1.15rem; margin:1.4em 0 .5em;}
+.note h4{font-size:1.02rem; margin:1.1em 0 .4em; color:var(--muted);}
+.note h2,.note h3,.note h4{scroll-margin-top:1em;}
+.note a{color:var(--accent); text-decoration:none;}
+.note a:hover{text-decoration:underline;}
+.note p{margin:.7em 0;}
+.note ul,.note ol{margin:.5em 0; padding-left:1.5em;}
+.note li{margin:.25em 0;}
+.note li input[type=checkbox]{margin-right:.5em; transform:translateY(1px);}
+.note blockquote{
+  margin:1em 0; padding:.5em 1em; border-left:4px solid var(--quote-bar);
+  background:var(--panel); border-radius:0 6px 6px 0;
+}
+.note blockquote p{margin:.3em 0;}
+.note code{background:var(--code-bg); padding:.12em .4em; border-radius:4px; font-size:.92em;
+  font-family:"Cascadia Code","Consolas","D2Coding",ui-monospace,monospace;}
+.note pre{background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow-x:auto;
+  border:1px solid var(--border); line-height:1.5;}
+.note pre code{background:none; padding:0; font-size:.88rem;}
+.note table{border-collapse:collapse; margin:1.1em 0; font-size:.95rem; display:block; overflow-x:auto;}
+.note th,.note td{border:1px solid var(--border); padding:.5em .7em; text-align:left; vertical-align:top;}
+.note th{background:var(--table-head); font-weight:600;}
+.note tr:nth-child(even) td{background:var(--panel);}
+.note hr{border:none; border-top:1px solid var(--border); margin:2em 0;}
+.note img{max-width:100%;}
+.katex-display{overflow-x:auto; overflow-y:hidden; padding:.3em 0;}
+.note .rh-footer{margin-top:60px; padding-top:16px; border-top:1px solid var(--border);
+  color:var(--muted); font-size:.82rem;}
+</style>
+</head>
+<body>
+<main class="note">
+<h1 id="푸리에-변환-정리노트--8주차-1교시">푸리에 변환 정리노트 — 8주차 1교시</h1>
+<blockquote>
+<p><strong>출처</strong>: 8주차 1교시 슬라이드 (<code>../8주차/강의노트/3-2 Fourier Transform.pdf</code>, p.1~23) + STT 전사본 (<code>../8주차/강의 STT/2026-1 신호및시스템8주차-1교시.txt</code>)
+직전 정리노트가 없어 §0·§(끝) 섹션 생략됨. (7주차 이전 STT 부재로 정리노트 미존재 — §6 fallback, 정상 동작)
+<strong>포커스</strong>: ★★★ "푸리에 시리즈의 주기 → ∞ 한계로부터 <strong>푸리에 변환</strong>을 유도"하고, 라인 스펙트럼이 연속 스펙트럼이 되는 과정을 통해 비주기 신호의 주파수 영역 표현을 정의.</p>
+</blockquote>
+<hr />
+<h2 id="1-강의-흐름-개관">1. 강의 흐름 개관</h2>
+<pre><code>[FS 복습]
+  주기 신호 → 하모닉 컴플렉스 익스포넨셜의 가중치 합 (라인 스펙트럼)
+        │
+        ▼
+[비주기 신호 (Aperiodic) 정의]
+  Strictly time-limited  /  Asymptotically time-limited
+  유한 에너지 → energy-type signal
+        │
+        ▼
+[Aperiodic ↔ Periodic 관계]
+  x(t) → 매 T초 반복 → x_T(t)  (Periodic)
+  T → ∞로 보내면 x_T(t) → x(t)  (다시 Aperiodic)
+        │
+        ▼
+[★★★ FT 유도]
+  X_k = (1/T) X(kω₀)   →   T → ∞   →   ω₀ = Δω → 0
+  → 라인 스펙트럼이 연속 스펙트럼이 됨
+        │
+        ▼
+[FT / IFT 정의]
+  X(ω) = ∫ x(t) e^{-jωt} dt     (Fourier Transform)
+  x(t) = (1/2π) ∫ X(ω) e^{jωt} dω  (Inverse FT)
+        │
+        ▼
+[Example 1] x(t) = e^{-at}u(t),  a &gt; 0
+  → X(ω) = 1/(a + jω)
+  → Magnitude / Phase 스펙트럼
+  → Hermitian symmetry (실수 신호)
+  → ★ a 변화 → 시간/주파수 폭 역수 관계
+</code></pre>
+<p>본 강의는 위 흐름의 <strong>FT 유도 → Ex 1 + 폭 역수 관계</strong>까지 진행. Ex 2 (rect → sinc)는 2교시.</p>
+<hr />
+<h2 id="2--푸리에-시리즈fs-복습">2. ★ 푸리에 시리즈(FS) 복습</h2>
+<h3 id="21-정의">2.1 정의</h3>
+<p>(가상적으로) 임의의 주기 신호는 <strong>하모닉컬리 관련(harmonically-related) 컴플렉스 익스포넨셜</strong>의 가중치 합으로 표현 가능 (슬라이드 p.4):</p>
+<p>$$\boxed{\;x(t) = \sum_{k=-\infty}^{\infty} X_k\,e^{jk\omega_0 t}\;}$$</p>
+<ul>
+<li>$\{e^{jk\omega_0 t}\}_{k=-\infty}^{\infty}$ — 펀더멘털 주파수 $\omega_0$의 <strong>정수배</strong> 주파수만 포함</li>
+<li>$X_k$ — Fourier Coefficients (복소수)</li>
+</ul>
+<h3 id="22-two-sided-line-spectrum">2.2 Two-Sided Line Spectrum</h3>
+<p>$$X_k = \frac{1}{T}\int_0^T x(t)\,e^{-jk\omega_0 t}dt = |X_k|\,e^{j\angle X_k}\;(\text{complex})$$</p>
+<p>$$x(t) = \sum_{k=-\infty}^{\infty}|X_k|\,e^{j(k\omega_0 t + \angle X_k)}$$</p>
+<ul>
+<li><strong>진폭 스펙트럼</strong> $|X_k|$ : 짝(even) 대칭</li>
+<li><strong>위상 스펙트럼</strong> $\angle X_k$ : 홀(odd) 대칭  ($k = 0$ 제외)</li>
+<li>라인 스펙트럼 — <strong>유한한 값은 $\omega_0$의 정수배 주파수에서만 존재</strong></li>
+</ul>
+<h3 id="23-푸리에-아이디어의-두-응용">2.3 푸리에 아이디어의 두 응용</h3>
+<ol>
+<li><strong>신호 분석</strong> — 주기 신호 안에 어떤 주파수 성분이 얼마만큼의 진폭·위상으로 포함되어 있는지 파악.</li>
+<li><strong>LTI 시스템 출력 계산</strong> — 주기 신호 입력 시 $H(\omega)$만 알면 미분방정식 안 풀고도 출력 즉시 계산 가능.</li>
+</ol>
+<blockquote>
+<p><strong>"이 푸리에 아이디어를 주기 신호가 아닌 비주기 신호에도 확장할 수 있는가? 답은 예, 그것이 바로 푸리에 변환입니다."</strong></p>
+</blockquote>
+<hr />
+<h2 id="3-비주기-신호aperiodic-signal--정의와-성질">3. 비주기 신호(Aperiodic Signal) — 정의와 성질</h2>
+<h3 id="31-두-가지-타입-슬라이드-p6">3.1 두 가지 타입 (슬라이드 p.6)</h3>
+<table>
+<thead>
+<tr>
+<th>타입</th>
+<th>정의</th>
+<th>예시</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Strictly time-limited</strong></td>
+<td>특정 시간 구간 안에서만 $x(t) \neq 0$, 나머지는 0</td>
+<td>$\Pi(t)$ (rectangular pulse)</td>
+</tr>
+<tr>
+<td><strong>Asymptotically time-limited</strong></td>
+<td>$t \to \pm\infty$에서 $x(t) \to 0$</td>
+<td>$e^{-|t|}$ (damped exponential)</td>
+</tr>
+</tbody>
+</table>
+<p>두 표현 모두 동일 의미 — <strong>Non-periodic signal = Aperiodic signal</strong>.</p>
+<h3 id="32-에너지--파워-분류-슬라이드-p7">3.2 에너지 / 파워 분류 (슬라이드 p.7)</h3>
+<p>비주기 신호는 다음을 만족:</p>
+<p>$$\int_{-\infty}^{\infty}|x(t)|^2 dt &lt; \infty\quad(\text{Finite Energy})$$</p>
+<p>$$P = \lim_{T\to\infty}\frac{1}{2T}\int_{-T}^{T}|x(t)|^2 dt \to 0\quad(\text{Zero Average Power})$$</p>
+<blockquote>
+<p>따라서 비주기 신호 = <strong>energy-type signal</strong>. (주기 신호는 power-type)</p>
+</blockquote>
+<hr />
+<h2 id="4-aperiodic--periodic의-양방향-관계-슬라이드-p8">4. Aperiodic ↔ Periodic의 양방향 관계 (슬라이드 p.8)</h2>
+<h3 id="41-aperiodic--periodic--반복repetition">4.1 Aperiodic → Periodic — 반복(repetition)</h3>
+<p>비주기 신호 $x(t)$를 <strong>매 $T$초마다 반복</strong>(repeat)하면 주기 신호:</p>
+<p>$$x_T(t) = \sum_{n=-\infty}^{\infty} x(t - nT)$$</p>
+<h3 id="42-periodic--aperiodic--주기">4.2 Periodic → Aperiodic — 주기 $T \to \infty$</h3>
+<p>거꾸로 주기 신호 $x_T(t)$의 주기 $T$를 무한대로 보내면, 인접 펄스 사이의 간격이 무한해져서:</p>
+<p>$$\lim_{T\to\infty} x_T(t) = x(t)$$</p>
+<blockquote>
+<p><strong>"비주기적 신호는 주기 신호에서 주기를 무한대로 보내면 얻어지는 신호다."</strong></p>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/8_1_aperiodic_periodic_dual.html">8_1_aperiodic_periodic_dual.html</a>
+rect 펄스 $x(t)$와 그것을 매 $T$초마다 반복한 주기 신호 $x_T(t)$를 나란히 표시. $T$ 슬라이더로 $T \to \infty$ 한계에서 $x_T(t) \to x(t)$가 되는 양방향 관계를 동시에 관찰.</p>
+</blockquote>
+<hr />
+<h2 id="5--푸리에-변환-유도">5. ★★★ 푸리에 변환 유도</h2>
+<h3 id="51-출발점--의-fs-표현-슬라이드-p9">5.1 출발점 — $x_T(t)$의 FS 표현 (슬라이드 p.9)</h3>
+<p>$$x_T(t) = \sum_{k=-\infty}^{\infty} X_k e^{jk\omega_0 t},\quad \omega_0 = \frac{2\pi}{T}$$</p>
+<p>$$X_k = \frac{1}{T}\int_{-T/2}^{T/2} x_T(t)\,e^{-jk\omega_0 t}dt$$</p>
+<h3 id="52-핵심-관찰">5.2 핵심 관찰</h3>
+<p><strong>$(-T/2, T/2)$ 구간 안에서 $x_T(t) = x(t)$</strong> (한 주기만 보면 비주기 신호와 같음). 그리고 $x(t)$는 그 구간 밖에서 0이므로 적분 구간을 $(-\infty, \infty)$로 확장해도 결과 동일:</p>
+<p>$$X_k = \frac{1}{T}\int_{-\infty}^{\infty} x(t)\,e^{-jk\omega_0 t}dt$$</p>
+<h3 id="53-정의-푸리에-변환">5.3 정의: 푸리에 변환 $X(\omega)$</h3>
+<p>$k\omega_0$ 대신 <strong>연속 변수 $\omega$</strong> 를 대입하여 새로운 함수를 정의:</p>
+<p>$$\boxed{\;X(\omega) \triangleq \int_{-\infty}^{\infty} x(t)\,e^{-j\omega t}dt\;}\quad\leftarrow\;\text{Fourier Transform}$$</p>
+<p>이로부터:</p>
+<p>$$X_k = \frac{1}{T}X(k\omega_0) = X(k\Delta\omega)\cdot\frac{\Delta\omega}{2\pi}\quad(\omega_0 \triangleq \Delta\omega)$$</p>
+<h3 id="54-한계---슬라이드-p10">5.4 한계 — $T \to \infty$ (슬라이드 p.10)</h3>
+<p>$T \to \infty \;\Rightarrow\; \omega_0 = \Delta\omega \to 0$. 위 식을 FS에 대입:</p>
+<p>$$x(t) = \lim_{T\to\infty}x_T(t) = \lim_{\Delta\omega\to 0}\frac{1}{2\pi}\sum_{k=-\infty}^{\infty}X(k\Delta\omega)\,e^{jk\Delta\omega\,t}\,\Delta\omega$$</p>
+<p>리만 합(Riemann sum)이 적분으로 수렴:</p>
+<ul>
+<li>$k\Delta\omega \to \omega$ (연속 변수)</li>
+<li>$\Delta\omega \to d\omega$</li>
+<li>$\sum \to \int$</li>
+</ul>
+<h3 id="55-결과--ift-정의">5.5 결과 — IFT 정의</h3>
+<p>$$\boxed{\;x(t) = \frac{1}{2\pi}\int_{-\infty}^{\infty}X(\omega)\,e^{j\omega t}d\omega\;}\quad\leftarrow\;\text{Inverse Fourier Transform}$$</p>
+<h3 id="56--핵심-의미">5.6 ★ 핵심 의미</h3>
+<ul>
+<li><strong>주기 신호</strong> ($T &lt; \infty$) → <strong>이산 라인 스펙트럼</strong> (Discrete Spectrum)</li>
+<li><strong>비주기 신호</strong> ($T \to \infty$) → <strong>연속 스펙트럼</strong> (Continuous Spectrum) — $\omega_0 = \Delta\omega \to 0$</li>
+</ul>
+<h3 id="57-시각화-예제--라인--연속-스펙트럼-슬라이드-p1112">5.7 시각화 예제 — 라인 → 연속 스펙트럼 (슬라이드 p.11~12)</h3>
+<p>$T_1$ 고정한 사각 펄스를 매 $T$초 반복. 그 FS 계수에 $T$를 곱한 양:</p>
+<p>$$TX_k = 2T_1\cdot\frac{\sin(2\pi k f_0 T_1)}{2\pi k f_0 T_1}\;=\;2T_1\,\text{sinc}(2k f_0 T_1)$$</p>
+<p>$T_1$ 고정한 채 $T$를 키워가면:</p>
+<table>
+<thead>
+<tr>
+<th>$T$</th>
+<th>$f_0 = 1/T$</th>
+<th>관찰</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$4T_1$</td>
+<td>$1/(4T_1)$</td>
+<td>라인 간격 넓음 — 듬성한 라인</td>
+</tr>
+<tr>
+<td>$8T_1$</td>
+<td>$1/(8T_1)$</td>
+<td>라인 간격 절반 — 조밀</td>
+</tr>
+<tr>
+<td>$16T_1$</td>
+<td>$1/(16T_1)$</td>
+<td>더 조밀</td>
+</tr>
+<tr>
+<td>$\infty$</td>
+<td>$0$</td>
+<td><strong>연속 스펙트럼</strong> — sinc envelope 그 자체</td>
+</tr>
+</tbody>
+</table>
+<p>★ <strong>결론</strong>: $TX_k$의 <strong>포락선(envelope)</strong> $2T_1\,\text{sinc}(2fT_1)$가 곧 비주기 사각 펄스의 푸리에 변환 $X(f) = T_1 \cdot \text{sinc}$ 형태.</p>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/8_1_periodic_to_aperiodic.html">8_1_periodic_to_aperiodic.html</a>
+펄스폭 $T_1$ 고정, 주기 $T$ 슬라이더로 $4T_1 \to \infty$ 변화. 라인 스펙트럼 $TX_k$가 sinc envelope에 점점 조밀하게 차오르다 연속 스펙트럼이 되는 과정을 관찰.</p>
+</blockquote>
+<hr />
+<h2 id="6--푸리에-변환-vs-푸리에-시리즈">6. ★ 푸리에 변환 vs 푸리에 시리즈</h2>
+<h3 id="61-표-비교-슬라이드-p16">6.1 표 비교 (슬라이드 p.16)</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Synthesis (합성)</th>
+<th>Analysis (분석)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>FS</strong> (Periodic)</td>
+<td>$x(t) = \sum X_k e^{jk\omega_0 t}$</td>
+<td>$X_k = \dfrac{1}{T}\int_{t_0}^{t_0+T} x(t)e^{-jk\omega_0 t}dt$</td>
+</tr>
+<tr>
+<td><strong>FT</strong> (Aperiodic)</td>
+<td>$x(t) = \dfrac{1}{2\pi}\int X(\omega)e^{j\omega t}d\omega$</td>
+<td>$X(\omega) = \int_{-\infty}^{\infty} x(t)e^{-j\omega t}dt$</td>
+</tr>
+</tbody>
+</table>
+<h3 id="62--역할-매핑-슬라이드-p15">6.2 ★ 역할 매핑 (슬라이드 p.15)</h3>
+<table>
+<thead>
+<tr>
+<th>FS 요소</th>
+<th>↔</th>
+<th>FT 요소</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$e^{jk\omega_0 t}$ (하모닉)</td>
+<td>↔</td>
+<td>$e^{j\omega t}$ (연속 주파수)</td>
+</tr>
+<tr>
+<td>$X_k$ (이산 계수)</td>
+<td>↔</td>
+<td>$X(\omega)$ (연속 함수)</td>
+</tr>
+<tr>
+<td>$\sum_k$ (이산 합)</td>
+<td>↔</td>
+<td>$\int d\omega$ (적분, $1/2\pi$ 곱)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="63-존재-조건-슬라이드-p15">6.3 존재 조건 (슬라이드 p.15)</h3>
+<p>$$\int_{-\infty}^{\infty}|x(t)|dt &lt; \infty\quad\text{(Absolute Integrability)}$$</p>
+<p>또는</p>
+<p>$$\int_{-\infty}^{\infty}|x(t)|^2 dt &lt; \infty\quad\text{(Square Integrability)}$$</p>
+<p>둘 중 하나 만족하면 FT 적분이 수렴.</p>
+<hr />
+<h2 id="7--ft의-두-가지-부르는-법-슬라이드-p13-17">7. ★ FT의 두 가지 부르는 법 (슬라이드 p.13, 17)</h2>
+<table>
+<thead>
+<tr>
+<th>관점</th>
+<th>$X(\omega)$</th>
+<th>$x(t)$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>연산 중심</strong> (operation-oriented)</td>
+<td>"$x(t)$의 푸리에 변환"</td>
+<td>"$X(\omega)$의 역 푸리에 변환"</td>
+</tr>
+<tr>
+<td><strong>물리적 의미</strong> (physical aspect)</td>
+<td>"$x(t)$의 <strong>스펙트럼</strong>"</td>
+<td>"$X(\omega)$의 <strong>신호</strong>"</td>
+</tr>
+</tbody>
+</table>
+<h3 id="71--현상-vs-원인-슬라이드-p17">7.1 ★ 현상 vs 원인 (슬라이드 p.17)</h3>
+<pre><code>  시간 도메인 x(t)            주파수 도메인 X(f)
+  [현상 (Phenomenon)]   ⟺   [근원 (Origin)]
+  눈/도구로 관측 가능       분석을 통해서만 도달
+</code></pre>
+<blockquote>
+<p><strong>"공학 문제의 대부분은 현상을 일으키는 원인이 무엇인지 찾는 것입니다. 신호가 발생하면 그 발생 원인이 무엇이냐 — 그것을 찾는 것이 신호 및 시스템의 기본 작업입니다."</strong></p>
+</blockquote>
+<h3 id="72-one-to-one-correspondence">7.2 One-to-One Correspondence</h3>
+<ul>
+<li>$x(t) \to X(f)$는 유일하게 결정.</li>
+<li>$X(f) \to x(t)$도 유일하게 결정.</li>
+<li>즉 $x_1(t) = x_2(t) \;\Leftrightarrow\; X_1(f) = X_2(f)$.</li>
+</ul>
+<hr />
+<h2 id="8--example-1--슬라이드-p2023">8. ★ Example 1: $x(t) = e^{-at}u(t),\ a &gt; 0$ (슬라이드 p.20~23)</h2>
+<h3 id="81-ft-계산">8.1 FT 계산</h3>
+<p>$$X(\omega) = \int_{-\infty}^{\infty} e^{-at}u(t)\,e^{-j\omega t}dt = \int_0^{\infty} e^{-(a+j\omega)t}dt$$</p>
+<p>$$= \left[-\frac{e^{-(a+j\omega)t}}{a+j\omega}\right]_0^{\infty} = -\frac{e^{-(a+j\omega)\infty}}{a+j\omega} + \frac{1}{a+j\omega}$$</p>
+<h3 id="82--이-필수인-이유">8.2 ★ $a &gt; 0$이 필수인 이유</h3>
+<p>$e^{-(a+j\omega)\infty}$의 두 인자:
+- $|e^{-j\omega\infty}| = 1$이지만 <strong>하나의 값으로 수렴하지 않음</strong> (계속 회전)
+- $e^{-a\infty}$ — $a &gt; 0$일 때만 0으로 수렴</p>
+<p>따라서 두 인자의 곱이 0이 되려면 <strong>반드시 $a &gt; 0$</strong> — 이것이 FT 존재 조건.</p>
+<p>$$\boxed{\;X(\omega) = \frac{1}{a + j\omega},\quad a &gt; 0\;}$$</p>
+<h3 id="83-magnitude--phase-스펙트럼">8.3 Magnitude / Phase 스펙트럼</h3>
+<p>$X(\omega)$는 복소수이므로 오일러 폼으로 분해:</p>
+<p>$$X(\omega) = \frac{1}{\sqrt{a^2 + \omega^2}}\cdot e^{j(-\tan^{-1}(\omega/a))} = |X(\omega)|\,e^{j\theta(\omega)}$$</p>
+<h4 id="magnitude-진폭-스펙트럼">Magnitude (진폭) 스펙트럼</h4>
+<p>$$\boxed{\;|X(\omega)| = \frac{1}{\sqrt{a^2 + \omega^2}}\;}$$</p>
+<ul>
+<li>$\omega = 0$에서 최대 $1/a$, $|\omega| \to \infty$에서 0으로 감소.</li>
+<li><strong>짝(even) 대칭</strong> — $|X(-\omega)| = |X(\omega)|$.</li>
+</ul>
+<h4 id="phase-스펙트럼-슬라이드-p21">Phase 스펙트럼 (슬라이드 p.21)</h4>
+<blockquote>
+<p><strong>슬라이드 원문</strong>:</p>
+<p>$$\theta(\omega) = -\tan^{-1}\!\left(\frac{\omega}{a}\right)$$</p>
+<p>출처: 슬라이드 p.21, p.22
+<strong>$a &gt; 0$이므로 사분면 보정 (±π) 불필요</strong> — 분모 $a$가 양수라 $\tan^{-1}$ 인자 부호만 보면 됨.</p>
+</blockquote>
+<h5 id="풀어-쓴-형태-claudemd-표준-piecewise--양수성-검증">풀어 쓴 형태 (CLAUDE.md 표준 piecewise + 양수성 검증)</h5>
+<p>분모 $a$가 항상 양수이므로 단일 식으로 충분하지만, $\omega$ 부호에 따라 $\tan^{-1}$ 인자가 음수가 될 수 있어 <strong>인자 양수화</strong>를 적용:</p>
+<pre><code>            ⎧   tan⁻¹( −ω/a )    ,    ω &lt;  0     ← 인자 −ω/a &gt; 0
+∠X(ω) =   ⎨  0                  ,    ω =  0
+            ⎩  −tan⁻¹( ω/a )     ,    ω &gt;  0     ← 인자  ω/a &gt; 0
+</code></pre>
+<p><strong>양수성 검증 표</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>구간</th>
+<th>식</th>
+<th>tan⁻¹ 인자</th>
+<th>인자 부호</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$\omega &lt; 0$</td>
+<td>$\tan^{-1}(-\omega/a)$</td>
+<td>$-\omega/a$</td>
+<td>$&gt; 0$ ✓ ($-\omega &gt; 0$, $a &gt; 0$)</td>
+</tr>
+<tr>
+<td>$\omega = 0$</td>
+<td>$0$</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>$\omega &gt; 0$</td>
+<td>$-\tan^{-1}(\omega/a)$</td>
+<td>$\omega/a$</td>
+<td>$&gt; 0$ ✓ ($\omega &gt; 0$, $a &gt; 0$)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>점근 거동 확인</strong>:
+- $\omega \to +\infty$: $\theta(\omega) \to -\pi/2$ ✓
+- $\omega \to -\infty$: $\theta(\omega) \to +\pi/2$ ✓
+- $\omega \to 0^\pm$: $\theta(\omega) \to 0$ (연속) ✓</p>
+<p>→ <strong>홀(odd) 대칭</strong> $\theta(-\omega) = -\theta(\omega)$ 만족.</p>
+<h3 id="84--hermitian-symmetry-실수-신호의-일반-성질-슬라이드-p22">8.4 ★ Hermitian Symmetry (실수 신호의 일반 성질) (슬라이드 p.22)</h3>
+<p>$x(t)$가 <strong>실수</strong>이면:</p>
+<p>$$\boxed{\;X(-\omega) = X^*(\omega)\;}$$</p>
+<p>따라서:
+- $|X(\omega)| = |X(-\omega)|$ — <strong>짝 대칭</strong>
+- $\theta(\omega) = -\theta(-\omega)$ — <strong>홀 대칭</strong></p>
+<p>이를 <strong>Hermitian Symmetric</strong>이라 함. (FS의 대칭성과 정확히 같은 원리)</p>
+<h3 id="85--의-영향--시간주파수-폭-역수-관계-슬라이드-p23">8.5 ★ $a$의 영향 — 시간/주파수 폭 역수 관계 (슬라이드 p.23)</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>$a = 1$</th>
+<th>$a = 2$</th>
+<th>비교</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>시간 영역 폭 (0.2까지 감쇠)</td>
+<td>약 2초</td>
+<td>약 1초</td>
+<td>$a$ 2배 → 폭 1/2배</td>
+</tr>
+<tr>
+<td>$a\cdot|X(\omega)|$ 폭 (대역폭, hw point)</td>
+<td>약 $\pi$ rad/s</td>
+<td>약 $2\pi$ rad/s</td>
+<td>$a$ 2배 → 폭 2배</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>"타임 도메인의 폭과 프리퀀시 도메인의 폭은 정확하게 역수 관계를 가지고 나타납니다. $f$와 $T$가 역수 관계인 것과 같이."</strong></p>
+</blockquote>
+<h4 id="-핵심-원리">★★★ 핵심 원리</h4>
+<p>$$\boxed{\;\text{시간 영역 폭}\;\downarrow\;\Longleftrightarrow\;\text{주파수 영역 폭(대역폭)}\;\uparrow\;}$$</p>
+<p>이 원리는 8주차 2교시의 <strong>rect ↔ sinc</strong> ($T$ 폭 ↔ $1/T$ 폭) 및 9주차의 <strong>scaling property</strong>의 기초가 된다.</p>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/8_1_exp_decay_ft.html">8_1_exp_decay_ft.html</a>
+$a$ 슬라이더(0.5~5)로 $e^{-at}u(t)$와 그 FT $1/(a+j\omega)$의 magnitude/phase를 시간/주파수 동시 표시. 시간 영역 감쇠가 빨라질수록 주파수 영역 대역폭이 어떻게 커지는지 관찰.</p>
+</blockquote>
+<hr />
+<h2 id="끝-2-한-페이지-요약">(끝-2). 한 페이지 요약</h2>
+<pre><code>[FS: Periodic Signal]
+  x(t) = Σ X_k e^{jkω₀t}    ← 라인 스펙트럼 (X_k @ kω₀만)
+        │
+        ▼
+[Aperiodic Signal 정의]
+  Strictly time-limited (예: Π(t))  /  Asymptotic (예: e^{−|t|})
+  Finite Energy, Zero Average Power → energy-type
+        │
+        ▼
+[Aperiodic ↔ Periodic 양방향]
+  x_T(t) = repeat x(t) every T
+  T → ∞  ⇒  x_T(t) → x(t)
+        │
+        ▼
+[FT 유도]
+  X_k = (1/T) X(kω₀),   T → ∞ ⇒ ω₀ = Δω → 0
+  → Σ → ∫,   라인 → 연속 스펙트럼
+        │
+        ▼
+[FT / IFT 정의]
+  X(ω) = ∫ x(t) e^{−jωt} dt        ← Analysis (Spectrum)
+  x(t) = (1/2π) ∫ X(ω) e^{jωt} dω   ← Synthesis (Signal)
+        │
+        ▼
+[x(t) ↔ X(ω): One-to-One]
+  현상 (Phenomenon)  ↔  근원 (Origin)
+        │
+        ▼
+[Ex 1] x(t) = e^{−at}u(t),  a &gt; 0
+  X(ω) = 1/(a + jω)
+  |X(ω)| = 1/√(a² + ω²),  ∠X(ω) = −tan⁻¹(ω/a)
+        │
+        ▼
+[★ Hermitian Symmetric (실수 신호)]
+  X(−ω) = X*(ω),  |X| even,  ∠X odd
+        │
+        ▼
+[★★★ 시간 폭 ↕  ⇄  주파수 폭 ↕  (역수 관계)]
+  → 2교시의 rect ↔ sinc 예제로 직접 연결
+</code></pre>
+<hr />
+<h2 id="끝-1-시험퀴즈-포인트-체크리스트">(끝-1). 시험·퀴즈 포인트 체크리스트</h2>
+<ul>
+<li><input type="checkbox" disabled> <strong>FT 정의식</strong> $X(\omega) = \int_{-\infty}^{\infty} x(t)e^{-j\omega t}dt$와 <strong>IFT 정의식</strong> $x(t) = \frac{1}{2\pi}\int X(\omega)e^{j\omega t}d\omega$를 외워서 쓸 수 있다.</li>
+<li><input type="checkbox" disabled> FS에서 FT가 어떻게 유도되는지 — $T \to \infty$, $X_k = X(k\omega_0)/T$, 리만 합 → 적분 — 핵심 단계를 설명할 수 있다.</li>
+<li><input type="checkbox" disabled> 비주기 신호의 두 타입 (strictly time-limited / asymptotically time-limited)을 그림과 함께 예시할 수 있다.</li>
+<li><input type="checkbox" disabled> 비주기 신호가 <strong>finite energy + zero average power → energy-type</strong>임을 설명할 수 있다.</li>
+<li><input type="checkbox" disabled> $x_T(t)$의 라인 스펙트럼이 $T \to \infty$에서 어떻게 sinc envelope를 갖는 연속 스펙트럼으로 수렴하는지 — $TX_k$의 의미와 함께 — 설명할 수 있다.</li>
+<li><input type="checkbox" disabled> $x(t) = e^{-at}u(t)$ ($a &gt; 0$)의 FT를 정의식에서 직접 계산하여 $X(\omega) = 1/(a + j\omega)$를 유도할 수 있다.</li>
+<li><input type="checkbox" disabled> 위 FT의 magnitude $1/\sqrt{a^2+\omega^2}$, phase $-\tan^{-1}(\omega/a)$를 분리하여 그릴 수 있다.</li>
+<li><input type="checkbox" disabled> $a &gt; 0$ 조건이 왜 FT 존재에 필수인지 ($e^{-a\infty}$가 0으로 수렴해야 함) 설명할 수 있다.</li>
+<li><input type="checkbox" disabled> <strong>Hermitian symmetry</strong> $X(-\omega) = X^*(\omega)$가 실수 신호에서 항상 성립함을 보이고, magnitude 짝/phase 홀 대칭을 도출할 수 있다.</li>
+<li><input type="checkbox" disabled> 시간 영역 폭과 주파수 영역 폭의 <strong>역수 관계</strong>를 $a = 1$ vs $a = 2$ 비교로 구체 수치와 함께 설명할 수 있다.</li>
+<li><input type="checkbox" disabled> FT 존재 조건 — Absolute Integrability $\int|x|dt &lt; \infty$ 또는 Square Integrability $\int|x|^2 dt &lt; \infty$ — 를 쓸 수 있다.</li>
+<li><input type="checkbox" disabled> "현상(시간 도메인) ↔ 근원(주파수 도메인)"이라는 공학적 사고법을 한 문장으로 설명할 수 있다.</li>
+</ul>
+<div class="rh-footer">자동 생성 읽기 뷰 — 정본: <code>8주차_1교시_정리노트.md</code> · KaTeX 수식 렌더 · 다크/라이트 자동</div>
+</main>
+<script defer src="./assets/katex/katex.min.js"></script>
+<script defer src="./assets/katex/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,strict:false});"></script>
+</body>
+</html>

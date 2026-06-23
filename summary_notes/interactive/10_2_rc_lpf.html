@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RC 저역통과 필터의 주파수 응답 — Interactive</title>
+<style>
+  :root {
+    --bg: #fafafa; --panel: #ffffff; --text: #1a1a1a;
+    --muted: #6a6a6a; --accent: #0066cc; --border: #e3e3e8;
+    --mag: #d63b3b; --phase: #1565c0;
+    --marker-lo: #2e7d32; --marker-hi: #ef6c00;
+    --grid: #d8d8de; --axis: #333;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115; --panel: #181b22; --text: #e6e6e6;
+      --muted: #9aa0a6; --accent: #4cc2ff; --border: #2a2e38;
+      --mag: #ff7676; --phase: #66b2ff;
+      --marker-lo: #7bd389; --marker-hi: #ffb86b;
+      --grid: #2a2e38; --axis: #9aa0a6;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    background: var(--bg); color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.55;
+  }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 18px; }
+  code { background: var(--border); padding: 1px 6px; border-radius: 3px; font-size: 0.85em; }
+  .layout {
+    display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px;
+  }
+  @media (max-width: 880px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 18px;
+  }
+  .ctrl { margin: 12px 0 4px; }
+  .ctrl label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+  .ctrl input[type=range] { width: 100%; }
+  .val { color: var(--accent); font-weight: 600; }
+  .card {
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 10px 12px; margin-top: 10px; font-size: 0.9rem;
+  }
+  .card .label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.5px; }
+  .card .v { font-size: 1.1rem; font-weight: 600; margin-top: 2px; }
+  .row { display: flex; gap: 10px; }
+  .row > .card { flex: 1; }
+  .legend { font-size: 0.8rem; margin-top: 6px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i {
+    width: 12px; height: 3px; display: inline-block; border-radius: 2px;
+  }
+  svg { width: 100%; height: auto; display: block; }
+  .axis { stroke: var(--axis); stroke-width: 1; fill: none; }
+  .grid { stroke: var(--grid); stroke-width: 0.5; fill: none; }
+  .mag-line { stroke: var(--mag); stroke-width: 2; fill: none; }
+  .phase-line { stroke: var(--phase); stroke-width: 2; fill: none; }
+  .marker-lo { fill: var(--marker-lo); }
+  .marker-hi { fill: var(--marker-hi); }
+  .marker-line-lo { stroke: var(--marker-lo); stroke-width: 1; stroke-dasharray: 3,3; }
+  .marker-line-hi { stroke: var(--marker-hi); stroke-width: 1; stroke-dasharray: 3,3; }
+  .lbl { fill: var(--muted); font-size: 11px; }
+  .ttl { fill: var(--text); font-size: 13px; font-weight: 600; }
+</style>
+</head>
+<body>
+  <h1>RC 저역통과 필터의 주파수 응답</h1>
+  <div class="sub">
+    출처: <code>10주차_2교시_정리노트.md</code> §3.4 · 슬라이드 4-1 p.21
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <div id="plot-area"></div>
+      <div class="legend">
+        <span><i style="background:var(--mag)"></i>|H(ω)|</span>
+        <span><i style="background:var(--phase)"></i>∠H(ω) (°)</span>
+        <span><i style="background:var(--marker-lo)"></i>ω = 100</span>
+        <span><i style="background:var(--marker-hi)"></i>ω = 3000</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ctrl">
+        <label>RC 값 (s): <span class="val" id="rc-val">0.001</span></label>
+        <input type="range" id="rc-slider" min="-4" max="-1" step="0.05" value="-3">
+        <div style="font-size:0.75rem;color:var(--muted);margin-top:4px">
+          로그 스케일 — 10⁻⁴ ~ 10⁻¹ s
+        </div>
+      </div>
+
+      <div style="margin-top:18px; font-size:0.85rem; line-height:1.6">
+        <strong>핵심 식</strong><br>
+        H(ω) = 1 / (1 + jωRC)<br>
+        |H(ω)| = 1 / √(1 + (ωRC)²)<br>
+        ∠H(ω) = −tan⁻¹(ωRC)
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <div class="label">컷오프 주파수 ω_c = 1/RC</div>
+        <div class="v" id="wc-val">— rad/s</div>
+      </div>
+
+      <div class="row" style="margin-top:10px">
+        <div class="card">
+          <div class="label" style="color:var(--marker-lo)">ω = 100</div>
+          <div class="v" id="h100-mag">|H| = —</div>
+          <div style="font-size:0.85rem" id="h100-ph">∠H = —</div>
+        </div>
+        <div class="card">
+          <div class="label" style="color:var(--marker-hi)">ω = 3000</div>
+          <div class="v" id="h3000-mag">|H| = —</div>
+          <div style="font-size:0.85rem" id="h3000-ph">∠H = —</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:10px; background:transparent">
+        <div class="label">출력 y(t) = 0.995cos(100t−5.7°) + 0.316cos(3000t−71.6°) (RC=0.001)</div>
+        <div class="v" id="output-eq" style="font-size:0.85rem; word-break:break-all">—</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const W = 600, H = 360;
+  const padL = 50, padR = 20, padT = 30, padB = 40;
+  const plotW = W - padL - padR;
+  const halfH = (H - padT - padB) / 2;
+  const magY0 = padT, magY1 = padT + halfH;
+  const phY0  = padT + halfH + 10, phY1 = phY0 + halfH - 10;
+  const NS = "http://www.w3.org/2000/svg";
+
+  // ω axis: linear, 0 ~ 5000
+  const wMin = 0, wMax = 5000;
+  function xMap(w){ return padL + (w-wMin)/(wMax-wMin)*plotW; }
+  // |H|: 0 ~ 1.05
+  function magMap(m){ return magY1 - m/1.05 * (magY1 - magY0); }
+  // ∠H: -90° ~ +5°
+  function phMap(p){ return phY1 - (p - (-90))/(5-(-90)) * (phY1 - phY0); }
+
+  const svgRoot = document.createElementNS(NS, "svg");
+  svgRoot.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svgRoot.setAttribute("preserveAspectRatio","xMidYMid meet");
+
+  // Grid + axes
+  function addG(parent, attrs){
+    const e = document.createElementNS(NS, "g");
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    parent.appendChild(e);
+    return e;
+  }
+  function addE(parent, tag, attrs, text){
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    parent.appendChild(e);
+    return e;
+  }
+  // Magnitude grid
+  for (let i=0;i<=5;i++){
+    const w = wMin + (wMax-wMin)*i/5;
+    addE(svgRoot, "line", {x1:xMap(w),y1:magY0,x2:xMap(w),y2:magY1,class:"grid"});
+    addE(svgRoot, "line", {x1:xMap(w),y1:phY0,x2:xMap(w),y2:phY1,class:"grid"});
+    addE(svgRoot, "text", {x:xMap(w),y:H-padB+18,class:"lbl","text-anchor":"middle"}, w.toFixed(0));
+  }
+  addE(svgRoot, "text", {x:W/2, y:H-5, class:"lbl","text-anchor":"middle"}, "ω (rad/s)");
+
+  // Magnitude axis
+  for (let v=0;v<=1;v+=0.25){
+    addE(svgRoot,"line",{x1:padL,y1:magMap(v),x2:W-padR,y2:magMap(v),class:"grid"});
+    addE(svgRoot,"text",{x:padL-6,y:magMap(v)+3,class:"lbl","text-anchor":"end"},v.toFixed(2));
+  }
+  addE(svgRoot,"text",{x:padL,y:magY0-8,class:"ttl"},"|H(ω)|");
+
+  // Phase axis
+  [-90,-60,-30,0].forEach(v=>{
+    addE(svgRoot,"line",{x1:padL,y1:phMap(v),x2:W-padR,y2:phMap(v),class:"grid"});
+    addE(svgRoot,"text",{x:padL-6,y:phMap(v)+3,class:"lbl","text-anchor":"end"},v+"°");
+  });
+  addE(svgRoot,"text",{x:padL,y:phY0-8,class:"ttl"},"∠H(ω)");
+
+  // Box
+  addE(svgRoot,"rect",{x:padL,y:magY0,width:plotW,height:halfH,class:"axis"});
+  addE(svgRoot,"rect",{x:padL,y:phY0,width:plotW,height:halfH-10,class:"axis"});
+
+  // Curves
+  const magPath = addE(svgRoot,"path",{class:"mag-line",d:""});
+  const phPath  = addE(svgRoot,"path",{class:"phase-line",d:""});
+
+  // Markers
+  const mLoLine = addE(svgRoot,"line",{class:"marker-line-lo",x1:xMap(100),y1:magY0,x2:xMap(100),y2:phY1});
+  const mHiLine = addE(svgRoot,"line",{class:"marker-line-hi",x1:xMap(3000),y1:magY0,x2:xMap(3000),y2:phY1});
+  const mLoMagDot = addE(svgRoot,"circle",{class:"marker-lo",r:4,cx:xMap(100),cy:0});
+  const mLoPhDot  = addE(svgRoot,"circle",{class:"marker-lo",r:4,cx:xMap(100),cy:0});
+  const mHiMagDot = addE(svgRoot,"circle",{class:"marker-hi",r:4,cx:xMap(3000),cy:0});
+  const mHiPhDot  = addE(svgRoot,"circle",{class:"marker-hi",r:4,cx:xMap(3000),cy:0});
+
+  // 100 / 3000 labels
+  addE(svgRoot,"text",{x:xMap(100)+4,y:phY1-4,class:"lbl",fill:"var(--marker-lo)"},"100");
+  addE(svgRoot,"text",{x:xMap(3000)+4,y:phY1-4,class:"lbl",fill:"var(--marker-hi)"},"3000");
+
+  document.getElementById("plot-area").appendChild(svgRoot);
+
+  function H_mag(w, RC){ return 1/Math.sqrt(1+(w*RC)*(w*RC)); }
+  function H_phase_deg(w, RC){ return -Math.atan(w*RC) * 180/Math.PI; }
+
+  function redraw(){
+    const slider = document.getElementById("rc-slider");
+    const logRC = parseFloat(slider.value);
+    const RC = Math.pow(10, logRC);
+    document.getElementById("rc-val").textContent = RC.toExponential(3).replace("e","×10^");
+    const wc = 1/RC;
+    document.getElementById("wc-val").textContent = wc.toFixed(1) + " rad/s";
+
+    // Build paths
+    let magD = "", phD = "";
+    const N = 300;
+    for (let i=0;i<=N;i++){
+      const w = wMin + (wMax-wMin)*i/N;
+      const m = H_mag(w, RC);
+      const p = H_phase_deg(w, RC);
+      const x = xMap(w);
+      const ym = magMap(m);
+      const yp = phMap(Math.max(-90, p));
+      magD += (i?"L":"M") + x.toFixed(1) + " " + ym.toFixed(1);
+      phD  += (i?"L":"M") + x.toFixed(1) + " " + yp.toFixed(1);
+    }
+    magPath.setAttribute("d", magD);
+    phPath.setAttribute("d", phD);
+
+    const m100 = H_mag(100, RC), p100 = H_phase_deg(100, RC);
+    const m3000 = H_mag(3000, RC), p3000 = H_phase_deg(3000, RC);
+    mLoMagDot.setAttribute("cy", magMap(m100));
+    mLoPhDot.setAttribute("cy", phMap(Math.max(-90,p100)));
+    mHiMagDot.setAttribute("cy", magMap(m3000));
+    mHiPhDot.setAttribute("cy", phMap(Math.max(-90,p3000)));
+
+    document.getElementById("h100-mag").textContent = "|H| = " + m100.toFixed(3);
+    document.getElementById("h100-ph").textContent  = "∠H = " + p100.toFixed(1) + "°";
+    document.getElementById("h3000-mag").textContent= "|H| = " + m3000.toFixed(3);
+    document.getElementById("h3000-ph").textContent = "∠H = " + p3000.toFixed(1) + "°";
+
+    const eq = `y(t) = ${m100.toFixed(3)}·cos(100t${p100>=0?"+":""}${p100.toFixed(1)}°) + ${m3000.toFixed(3)}·cos(3000t${p3000>=0?"+":""}${p3000.toFixed(1)}°)`;
+    document.getElementById("output-eq").textContent = eq;
+  }
+
+  document.getElementById("rc-slider").addEventListener("input", redraw);
+  redraw();
+})();
+</script>
+</body>
+</html>

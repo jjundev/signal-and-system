@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>샘플링 스펙트럼 + Aliasing — Interactive</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --accent: #0066cc;
+    --grid: #e0e0e0;
+    --axis: #333333;
+    --signal: #d93b3b;
+    --copy: #3b8fd9;
+    --copy-edge: #1f5a8a;
+    --lpf: rgba(0, 200, 100, 0.18);
+    --lpf-edge: #00a050;
+    --overlap: rgba(217, 59, 59, 0.35);
+    --warn-bg: #fff3cd;
+    --warn-text: #856404;
+    --ok-bg: #d4edda;
+    --ok-text: #155724;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --accent: #4cc2ff;
+      --grid: #2a2f38;
+      --axis: #b0b0b0;
+      --signal: #ff7070;
+      --copy: #6cb2ff;
+      --copy-edge: #98c7f5;
+      --lpf: rgba(80, 220, 140, 0.18);
+      --lpf-edge: #50dc8c;
+      --overlap: rgba(255, 112, 112, 0.45);
+      --warn-bg: #3a2f0a;
+      --warn-text: #ffd95a;
+      --ok-bg: #0e3a1f;
+      --ok-text: #7fe39a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.5;
+  }
+  h1 {
+    margin: 0 0 4px;
+    font-size: 22px;
+    letter-spacing: -0.01em;
+  }
+  .sub {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 20px;
+  }
+  .sub code {
+    background: var(--panel);
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 12px;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 20px;
+  }
+  @media (max-width: 880px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border-radius: 8px;
+    padding: 18px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  }
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .control {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .control-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .control-value {
+    color: var(--text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .status {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .status.ok { background: var(--ok-bg); color: var(--ok-text); }
+  .status.warn { background: var(--warn-bg); color: var(--warn-text); }
+  .formula {
+    background: var(--panel);
+    border-left: 3px solid var(--accent);
+    padding: 8px 12px;
+    margin: 10px 0;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 13px;
+    color: var(--text);
+  }
+  .legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .swatch { width: 14px; height: 8px; border-radius: 2px; }
+  .copy-fill { fill: var(--copy); fill-opacity: 0.5; stroke: var(--copy-edge); stroke-width: 1.5; }
+  .signal-fill { fill: var(--signal); fill-opacity: 0.65; stroke: var(--signal); stroke-width: 1.5; }
+  .overlap-fill { fill: var(--overlap); stroke: none; }
+  .lpf-box { fill: var(--lpf); stroke: var(--lpf-edge); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .grid-line { stroke: var(--grid); stroke-width: 0.6; }
+  .label-text { fill: var(--text); font-size: 11px; font-family: inherit; }
+  .axis-text { fill: var(--muted); font-size: 10px; font-family: inherit; }
+</style>
+</head>
+<body>
+  <h1>샘플링 스펙트럼 + Spectral Aliasing</h1>
+  <div class="sub">
+    출처: <code>11주차_2교시_정리노트.md</code> §3 ~ §4, §8
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <svg id="plot" viewBox="0 0 760 420" preserveAspectRatio="xMidYMid meet" aria-label="샘플링 스펙트럼 시각화"></svg>
+      <div class="legend">
+        <div class="legend-item"><span class="swatch" style="background: var(--signal); opacity: 0.65;"></span>원 X(f) 카피 (n=0)</div>
+        <div class="legend-item"><span class="swatch" style="background: var(--copy); opacity: 0.5;"></span>인접 카피 (n ≠ 0)</div>
+        <div class="legend-item"><span class="swatch" style="background: var(--overlap);"></span>겹침 = Aliasing</div>
+        <div class="legend-item"><span class="swatch" style="border: 1.5px dashed var(--lpf-edge); background: var(--lpf);"></span>LPF: |f| ≤ Fs/2</div>
+      </div>
+    </div>
+
+    <div class="panel controls">
+      <div class="control">
+        <div class="control-label">
+          <span>신호 대역폭 B</span>
+          <span class="control-value"><span id="B-val">10</span> Hz</span>
+        </div>
+        <input id="B" type="range" min="2" max="20" step="0.5" value="10">
+      </div>
+
+      <div class="control">
+        <div class="control-label">
+          <span>샘플링 주파수 F<sub>s</sub></span>
+          <span class="control-value"><span id="Fs-val">30</span> Hz</span>
+        </div>
+        <input id="Fs" type="range" min="6" max="60" step="0.5" value="30">
+      </div>
+
+      <div class="formula">X̃(f) = (1/Ts) · Σ X(f − nFs)</div>
+      <div class="formula">Nyquist 조건:&nbsp; Fs ≥ 2B</div>
+
+      <div id="status" class="status ok">상태 표시</div>
+
+      <div style="font-size: 12px; color: var(--muted); line-height: 1.6;">
+        <strong>해석</strong>:<br>
+        • 빨강 = 0Hz 중심 카피 = (1/Ts)·X(f)<br>
+        • 파랑 = ±Fs, ±2Fs 카피<br>
+        • 두 색이 겹치는 영역 = aliasing<br>
+        • 초록 점선 박스 = 복원 LPF (|f| ≤ Fs/2)<br>
+        • <strong>Fs를 2B 아래로 내려보세요</strong> — 카피끼리 박스 안으로 침투합니다.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const svg = document.getElementById('plot');
+    const Bslider = document.getElementById('B');
+    const Fslider = document.getElementById('Fs');
+    const Bval = document.getElementById('B-val');
+    const Fsval = document.getElementById('Fs-val');
+    const statusEl = document.getElementById('status');
+
+    const SVG_W = 760, SVG_H = 420;
+    const margin = { top: 30, right: 24, bottom: 50, left: 50 };
+    const W = SVG_W - margin.left - margin.right;
+    const H = SVG_H - margin.top - margin.bottom;
+    const F_MAX = 80;
+    const f2px = (f) => margin.left + ((f + F_MAX) / (2 * F_MAX)) * W;
+    const Y_BASE = margin.top + H;
+    const A_MAX = 1.4;
+    const a2px = (a) => Y_BASE - (a / A_MAX) * H;
+
+    function triangle(fc, B, amp) {
+      const pts = [];
+      const N = 24;
+      for (let i = 0; i <= N; i++) {
+        const f = fc - B + (2 * B * i) / N;
+        const a = amp * (1 - Math.abs(f - fc) / B);
+        pts.push([f, Math.max(0, a)]);
+      }
+      return pts;
+    }
+
+    function pathFromPoints(pts) {
+      if (pts.length === 0) return '';
+      let d = `M ${f2px(pts[0][0])} ${a2px(0)}`;
+      for (const [f, a] of pts) {
+        d += ` L ${f2px(f)} ${a2px(a)}`;
+      }
+      d += ` L ${f2px(pts[pts.length - 1][0])} ${a2px(0)} Z`;
+      return d;
+    }
+
+    function ns(tag, attrs = {}, parent = null) {
+      const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+      if (parent) parent.appendChild(e);
+      return e;
+    }
+
+    function render() {
+      const B = parseFloat(Bslider.value);
+      const Fs = parseFloat(Fslider.value);
+      Bval.textContent = B;
+      Fsval.textContent = Fs;
+      const Ts = 1 / Fs;
+      const amp = 1 / Ts;
+
+      svg.innerHTML = '';
+
+      for (let f = -F_MAX; f <= F_MAX; f += 10) {
+        ns('line', {
+          x1: f2px(f), y1: margin.top,
+          x2: f2px(f), y2: Y_BASE,
+          class: 'grid-line'
+        }, svg);
+      }
+
+      const lpfX1 = f2px(-Fs / 2);
+      const lpfX2 = f2px(Fs / 2);
+      ns('rect', {
+        x: lpfX1, y: margin.top + 4,
+        width: lpfX2 - lpfX1, height: H - 4,
+        class: 'lpf-box'
+      }, svg);
+
+      const samples = Array.from({ length: 200 }, (_, i) => -F_MAX + (2 * F_MAX * i) / 199);
+      const copyContrib = new Map();
+      for (const f of samples) copyContrib.set(f, []);
+
+      const nMax = Math.ceil((F_MAX + B) / Fs) + 1;
+      const allCopies = [];
+      for (let n = -nMax; n <= nMax; n++) {
+        const fc = n * Fs;
+        if (Math.abs(fc) - B > F_MAX) continue;
+        allCopies.push({ n, fc, pts: triangle(fc, B, amp) });
+      }
+
+      for (const { n, fc, pts } of allCopies) {
+        if (n === 0) continue;
+        ns('path', { d: pathFromPoints(pts), class: 'copy-fill' }, svg);
+      }
+      const c0 = allCopies.find(c => c.n === 0);
+      if (c0) ns('path', { d: pathFromPoints(c0.pts), class: 'signal-fill' }, svg);
+
+      if (Fs < 2 * B) {
+        const overlapPts = [];
+        const RES = 200;
+        for (let i = 0; i <= RES; i++) {
+          const f = -F_MAX + (2 * F_MAX * i) / RES;
+          let inCenter = 0, inNeighbor = 0;
+          for (const { n, fc } of allCopies) {
+            const a = amp * Math.max(0, 1 - Math.abs(f - fc) / B);
+            if (n === 0) inCenter = a;
+            else if (a > 0) inNeighbor = Math.max(inNeighbor, a);
+          }
+          const overlap = Math.min(inCenter, inNeighbor);
+          overlapPts.push([f, overlap]);
+        }
+        ns('path', { d: pathFromPoints(overlapPts), class: 'overlap-fill' }, svg);
+      }
+
+      ns('line', {
+        x1: margin.left, y1: Y_BASE,
+        x2: margin.left + W, y2: Y_BASE,
+        class: 'axis-line'
+      }, svg);
+      ns('line', {
+        x1: f2px(0), y1: margin.top,
+        x2: f2px(0), y2: Y_BASE,
+        class: 'axis-line'
+      }, svg);
+
+      for (let f = -F_MAX; f <= F_MAX; f += 20) {
+        if (f === 0) continue;
+        ns('line', {
+          x1: f2px(f), y1: Y_BASE - 3,
+          x2: f2px(f), y2: Y_BASE + 3,
+          class: 'axis-line'
+        }, svg);
+        const tx = ns('text', {
+          x: f2px(f), y: Y_BASE + 16,
+          'text-anchor': 'middle',
+          class: 'axis-text'
+        }, svg);
+        tx.textContent = f;
+      }
+
+      const xlabel = ns('text', {
+        x: margin.left + W - 4, y: Y_BASE - 6,
+        'text-anchor': 'end',
+        class: 'label-text'
+      }, svg);
+      xlabel.textContent = 'f [Hz]';
+
+      const ylabel = ns('text', {
+        x: f2px(0) + 6, y: margin.top + 14,
+        class: 'label-text'
+      }, svg);
+      ylabel.textContent = 'X̃(f)';
+
+      for (const { n, fc } of allCopies) {
+        if (Math.abs(fc) > F_MAX) continue;
+        if (n === 0) continue;
+        const tx = ns('text', {
+          x: f2px(fc), y: Y_BASE + 32,
+          'text-anchor': 'middle',
+          class: 'axis-text'
+        }, svg);
+        tx.textContent = (n > 0 ? '+' : '') + n + 'Fs';
+      }
+
+      const peakLabel = ns('text', {
+        x: f2px(0), y: a2px(amp) - 6,
+        'text-anchor': 'middle',
+        class: 'label-text'
+      }, svg);
+      peakLabel.textContent = `1/Ts ≈ ${amp.toFixed(2)}`;
+
+      if (Fs >= 2 * B) {
+        const gap = (Fs - B) - B;
+        statusEl.className = 'status ok';
+        statusEl.innerHTML = `✓ <strong>Fs = ${Fs} ≥ 2B = ${2*B}</strong> — 카피 사이 갭 ${gap.toFixed(1)} Hz. LPF로 깔끔히 X(f) 복원 가능.`;
+      } else {
+        const overlap = (2 * B) - Fs;
+        statusEl.className = 'status warn';
+        statusEl.innerHTML = `⚠ <strong>Fs = ${Fs} < 2B = ${2*B}</strong> — 카피 겹침 폭 ${overlap.toFixed(1)} Hz. <strong>Aliasing 발생</strong>: LPF 통과 후 X̂(f) ≠ X(f).`;
+      }
+    }
+
+    Bslider.addEventListener('input', render);
+    Fslider.addEventListener('input', render);
+    render();
+  </script>
+</body>
+</html>

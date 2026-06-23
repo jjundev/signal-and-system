@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convolution ↔ Multiplication — Interactive</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --border: #e0e0e0;
+    --accent: #0066cc;
+    --grid: #d4d4d4;
+    --axis: #5a5a5a;
+    --x: #2c8a4f;        /* x(t) green */
+    --x-soft: rgba(44, 138, 79, 0.4);
+    --h: #c44545;        /* h(t) red */
+    --h-soft: rgba(196, 69, 69, 0.4);
+    --y: #b07ed0;        /* output purple */
+    --y-soft: rgba(176, 126, 208, 0.45);
+    --y-tri: #6a4a8c;
+    --y-rect: #d094cc;
+    --highlight: #e8a43a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --border: #2c303a;
+      --accent: #4cc2ff;
+      --grid: #2c303a;
+      --axis: #707683;
+      --x: #5fc481;
+      --x-soft: rgba(95, 196, 129, 0.4);
+      --h: #ff7a7a;
+      --h-soft: rgba(255, 122, 122, 0.4);
+      --y: #c89cf0;
+      --y-soft: rgba(200, 156, 240, 0.45);
+      --y-tri: #9c7fc8;
+      --y-rect: #d8a8d6;
+      --highlight: #f1c64a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.55;
+    font-size: 14px;
+  }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .sub code { background: var(--panel); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border); font-size: 12px; }
+  .layout { display: grid; grid-template-columns: 1fr 360px; gap: 20px; }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px;
+  }
+  .panel h2 { font-size: 15px; margin: 0 0 12px; font-weight: 600; }
+  .panel h3 { font-size: 13px; margin: 16px 0 6px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .panel h3 .badge { display: inline-block; background: var(--accent); color: #fff; padding: 1px 6px; border-radius: 3px; font-size: 10px; margin-left: 6px; vertical-align: 1px; }
+  svg { display: block; width: 100%; height: auto; }
+  .twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 880px) { .twocol { grid-template-columns: 1fr; } }
+  .ctl-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+  .ctl-row label { font-size: 13px; min-width: 70px; }
+  .step-tabs { display: flex; gap: 4px; margin: 6px 0 14px; padding: 3px; background: var(--bg); border-radius: 6px; border: 1px solid var(--border); }
+  .step-tabs button {
+    flex: 1; border: none; background: transparent; color: var(--muted);
+    padding: 7px 6px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 600;
+    font-family: inherit;
+  }
+  .step-tabs button.active { background: var(--accent); color: #fff; }
+  .stat { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px 12px; background: var(--bg); border-radius: 6px; border: 1px solid var(--border); font-size: 13px; margin: 8px 0; }
+  .stat .key { color: var(--muted); }
+  .stat .val { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .legend { display: flex; gap: 14px; font-size: 12px; margin: 4px 0 8px; flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { display: inline-block; width: 14px; height: 8px; border-radius: 2px; }
+  .formula { background: var(--bg); border: 1px solid var(--border); padding: 10px 12px; border-radius: 6px; font-family: "JetBrains Mono", "Consolas", monospace; font-size: 12.5px; margin: 8px 0; line-height: 1.7; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 8px; padding: 10px 12px; background: var(--bg); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; }
+  .step-desc { padding: 12px; background: var(--bg); border-radius: 6px; border: 1px solid var(--border); font-size: 13px; margin: 0 0 14px; min-height: 64px; }
+  .step-desc b { color: var(--accent); }
+  .axis-label { fill: var(--axis); font-size: 11px; }
+  .grid-line { stroke: var(--grid); stroke-width: 1; }
+  .axis-line { stroke: var(--axis); stroke-width: 1.2; }
+  .tick-text { fill: var(--axis); font-size: 11px; }
+  .panel-title { display: flex; align-items: center; gap: 8px; }
+  .panel-title small { color: var(--muted); font-weight: 400; font-size: 12px; }
+</style>
+</head>
+<body>
+  <h1>Convolution Property — Frequency-Domain Approach</h1>
+  <div class="sub">
+    출처: <code>9주차_1교시_정리노트.md</code> §7 Convolution Example 1
+    · 슬라이드 p.31~33 (★★★ The Most Important)
+    · x(t) = 2sinc²(2t), h(t) = 2sinc(2t)
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <div class="step-desc" id="step-desc">
+        <b>Step 1.</b> 시간 영역에서 x(t) ∗ h(t) 합성곱을 직접 계산하면 매우 painful.
+        주파수 영역으로 옮겨 곱 X(ω)·H(ω) 한 번에 해결한다.
+      </div>
+
+      <div class="twocol">
+        <div>
+          <div class="panel-title">
+            <h3 style="margin: 0;">시간 영역</h3>
+            <small>("painful" zone)</small>
+          </div>
+          <svg id="time-svg" viewBox="0 0 380 250" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="legend" style="margin-top: 6px;">
+            <span><i style="background: var(--x);"></i>x(t) = 2sinc²(2t)</span>
+            <span><i style="background: var(--h);"></i>h(t) = 2sinc(2t)</span>
+          </div>
+        </div>
+
+        <div>
+          <div class="panel-title">
+            <h3 style="margin: 0;">주파수 영역</h3>
+            <small>(easy zone)</small>
+          </div>
+          <svg id="freq-svg" viewBox="0 0 380 250" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="legend" style="margin-top: 6px;">
+            <span><i style="background: var(--x-soft);"></i>X(ω) 삼각 ±4π</span>
+            <span><i style="background: var(--h-soft);"></i>H(ω) rect ±2π</span>
+          </div>
+        </div>
+      </div>
+
+      <h3>출력 <span class="badge">결과</span></h3>
+      <div class="twocol">
+        <div>
+          <h3 style="margin-top: 0; font-size: 12px;">y(t) = x(t) ∗ h(t) — 시간 영역 출력</h3>
+          <svg id="out-time-svg" viewBox="0 0 380 200" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+        <div>
+          <h3 style="margin-top: 0; font-size: 12px;">Y(ω) = X(ω)·H(ω) — 주파수 영역 출력</h3>
+          <svg id="out-freq-svg" viewBox="0 0 380 200" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+      </div>
+
+      <div class="note" id="conclusion">
+        ★★★ <b>곱하기 한 번에 답이 나온다.</b> 시간 영역에서 sinc² ∗ sinc 적분은 거의 불가능하지만,
+        주파수 영역에서는 삼각 × rect = 사다리꼴이 즉시 보인다. 이것이 강의에서 말한
+        "FT를 다루는 80%가 이 Property 때문"의 핵심.
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>단계별 보기</h2>
+      <div class="step-tabs">
+        <button id="s1" class="active">①입력</button>
+        <button id="s2">②곱셈</button>
+        <button id="s3">③분해</button>
+        <button id="s4">④IFT</button>
+      </div>
+
+      <h3>FT 표 (사용)</h3>
+      <div class="formula">
+        B·sinc(Bt)   ↔ Π(ω/(2πB))<br>
+        B·sinc²(Bt)  ↔ Δ(ω/(4πB))<br>
+        <br>
+        x(t)·h(t)    ↔ <i>(곱)</i><br>
+        x(t) ∗ h(t)  ↔ X(ω)·H(ω)
+      </div>
+
+      <h3>유도 흐름</h3>
+      <div class="formula" style="font-size: 12px;">
+        x = 2sinc²(2t) → X = Δ(ω/4π)·1<br>
+        h = 2sinc(2t)  → H = Π(ω/4π)·1<br><br>
+        Y = X·H<br>
+        &nbsp;&nbsp;= 사다리꼴 (-2π~2π)<br><br>
+        분해:<br>
+        Y = ½·Δ(ω/(4π·1)) + ½·Π(ω/(2π·2))<br><br>
+        역변환 (FT 표 #19, #16):<br>
+        y(t) = ½·1·sinc²(1·t) + ½·2·sinc(2t)<br>
+        &nbsp;&nbsp;= ½ sinc²(t) + sinc(2t)
+      </div>
+
+      <h3>★ 핵심 통찰</h3>
+      <div class="note" style="border-color: var(--y);">
+        <b>현상</b>은 시간 영역, <b>원인</b>은 주파수 영역.
+        문제 해결은 항상 "원인" 쪽에서. 곱하기는 그림·계산·예측
+        모두 합성곱과 비교 불가능하게 쉽다.
+      </div>
+      <div class="note" style="border-color: var(--accent);">
+        ① 입력 두 신호 → ② 주파수 영역 곱 → ③ 결과를 ½삼각 + ½rect로 분해 → ④ FT 표로 IFT
+      </div>
+    </div>
+  </div>
+
+<script>
+(function() {
+  const PI = Math.PI;
+  let step = 1;
+
+  const sb = [document.getElementById('s1'), document.getElementById('s2'), document.getElementById('s3'), document.getElementById('s4')];
+  sb.forEach((b, i) => b.addEventListener('click', () => { step = i + 1; setActive(); render(); }));
+  function setActive() { sb.forEach((b, i) => b.classList.toggle('active', i + 1 === step)); }
+
+  const stepDesc = document.getElementById('step-desc');
+  const stepTexts = [
+    '<b>Step 1. 입력 신호.</b> 시간 영역의 sinc²와 sinc, 그리고 그 FT (삼각·rect). 시간 영역에서 ∗ 적분은 어려움.',
+    '<b>Step 2. 주파수 영역 곱.</b> Y(ω) = X(ω)·H(ω). 삼각이 rect 바깥(±4π~±2π)에서는 0이므로, 살아남는 부분은 ±2π 내의 사다리꼴.',
+    '<b>Step 3. 분해.</b> 사다리꼴을 ½ 삼각 + ½ rect로 나눈다 (피크가 같은 만큼 ½씩). 이렇게 해야 FT 표에 매칭된다.',
+    '<b>Step 4. IFT (역변환).</b> FT 표 #19와 #16을 사용해 시간 영역으로: y(t) = ½ sinc²(t) + sinc(2t).'
+  ];
+
+  function svgEl(name, attrs) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  function clearSvg(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+
+  function makeAxes(svg, W, H, padL, padR, padT, padB, xMin, xMax, yMin, yMax, opts) {
+    opts = opts || {};
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    function xx(x) { return padL + (x - xMin) / (xMax - xMin) * plotW; }
+    function yy(y) { return padT + (yMax - y) / (yMax - yMin) * plotH; }
+    // grid
+    const xStep = opts.xStep || 1;
+    for (let x = Math.ceil(xMin / xStep) * xStep; x <= xMax + 1e-6; x += xStep) {
+      svg.appendChild(svgEl('line', { class: 'grid-line', x1: xx(x), y1: padT, x2: xx(x), y2: padT + plotH, opacity: Math.abs(x) < 1e-6 ? 0 : 0.35 }));
+    }
+    svg.appendChild(svgEl('line', { class: 'axis-line', x1: padL, y1: yy(0), x2: padL + plotW, y2: yy(0) }));
+    svg.appendChild(svgEl('line', { class: 'axis-line', x1: xx(0), y1: padT, x2: xx(0), y2: padT + plotH }));
+    // ticks (selective)
+    if (opts.xTicks) {
+      for (const [t, label] of opts.xTicks) {
+        const tk = svgEl('text', { class: 'tick-text', x: xx(t), y: padT + plotH + 14, 'text-anchor': 'middle' });
+        tk.textContent = label;
+        svg.appendChild(tk);
+      }
+    }
+    if (opts.xLabel) {
+      const lab = svgEl('text', { class: 'axis-label', x: padL + plotW, y: padT + plotH + 28, 'text-anchor': 'end' });
+      lab.textContent = opts.xLabel;
+      svg.appendChild(lab);
+    }
+    return { xx, yy, plotW, plotH };
+  }
+
+  function sinc(x) {
+    if (Math.abs(x) < 1e-9) return 1;
+    return Math.sin(PI * x) / (PI * x);
+  }
+
+  function pathFor(samples, axes) {
+    let d = '';
+    for (let i = 0; i < samples.length; i++) {
+      const [x, y] = samples[i];
+      d += (i === 0 ? 'M' : 'L') + axes.xx(x).toFixed(2) + ',' + axes.yy(y).toFixed(2) + ' ';
+    }
+    return d;
+  }
+
+  function generateFn(fn, xMin, xMax, N) {
+    const out = [];
+    for (let i = 0; i <= N; i++) {
+      const x = xMin + (xMax - xMin) * i / N;
+      out.push([x, fn(x)]);
+    }
+    return out;
+  }
+
+  function trianglePts(axes, center, halfW, height) {
+    return [
+      [axes.xx(center - halfW), axes.yy(0)],
+      [axes.xx(center), axes.yy(height)],
+      [axes.xx(center + halfW), axes.yy(0)]
+    ].map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ');
+  }
+
+  function rectPts(axes, center, halfW, height) {
+    return [
+      [axes.xx(center - halfW), axes.yy(0)],
+      [axes.xx(center - halfW), axes.yy(height)],
+      [axes.xx(center + halfW), axes.yy(height)],
+      [axes.xx(center + halfW), axes.yy(0)]
+    ].map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ');
+  }
+
+  function trapezoidPts(axes, halfRect, halfTri, height) {
+    // sym about 0: triangle of height h baseline ±halfTri, clipped to ±halfRect
+    // shape: at x=±halfRect, y = h * (1 - halfRect/halfTri) (since triangle linear)
+    // For our case halfTri = 4π, halfRect = 2π → at x = ±2π, y = h·0.5
+    const yEdge = height * (1 - halfRect / halfTri);
+    return [
+      [axes.xx(-halfRect), axes.yy(0)],
+      [axes.xx(-halfRect), axes.yy(yEdge)],
+      [axes.xx(0), axes.yy(height)],
+      [axes.xx(halfRect), axes.yy(yEdge)],
+      [axes.xx(halfRect), axes.yy(0)]
+    ].map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ');
+  }
+
+  function render() {
+    stepDesc.innerHTML = stepTexts[step - 1];
+
+    const timeSvg = document.getElementById('time-svg');
+    const freqSvg = document.getElementById('freq-svg');
+    const outTimeSvg = document.getElementById('out-time-svg');
+    const outFreqSvg = document.getElementById('out-freq-svg');
+
+    // === Time domain (input) ===
+    clearSvg(timeSvg);
+    const ta = makeAxes(timeSvg, 380, 250, 40, 12, 14, 30, -3, 3, -0.6, 2.4, {
+      xStep: 1,
+      xTicks: [[-3, '-3'], [-2, '-2'], [-1, '-1'], [1, '1'], [2, '2'], [3, '3']],
+      xLabel: 't'
+    });
+    // y ticks for time
+    for (const [v, label] of [[1, '1'], [2, '2']]) {
+      const tk = svgEl('text', { class: 'tick-text', x: ta.xx(0) - 6, y: ta.yy(v) + 4, 'text-anchor': 'end' });
+      tk.textContent = label;
+      timeSvg.appendChild(tk);
+    }
+    // x(t) = 2 sinc²(2t)
+    const xSamples = generateFn(t => 2 * sinc(2 * t) * sinc(2 * t), -3, 3, 360);
+    timeSvg.appendChild(svgEl('path', { d: pathFor(xSamples, ta), fill: 'none', stroke: 'var(--x)', 'stroke-width': '2.5' }));
+    // h(t) = 2 sinc(2t)
+    const hSamples = generateFn(t => 2 * sinc(2 * t), -3, 3, 360);
+    timeSvg.appendChild(svgEl('path', { d: pathFor(hSamples, ta), fill: 'none', stroke: 'var(--h)', 'stroke-width': '2.5' }));
+
+    // === Freq domain (input) ===
+    clearSvg(freqSvg);
+    const fa = makeAxes(freqSvg, 380, 250, 40, 12, 14, 30, -5 * PI, 5 * PI, -0.3, 1.5, {
+      xStep: PI,
+      xTicks: [[-4 * PI, '-4π'], [-2 * PI, '-2π'], [2 * PI, '2π'], [4 * PI, '4π']],
+      xLabel: 'ω'
+    });
+    // y tick
+    const ytk = svgEl('text', { class: 'tick-text', x: fa.xx(0) - 6, y: fa.yy(1) + 4, 'text-anchor': 'end' });
+    ytk.textContent = '1';
+    freqSvg.appendChild(ytk);
+    // X(ω) triangle
+    freqSvg.appendChild(svgEl('polygon', { points: trianglePts(fa, 0, 4 * PI, 1), fill: 'var(--x-soft)', stroke: 'var(--x)', 'stroke-width': '1.5' }));
+    // H(ω) rect
+    freqSvg.appendChild(svgEl('polygon', { points: rectPts(fa, 0, 2 * PI, 1), fill: 'var(--h-soft)', stroke: 'var(--h)', 'stroke-width': '1.5' }));
+    // Highlight overlap if step >= 2
+    if (step >= 2) {
+      // rect-clipped triangle = trapezoid (intersection product, height=1·1=1 inside rect)
+      freqSvg.appendChild(svgEl('polygon', { points: trapezoidPts(fa, 2 * PI, 4 * PI, 1), fill: 'none', stroke: 'var(--y-tri)', 'stroke-width': '2.5', 'stroke-dasharray': '5 4' }));
+      const lab = svgEl('text', { class: 'tick-text', x: fa.xx(0), y: fa.yy(1) - 8, 'text-anchor': 'middle', style: 'fill: var(--y-tri); font-weight: 600; font-size: 12px;' });
+      lab.textContent = 'Y(ω) = X·H (사다리꼴)';
+      freqSvg.appendChild(lab);
+    }
+
+    // === Output time ===
+    clearSvg(outTimeSvg);
+    const oa = makeAxes(outTimeSvg, 380, 200, 40, 12, 14, 30, -3, 3, -0.5, 1.6, {
+      xStep: 1,
+      xTicks: [[-3, '-3'], [-2, '-2'], [-1, '-1'], [1, '1'], [2, '2'], [3, '3']],
+      xLabel: 't'
+    });
+    // y ticks
+    for (const [v, label] of [[0.5, '0.5'], [1, '1'], [1.5, '1.5']]) {
+      const tk = svgEl('text', { class: 'tick-text', x: oa.xx(0) - 6, y: oa.yy(v) + 4, 'text-anchor': 'end' });
+      tk.textContent = label;
+      outTimeSvg.appendChild(tk);
+    }
+    if (step >= 4) {
+      // y(t) = 0.5 sinc²(t) + sinc(2t)
+      const ySamples = generateFn(t => 0.5 * sinc(t) * sinc(t) + sinc(2 * t), -3, 3, 480);
+      outTimeSvg.appendChild(svgEl('path', { d: pathFor(ySamples, oa), fill: 'none', stroke: 'var(--y)', 'stroke-width': '2.5' }));
+      const lab = svgEl('text', { class: 'tick-text', x: oa.xx(0) + 70, y: oa.yy(1.4), style: 'fill: var(--y); font-weight: 600;' });
+      lab.textContent = 'y(t) = ½sinc²(t) + sinc(2t)';
+      outTimeSvg.appendChild(lab);
+    } else {
+      const lab = svgEl('text', { class: 'tick-text', x: oa.xx(0), y: oa.yy(0.7), 'text-anchor': 'middle', style: 'fill: var(--muted); font-style: italic;' });
+      lab.textContent = '(시간 영역 합성곱 — 직접 계산 어려움)';
+      outTimeSvg.appendChild(lab);
+      const lab2 = svgEl('text', { class: 'tick-text', x: oa.xx(0), y: oa.yy(0.4), 'text-anchor': 'middle', style: 'fill: var(--muted);' });
+      lab2.textContent = 'Step 4에서 IFT로 결과 표시';
+      outTimeSvg.appendChild(lab2);
+    }
+
+    // === Output freq ===
+    clearSvg(outFreqSvg);
+    const ofa = makeAxes(outFreqSvg, 380, 200, 40, 12, 14, 30, -5 * PI, 5 * PI, -0.3, 1.4, {
+      xStep: PI,
+      xTicks: [[-4 * PI, '-4π'], [-2 * PI, '-2π'], [2 * PI, '2π'], [4 * PI, '4π']],
+      xLabel: 'ω'
+    });
+    // y tick
+    const oytk1 = svgEl('text', { class: 'tick-text', x: ofa.xx(0) - 6, y: ofa.yy(1) + 4, 'text-anchor': 'end' });
+    oytk1.textContent = '1';
+    outFreqSvg.appendChild(oytk1);
+    const oytk2 = svgEl('text', { class: 'tick-text', x: ofa.xx(0) - 6, y: ofa.yy(0.5) + 4, 'text-anchor': 'end' });
+    oytk2.textContent = '½';
+    outFreqSvg.appendChild(oytk2);
+
+    if (step === 1) {
+      const lab = svgEl('text', { class: 'tick-text', x: ofa.xx(0), y: ofa.yy(0.7), 'text-anchor': 'middle', style: 'fill: var(--muted); font-style: italic;' });
+      lab.textContent = '(Step 2에서 곱셈 결과 표시)';
+      outFreqSvg.appendChild(lab);
+    } else if (step === 2) {
+      // Trapezoid Y(ω)
+      outFreqSvg.appendChild(svgEl('polygon', { points: trapezoidPts(ofa, 2 * PI, 4 * PI, 1), fill: 'var(--y-soft)', stroke: 'var(--y-tri)', 'stroke-width': '2' }));
+      const lab = svgEl('text', { class: 'tick-text', x: ofa.xx(0), y: ofa.yy(1) - 6, 'text-anchor': 'middle', style: 'fill: var(--y-tri); font-weight: 600;' });
+      lab.textContent = 'Y(ω) = 사다리꼴';
+      outFreqSvg.appendChild(lab);
+    } else if (step >= 3) {
+      // Decompose: ½ triangle baseline ±2π peak ½, + ½ rect ±2π height ½
+      // Triangle (½ peak, baseline ±2π)
+      outFreqSvg.appendChild(svgEl('polygon', { points: trianglePts(ofa, 0, 2 * PI, 0.5), fill: 'var(--y-soft)', stroke: 'var(--y-tri)', 'stroke-width': '2', opacity: '0.85' }));
+      // Rect (½ height, ±2π)
+      outFreqSvg.appendChild(svgEl('polygon', { points: rectPts(ofa, 2 * PI, 2 * PI, 0.5), fill: 'none', stroke: 'var(--y-rect)', 'stroke-width': '2', 'stroke-dasharray': '6 4' }));
+      const lab1 = svgEl('text', { class: 'tick-text', x: ofa.xx(2.8 * PI), y: ofa.yy(0.4), style: 'fill: var(--y-tri); font-weight: 600;' });
+      lab1.textContent = '½ Δ(ω/4π·1)';
+      outFreqSvg.appendChild(lab1);
+      const lab2 = svgEl('text', { class: 'tick-text', x: ofa.xx(2.8 * PI), y: ofa.yy(0.55) - 4, style: 'fill: var(--y-rect); font-weight: 600;' });
+      lab2.textContent = '½ Π(ω/2π·2)';
+      outFreqSvg.appendChild(lab2);
+      // Sum outline (trapezoid)
+      outFreqSvg.appendChild(svgEl('polygon', { points: trapezoidPts(ofa, 2 * PI, 4 * PI, 1), fill: 'none', stroke: 'var(--y)', 'stroke-width': '1', 'stroke-dasharray': '2 3', opacity: '0.7' }));
+    }
+  }
+
+  setActive();
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DTFT 변환쌍 — rect 시퀀스 (Dirichlet) — Interactive</title>
+<style>
+  :root {
+    --bg:#fafafa; --panel:#ffffff; --text:#1a1a1a; --muted:#6a6a6a;
+    --accent:#0066cc; --border:#e2e2e2; --axis:#888888;
+    --curve:#128a5b; --stem:#cc6600; --grid:#dddddd; --hi:#0066cc; --zero:#aaaaaa;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#0f1115; --panel:#181b22; --text:#e6e6e6; --muted:#9aa0a6;
+      --accent:#4cc2ff; --border:#2a2f3a; --axis:#6b7280;
+      --curve:#5bd6a0; --stem:#ffa94d; --grid:#262b35; --hi:#4cc2ff; --zero:#555c68;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px;background:var(--bg);color:var(--text);
+    font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo",sans-serif;line-height:1.55;}
+  h1{font-size:1.35rem;margin:0 0 4px;}
+  .sub{color:var(--muted);font-size:.86rem;margin-bottom:18px;}
+  .sub code{background:var(--border);padding:1px 6px;border-radius:4px;}
+  .layout{display:grid;grid-template-columns:1.35fr 1fr;gap:18px;align-items:start;}
+  @media (max-width:880px){.layout{grid-template-columns:1fr;}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px 18px;}
+  .panel h2{font-size:.95rem;margin:0 0 10px;}
+  svg{width:100%;height:auto;display:block;}
+  .ctl{margin:14px 0 4px;}
+  .ctl label{display:flex;justify-content:space-between;font-size:.85rem;margin-bottom:6px;}
+  .ctl .val{color:var(--accent);font-variant-numeric:tabular-nums;font-weight:600;}
+  input[type=range]{width:100%;accent-color:var(--accent);}
+  .card{font-size:.88rem;}
+  .card .row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--border);}
+  .card .row:last-child{border-bottom:none;}
+  .card .k{color:var(--muted);} .card .v{font-variant-numeric:tabular-nums;font-weight:600;}
+  .note{font-size:.8rem;color:var(--muted);margin-top:12px;}
+  .axisline{stroke:var(--axis);stroke-width:1.2;} .grid{stroke:var(--grid);stroke-width:1;}
+  .zeroline{stroke:var(--zero);stroke-width:1;stroke-dasharray:3 3;}
+  .tick{stroke:var(--axis);stroke-width:1;} .ticktxt{fill:var(--muted);font-size:11px;}
+  .plabel{fill:var(--text);font-size:12px;font-weight:600;}
+  .curve{fill:none;stroke:var(--curve);stroke-width:2.2;}
+  .stem{stroke:var(--stem);stroke-width:2;} .stemdot{fill:var(--stem);}
+</style>
+</head>
+<body>
+  <h1>DTFT 변환쌍 — rect 시퀀스 (Dirichlet 커널)</h1>
+  <div class="sub">출처: <code>14주차_2교시_정리노트.md</code> §3.2 &nbsp;|&nbsp; 워크시트 W.1 &nbsp;|&nbsp; P<sub>q</sub>(Ω) = sin((q+½)Ω) / sin(Ω/2)</div>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>시간 영역 p<sub>q</sub>[n] (폭 2q+1) &nbsp;→&nbsp; P<sub>q</sub>(Ω) (2π 주기)</h2>
+      <svg id="stemPlot" viewBox="0 0 560 120" role="img" aria-label="rect 시퀀스"></svg>
+      <svg id="dirPlot" viewBox="0 0 560 240" role="img" aria-label="Dirichlet 커널"></svg>
+      <div class="note">초록 곡선 = P<sub>q</sub>(Ω) (실수값, 음수 가능). Ω축 −2π~2π. 주황 = 시간 영역 rect (n=−q..q에서 1).</div>
+    </div>
+    <div class="panel">
+      <h2>제어 & 상태</h2>
+      <div class="ctl">
+        <label><span>폭 파라미터 q</span><span class="val" id="qval">3</span></label>
+        <input id="q" type="range" min="1" max="12" step="1" value="3">
+      </div>
+      <div class="card" style="margin-top:8px">
+        <div class="row"><span class="k">시퀀스 길이 2q+1</span><span class="v" id="len">7</span></div>
+        <div class="row"><span class="k">피크 P<sub>q</sub>(0) = 2q+1</span><span class="v" id="peak">7</span></div>
+        <div class="row"><span class="k">첫 영점 Ω = 2π/(2q+1)</span><span class="v" id="z1">0.29π</span></div>
+        <div class="row"><span class="k">주엽 폭 4π/(2q+1)</span><span class="v" id="mlw">0.57π</span></div>
+      </div>
+      <div class="note">q가 커질수록 시간 폭(2q+1)이 넓어지고 → 주파수 주엽이 **좁아지며**(시간↔주파수 폭 반비례) 사이드로브 수가 늘어난다. 분모 sin(Ω/2) 때문에 완전한 sinc가 아니라 **2π 주기 Dirichlet 커널**.</div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const NS="http://www.w3.org/2000/svg";
+  const q=document.getElementById('q');
+  const dirPlot=document.getElementById('dirPlot');
+  const stemPlot=document.getElementById('stemPlot');
+  const PI=Math.PI;
+  function el(t,at,tx){const e=document.createElementNS(NS,t);for(const k in at)e.setAttribute(k,at[k]);if(tx!=null)e.textContent=tx;return e;}
+  function dir(qv,Om){
+    const s=Math.sin(Om/2);
+    if(Math.abs(s)<1e-6){ // L'Hopital at multiples of 2π
+      return (qv+0.5)*Math.cos((qv+0.5)*Om)/(0.5*Math.cos(Om/2));
+    }
+    return Math.sin((qv+0.5)*Om)/s;
+  }
+  const W=560, PADL=40, PADR=14, plotW=W-PADL-PADR;
+
+  function renderDir(qv){
+    while(dirPlot.firstChild)dirPlot.removeChild(dirPlot.firstChild);
+    const H=240, top=14, bot=H-30, plotH=bot-top;
+    const peak=2*qv+1;
+    const ymax=peak*1.06, ymin=-peak*0.40;
+    const Omin=-2*PI, Omax=2*PI;
+    const xOf=Om=>PADL+(Om-Omin)/(Omax-Omin)*plotW;
+    const yOf=v=>top+(ymax-v)/(ymax-ymin)*plotH;
+    // zero line
+    dirPlot.appendChild(el('line',{x1:PADL,y1:yOf(0),x2:W-PADR,y2:yOf(0),class:'axisline'}));
+    // peak gridline
+    dirPlot.appendChild(el('line',{x1:PADL,y1:yOf(peak),x2:W-PADR,y2:yOf(peak),class:'zeroline'}));
+    dirPlot.appendChild(el('text',{x:PADL-6,y:yOf(peak)+3,class:'ticktxt','text-anchor':'end'},peak));
+    dirPlot.appendChild(el('text',{x:PADL-6,y:yOf(0)+3,class:'ticktxt','text-anchor':'end'},'0'));
+    // pi ticks
+    for(let m=-2;m<=2;m++){const Om=m*PI;dirPlot.appendChild(el('line',{x1:xOf(Om),y1:yOf(0)-3,x2:xOf(Om),y2:yOf(0)+3,class:'tick'}));
+      dirPlot.appendChild(el('text',{x:xOf(Om),y:yOf(0)+15,class:'ticktxt','text-anchor':'middle'}, m===0?'0':(m===1?'π':m===-1?'−π':(m>0?m+'π':'−'+(-m)+'π'))));}
+    dirPlot.appendChild(el('text',{x:W-PADR,y:yOf(0)+15,class:'ticktxt','text-anchor':'end'},'Ω'));
+    dirPlot.appendChild(el('text',{x:PADL,y:top-1,class:'plabel'},'P_q(Ω)'));
+    // curve
+    let d='';const Npts=700;
+    for(let i=0;i<=Npts;i++){const Om=Omin+(Omax-Omin)*i/Npts;const v=dir(qv,Om);d+=(i===0?'M':'L')+xOf(Om).toFixed(1)+' '+yOf(v).toFixed(1)+' ';}
+    dirPlot.appendChild(el('path',{d:d,class:'curve'}));
+  }
+  function renderStem(qv){
+    while(stemPlot.firstChild)stemPlot.removeChild(stemPlot.firstChild);
+    const H=120, base=H-24, top=14;
+    const qmaxView=12;
+    const span=2*qmaxView+1;
+    const mid=(W-PADL-PADR)/2+PADL;
+    const dx=(W-PADL-PADR)/(span+1);
+    const hi=base-(top+18);
+    stemPlot.appendChild(el('line',{x1:PADL,y1:base,x2:W-PADR,y2:base,class:'axisline'}));
+    stemPlot.appendChild(el('text',{x:PADL,y:top,class:'plabel'},'p_q[n]'));
+    for(let n=-qv;n<=qv;n++){
+      const x=mid+n*dx;
+      stemPlot.appendChild(el('line',{x1:x,y1:base,x2:x,y2:base-hi,class:'stem'}));
+      stemPlot.appendChild(el('circle',{cx:x,cy:base-hi,r:2.4,class:'stemdot'}));
+    }
+    stemPlot.appendChild(el('text',{x:mid,y:base+14,class:'ticktxt','text-anchor':'middle'},'0'));
+    stemPlot.appendChild(el('text',{x:W-PADR,y:base+14,class:'ticktxt','text-anchor':'end'},'n'));
+  }
+  function render(){
+    const qv=parseInt(q.value,10);
+    renderDir(qv);renderStem(qv);
+    document.getElementById('qval').textContent=qv;
+    document.getElementById('len').textContent=2*qv+1;
+    document.getElementById('peak').textContent=2*qv+1;
+    document.getElementById('z1').textContent=(2/(2*qv+1)).toFixed(2)+'π';
+    document.getElementById('mlw').textContent=(4/(2*qv+1)).toFixed(2)+'π';
+  }
+  q.addEventListener('input',render);
+  render();
+})();
+</script>
+</body>
+</html>

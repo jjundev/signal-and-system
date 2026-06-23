@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laplace Transform – Additional 정리노트 — 12주차 2교시</title>
+<link rel="stylesheet" href="./assets/katex/katex.min.css">
+<style>
+:root{
+  --bg:#f7f7f8; --panel:#ffffff; --text:#1a1a1a; --muted:#5f6368;
+  --border:#e3e3e6; --accent:#0b66c3; --quote-bar:#c9ccd1;
+  --code-bg:#f0f1f3; --table-head:#f0f2f5;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1115; --panel:#161922; --text:#e6e6e6; --muted:#9aa0a6;
+    --border:#2a2e38; --accent:#4cc2ff; --quote-bar:#3a3f4b;
+    --code-bg:#1c2029; --table-head:#1b1f29;
+  }
+}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  line-height:1.7; -webkit-text-size-adjust:100%;
+}
+.note{max-width:820px; margin:0 auto; padding:40px 24px 120px; scroll-padding-top:1em;}
+.note h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; border-bottom:2px solid var(--border); padding-bottom:.3em;}
+.note h2{font-size:1.4rem; margin:1.8em 0 .6em; border-bottom:1px solid var(--border); padding-bottom:.25em;}
+.note h3{font-size:1.15rem; margin:1.4em 0 .5em;}
+.note h4{font-size:1.02rem; margin:1.1em 0 .4em; color:var(--muted);}
+.note h2,.note h3,.note h4{scroll-margin-top:1em;}
+.note a{color:var(--accent); text-decoration:none;}
+.note a:hover{text-decoration:underline;}
+.note p{margin:.7em 0;}
+.note ul,.note ol{margin:.5em 0; padding-left:1.5em;}
+.note li{margin:.25em 0;}
+.note li input[type=checkbox]{margin-right:.5em; transform:translateY(1px);}
+.note blockquote{
+  margin:1em 0; padding:.5em 1em; border-left:4px solid var(--quote-bar);
+  background:var(--panel); border-radius:0 6px 6px 0;
+}
+.note blockquote p{margin:.3em 0;}
+.note code{background:var(--code-bg); padding:.12em .4em; border-radius:4px; font-size:.92em;
+  font-family:"Cascadia Code","Consolas","D2Coding",ui-monospace,monospace;}
+.note pre{background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow-x:auto;
+  border:1px solid var(--border); line-height:1.5;}
+.note pre code{background:none; padding:0; font-size:.88rem;}
+.note table{border-collapse:collapse; margin:1.1em 0; font-size:.95rem; display:block; overflow-x:auto;}
+.note th,.note td{border:1px solid var(--border); padding:.5em .7em; text-align:left; vertical-align:top;}
+.note th{background:var(--table-head); font-weight:600;}
+.note tr:nth-child(even) td{background:var(--panel);}
+.note hr{border:none; border-top:1px solid var(--border); margin:2em 0;}
+.note img{max-width:100%;}
+.katex-display{overflow-x:auto; overflow-y:hidden; padding:.3em 0;}
+.note .rh-footer{margin-top:60px; padding-top:16px; border-top:1px solid var(--border);
+  color:var(--muted); font-size:.82rem;}
+</style>
+</head>
+<body>
+<main class="note">
+<h1 id="laplace-transform--additional-정리노트--12주차-2교시">Laplace Transform – Additional 정리노트 — 12주차 2교시</h1>
+<blockquote>
+<p><strong>출처</strong>: 12주차 2교시 슬라이드 (<code>../12주차/lecture_notes/6-1 Laplace Transform.pdf</code> 전반 종합 리뷰 + <code>../12주차/lecture_notes/6-1a LT additional.pdf</code> p.1~37) + STT 전사본 (<code>../12주차/lecture_stt/2026-1 신호및시스템12주차-2교시.txt</code> + <code>../12주차/lecture_stt/2026-1 신호및시스템12주차-2교시-추가.txt</code>) + 워크시트 (<code>../12주차/worksheet/worksheet(12주차-2교시).pdf</code>)
+<strong>선행</strong>: <a href="./12주차_1교시_정리노트.html">12주차 1교시 정리노트</a>
+<strong>포커스</strong>: Ch.6 LT의 정의·ROC·테이블 종합 리뷰로 출발 → <strong>Time Differentiation·Integration·Translation·Initial-Final Value Theorem</strong>의 성질 정리 → <strong>Inverse LT via Partial Fraction Expansion 4 케이스(distinct/repeated × real/complex) + Improper rational</strong>의 정복 → 라플라스가 푸리에 위에 새로 여는 지평인 <strong><em>Poles &amp; Zeros, s-plane Pole-Zero Plot</em></strong>까지를 한 사이클로 묶는다.</p>
+</blockquote>
+<hr />
+<h2 id="0-직전-강의12주차-1교시-핵심-복습">0. 직전 강의(12주차 1교시) 핵심 복습</h2>
+<ul>
+<li><strong>LT 정의 (Unilateral)</strong>: $X(s) = \displaystyle\int_{0^-}^{\infty} x(t)\, e^{-st}\, dt$, $s = \sigma + j\omega$.</li>
+<li><strong>σ의 역할</strong> — σ가 수렴을 결정 → <strong>ROC (Region of Convergence)</strong> 는 jω축에 평행한 strip.</li>
+<li><strong>LT ⊃ FT</strong>: $\text{ROC} \ni j\omega\text{-axis}$ 일 때만 $X(j\omega) = X(s)\big|_{s=j\omega}$ — LT 표면의 jω축 슬라이스가 FT.</li>
+<li><strong>LT의 새 능력 (FT 못 하던 것)</strong>:</li>
+<li>nonzero 초기조건 미분방정식 해 (zero-state + zero-input 동시에)</li>
+<li><strong>전달함수</strong> $H(s) = \mathcal{L}\{h(t)\}$ 로 LTI 시스템 특성 분석 — 6.3절에서 본격 다룰 토픽.</li>
+<li>Short Table 17개 변환 쌍 + 성질(linearity, time shift, time scaling $a&gt;0$, multiplication by $e^{-bt}$, multiplication by $t^n$, …).</li>
+</ul>
+<blockquote>
+<p><strong>"라플라스 트랜스폼은 푸리어 트랜스폼을 일반화시킨 것이고, 위에 있는 (절대적분 등) 조건을 만족하지 않는 신호나 시스템에 대해서도 다룰 수 있는 확장된 변환이다."</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-강의-흐름-개관">1. 강의 흐름 개관</h2>
+<pre><code>[§1] LT 전반 종합 리뷰 (1교시 결과 압축)
+   │
+   ▼
+[§2] Time Differentiation / Integration — 부분적분 증명 + n차 일반화
+   │
+   ▼
+[§3] Translation in Time Domain — e^{-as}F(s), 시프트 적용 시 t↦t-a &quot;모든 곳&quot; 치환 ★
+   │
+   ▼
+[§4] Initial- &amp; Final-Value Theorem — s→∞, s→0 ↔ t→0⁺, t→∞ (★ 조건부)
+   │
+   ▼
+[§5] Inverse LT via Partial Fraction Expansion
+   ├─ Proper vs Improper Rational
+   ├─ Case 1: Distinct Real (cover-up)
+   ├─ Case 2: Distinct Complex (conjugate K₂=K₃*)
+   ├─ Case 3: Repeated Real (k번 미분 트릭)
+   ├─ Case 4: Repeated Complex (★★★ 결합형)
+   └─ Improper → 다항식 나누기 + δ 도함수
+   │
+   ▼
+[§6~7] Poles &amp; Zeros, s-plane Pole-Zero Plot
+                — &quot;라플라스가 푸리에 위에 새로 여는 지평&quot; (★★★)
+</code></pre>
+<hr />
+<h2 id="2-time-domain-differentiation--integration">2. Time-Domain Differentiation / Integration</h2>
+<h3 id="21-1차-미분--핵심-결과">2.1 1차 미분 — 핵심 결과</h3>
+<p>$$\boxed{\;\mathcal{L}\!\left\{\dfrac{df(t)}{dt}\right\} = sF(s) - f(0^-)\;}\quad\text{(Eq. 12.23)}$$</p>
+<p><strong>증명 흐름</strong> (부분적분 $\int u\, dv = uv - \int v\, du$):
+- $u = e^{-st},\quad dv = (df/dt)\, dt$
+- $du = -s e^{-st} dt,\quad v = f(t)$
+- $\mathcal{L}\{df/dt\} = \big[e^{-st} f(t)\big]_{0^-}^{\infty} + s\int_{0^-}^{\infty} f(t) e^{-st} dt$
+- 무한대 항: $e^{-s\infty} f(\infty) \to 0$ (ROC 안에선)
+- 0⁻ 항: $-f(0^-)$
+- 결과: $sF(s) - f(0^-)$.</p>
+<p>★ <strong>초기치를 0⁻에서 잡는 이유</strong> — δ 함수가 0에서 갑자기 뛰는 경우까지 포함하기 위해. 0⁺면 δ가 빠짐.</p>
+<h3 id="22-2차-미분--재귀적-적용">2.2 2차 미분 — 재귀적 적용</h3>
+<p>$g(t) := df/dt$ 로 두면, Eq. 12.23 두 번 적용:</p>
+<p>$$\mathcal{L}\!\left\{\dfrac{d^2 f}{dt^2}\right\} = s^2 F(s) - s f(0^-) - \dfrac{df(0^-)}{dt}\quad\text{(Eq. 12.29)}$$</p>
+<h3 id="23-n차-일반화--시험-빈출">2.3 n차 일반화 (★ 시험 빈출)</h3>
+<p>$$\boxed{\;\mathcal{L}\!\left\{\dfrac{d^n f}{dt^n}\right\} = s^n F(s) - s^{n-1} f(0^-) - s^{n-2} f'(0^-) - \cdots - f^{(n-1)}(0^-)\;}\quad\text{(Eq. 12.30)}$$</p>
+<p>★ s의 거듭제곱과 초기치 도함수의 차수가 <strong>합이 n-1로 일정</strong> — <code>[s 차수] + [도함수 차수] = n - 1</code>.</p>
+<h3 id="24-적분">2.4 적분</h3>
+<p>$$\boxed{\;\mathcal{L}\!\left\{\int_{0^-}^{t} f(x)\, dx\right\} = \dfrac{F(s)}{s}\;}$$</p>
+<ul>
+<li>시간 영역 1차 적분 ↔ s 영역 $1/s$ 곱하기 (= s로 나누기).</li>
+<li>증명: 같은 부분적분 트릭. $u = \int_{0^-}^t f, dv = e^{-st} dt$.</li>
+</ul>
+<p>★ <strong>시스템적 의의</strong> — 미분방정식이 s 영역에선 <strong>대수 방정식</strong>으로 환원되는 결정적 이유. zero-input + zero-state response를 동시에 해결.</p>
+<hr />
+<h2 id="3-translation-in-time-domain-time-shift">3. Translation in Time Domain (Time Shift)</h2>
+<h3 id="31-핵심-공식">3.1 핵심 공식</h3>
+<p>$$\boxed{\;\mathcal{L}\{f(t-a)\, u(t-a)\} = e^{-as}\, F(s),\qquad a &gt; 0\;}\quad\text{(Eq. 12.34)}$$</p>
+<p><strong>증명</strong> (Eq. 12.35):
+- $\int_{0^-}^{\infty} u(t-a) f(t-a) e^{-st} dt = \int_a^{\infty} f(t-a) e^{-st} dt$
+- 치환 $x = t-a$: $\int_0^{\infty} f(x) e^{-s(x+a)} dx = e^{-as} \int_0^{\infty} f(x) e^{-sx} dx = e^{-as} F(s)$.</p>
+<h3 id="32--적용-주의--t를-모든-곳에서-t-a로-치환">3.2 ★ 적용 주의 — t를 <strong>모든 곳에서</strong> t-a로 치환</h3>
+<p>이 슬라이드의 <strong>함정 카드</strong>. 단순히 $u(t) \to u(t-a)$ 만 갈아끼우는 게 아니라, <strong>함수 안의 t 전부</strong>를 $t-a$로 바꿔야 $e^{-as}F(s)$ 가 적용된다.</p>
+<table>
+<thead>
+<tr>
+<th>식</th>
+<th>분해</th>
+<th>LT</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$(t-a)\,u(t-a)$</td>
+<td>(그대로 $f = tu$의 시프트)</td>
+<td>$e^{-as}/s^2$ ✓</td>
+</tr>
+<tr>
+<td>$t\, u(t-a)$</td>
+<td>$(t-a)u(t-a) + a\, u(t-a)$</td>
+<td>$e^{-as}/s^2 + a\,e^{-as}/s$</td>
+</tr>
+<tr>
+<td>$(t-a)\,u(t)$</td>
+<td>$tu(t) - a\, u(t)$</td>
+<td>$1/s^2 - a/s$ (★ 시프트 아님)</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>"여기 있는 앞에 있는 t를 t − a, 그다음에 여기 있는 t를 또 t − a만큼, 모두 다 t를 a만큼 치환해 줘야 여기에 (e^{-as}가) 붙을 수가 있죠."</strong></p>
+</blockquote>
+<h3 id="33-보충-예-">3.3 보충 예 — $t\,u(t-a)$</h3>
+<p>$$t\, u(t-a) = (t-a)\, u(t-a) + a\, u(t-a)$$</p>
+<p>$$\mathcal{L}\{t\, u(t-a)\} = \dfrac{e^{-as}}{s^2} + a \cdot \dfrac{e^{-as}}{s} = e^{-as}\!\left(\dfrac{1}{s^2} + \dfrac{a}{s}\right) = \dfrac{e^{-as}(1 + as)}{s^2}$$</p>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/12_2_time_translation.html">12_2_time_translation.html</a>
+$f(t)u(t)$ vs $f(t-a)u(t-a)$ 시간 시프트와 $e^{-as}F(s)$ 의 위상 회전을 슬라이더로 동시 확인.</p>
+</blockquote>
+<hr />
+<h2 id="4-initial--and-final-value-theorems">4. Initial- and Final-Value Theorems</h2>
+<h3 id="41-정리">4.1 정리</h3>
+<p>$$\boxed{\;\text{Initial Value: }\;\lim_{t \to 0^+} f(t) = \lim_{s \to \infty} sF(s)\;}\quad\text{(Eq. 12.96~98)}$$</p>
+<p>$$\boxed{\;\text{Final Value: }\;\lim_{t \to \infty} f(t) = \lim_{s \to 0} sF(s)\;}\quad\text{(Eq. 12.103)}$$</p>
+<h3 id="42-증명-핵심-아이디어">4.2 증명 핵심 아이디어</h3>
+<ul>
+<li>출발: $sF(s) - f(0^-) = \int_{0^-}^{\infty} (df/dt) e^{-st} dt$.</li>
+<li><strong>Initial value</strong>: $s \to \infty$ 시 $e^{-st}$ 가 0⁺ 이후 영역을 모두 죽임 → 좌변은 $f(0^+) - f(0^-)$ 만 남음 → $\lim sF(s) = f(0^+)$.</li>
+<li><strong>Final value</strong>: $s \to 0$ 시 $e^{-st} \to 1$ → 우변은 $\int (df/dt)dt = f(\infty) - f(0^-)$ → $\lim sF(s) = f(\infty)$.</li>
+</ul>
+<h3 id="43--final-value-theorem-사용-조건--시험-함정">4.3 ★ Final Value Theorem 사용 조건 (★ 시험 함정)</h3>
+<blockquote>
+<p><strong>"Final-value theorem은 $f(\infty)$가 존재할 때만 의미가 있다. 이 조건은 $F(s)$의 모든 폴이 — 원점의 simple pole 하나는 예외 — left-half s-plane에 있을 때만 성립한다."</strong></p>
+</blockquote>
+<ul>
+<li><strong>모든 폴이 LHP</strong>: $f(\infty) = 0$ 또는 유한한 정상상태값.</li>
+<li><strong>원점에 simple pole</strong> ($1/s$): step 응답 → 유한 final value.</li>
+<li><strong>jω축이나 RHP에 폴</strong> (원점의 simple pole 제외): $f(t)$ 진동하거나 발산 → 정리 적용 불가.</li>
+</ul>
+<h3 id="44-검산-도구로의-활용">4.4 검산 도구로의 활용</h3>
+<ul>
+<li>Inverse LT 결과 $f(t)$가 맞는지 → $\lim_{t \to 0^+} f(t)$를 직접 vs $\lim_{s \to \infty} sF(s)$ 비교.</li>
+<li>시스템 정상상태 출력 → 시간 영역으로 풀지 않고도 $\lim_{s \to 0} sF(s)$로 추출 가능.</li>
+</ul>
+<hr />
+<h2 id="5-inverse-laplace-via-partial-fraction-expansion">5. Inverse Laplace via Partial Fraction Expansion</h2>
+<h3 id="51-rational-function--proper-vs-improper">5.1 Rational Function — Proper vs Improper</h3>
+<p>$$F(s) = \dfrac{N(s)}{D(s)} = \dfrac{a_n s^n + a_{n-1} s^{n-1} + \cdots + a_0}{b_m s^m + b_{m-1} s^{m-1} + \cdots + b_0}$$</p>
+<table>
+<thead>
+<tr>
+<th>구분</th>
+<th>조건</th>
+<th>처리</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Proper</strong></td>
+<td>$m &gt; n$ (분모 차수 &gt; 분자 차수)</td>
+<td>그대로 PFE → 인버스 LT 표준</td>
+</tr>
+<tr>
+<td><strong>Improper</strong></td>
+<td>$m \leq n$</td>
+<td>다항식 나누기 → quotient(δ 도함수들) + proper remainder</td>
+</tr>
+</tbody>
+</table>
+<h3 id="52-pfe-4-케이스--한눈에">5.2 PFE 4 케이스 — 한눈에</h3>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>$F(s)$ 항 형태</th>
+<th>인버스 $f(t)$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1. Distinct real</strong></td>
+<td>$\dfrac{K}{s+a}$</td>
+<td>$K e^{-at} u(t)$</td>
+</tr>
+<tr>
+<td><strong>2. Repeated real</strong></td>
+<td>$\dfrac{K}{(s+a)^r}$</td>
+<td>$\dfrac{K\, t^{r-1} e^{-at}}{(r-1)!}\, u(t)$</td>
+</tr>
+<tr>
+<td><strong>3. Distinct complex</strong></td>
+<td>$\dfrac{K}{s+\alpha-j\beta} + \dfrac{K^*}{s+\alpha+j\beta}$</td>
+<td>$2\|K\| e^{-\alpha t} \cos(\beta t + \theta)\, u(t)$, $\theta = \angle K$</td>
+</tr>
+<tr>
+<td><strong>4. Repeated complex</strong></td>
+<td>$\dfrac{K}{(s+\alpha-j\beta)^r} + \dfrac{K^*}{(s+\alpha+j\beta)^r}$</td>
+<td>$\dfrac{2\|K\| t^{r-1}}{(r-1)!}\, e^{-\alpha t} \cos(\beta t + \theta)\, u(t)$</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/12_2_inverse_lt_gallery.html">12_2_inverse_lt_gallery.html</a>
+4 케이스 폴 위치 ↔ $f(t)$ 시간 파형 갤러리 — 폴 위치 슬라이더로 감쇠·진동·중근 효과 직관적 비교.</p>
+</blockquote>
+<h3 id="53-case-1--distinct-real-roots-cover-up-방법">5.3 Case 1 — Distinct Real Roots (cover-up 방법)</h3>
+<p><strong>예</strong> (Eq. 12.45):</p>
+<p>$$F(s) = \dfrac{96(s+5)(s+12)}{s(s+8)(s+6)} = \dfrac{K_1}{s} + \dfrac{K_2}{s+8} + \dfrac{K_3}{s+6}$$</p>
+<p><strong>cover-up 트릭</strong> — $K_i$ 만 남기려면 해당 인수를 양변에 곱한 뒤 해당 근을 대입:</p>
+<ul>
+<li>$K_1 = sF(s)\big|_{s=0} = \dfrac{96 \cdot 5 \cdot 12}{8 \cdot 6} = 120$</li>
+<li>$K_2 = (s+8)F(s)\big|_{s=-8} = \dfrac{96 \cdot (-3) \cdot 4}{(-8)(-2)} = -72$</li>
+<li>$K_3 = (s+6)F(s)\big|_{s=-6} = 48$</li>
+</ul>
+<p><strong>식 검증</strong> — 분자가 0이 되는 s값(=$-5$ 또는 $-12$)을 PFE 식에 대입해 0인지 확인:</p>
+<p>$$\dfrac{120}{-5} + \dfrac{48}{1} - \dfrac{72}{3} = -24 + 48 - 24 = 0 \quad\checkmark$$</p>
+<p><strong>결과</strong>:
+$$f(t) = (120 + 48 e^{-6t} - 72 e^{-8t})\, u(t)$$</p>
+<h3 id="54-case-2--distinct-complex-roots-">5.4 Case 2 — Distinct Complex Roots (★)</h3>
+<p><strong>예</strong> (Eq. 12.51):</p>
+<p>$$F(s) = \dfrac{100(s+3)}{(s+6)(s^2 + 6s + 25)}$$</p>
+<p>분모 2차식 인수분해: $s^2 + 6s + 25 = (s+3 - j4)(s+3 + j4)$ — 근 $-3 \pm j4$, conjugate 쌍.</p>
+<p>$$F(s) = \dfrac{K_1}{s+6} + \dfrac{K_2}{s+3-j4} + \dfrac{K_3}{s+3+j4}$$</p>
+<p>cover-up으로 구함:</p>
+<ul>
+<li>$K_1 = -12$ (실수)</li>
+<li>$K_2 = \dfrac{100(s+3)}{(s+6)(s+3+j4)}\bigg|_{s=-3+j4} = \dfrac{100 \cdot j4}{(3+j4)(j8)} = 6 - j8 = 10\angle{-53.13°}$</li>
+<li>$K_3 = K_2^* = 6 + j8 = 10\angle{+53.13°}$</li>
+</ul>
+<p>★ <strong>K₂ = K₃* 관계</strong> (Eq. 12.63): 분모가 실수계수 다항식 ⇒ 복소근이 conjugate 쌍 ⇒ PFE 계수도 conjugate 쌍.</p>
+<p><strong>conjugate 쌍의 합 단순화</strong>:
+$$\dfrac{K}{s+\alpha-j\beta} + \dfrac{K^*}{s+\alpha+j\beta}\;\xrightarrow{\mathcal{L}^{-1}}\; 2|K|\, e^{-\alpha t} \cos(\beta t + \theta)\, u(t)$$</p>
+<p>여기서 $\theta = \angle K$ — <strong>허수부가 양인 폴(상측)</strong> 의 계수 K의 위상.</p>
+<p><strong>결과</strong>:
+$$f(t) = \left[-12 e^{-6t} + 20 e^{-3t} \cos(4t - 53.13°)\right] u(t)$$</p>
+<h3 id="55-case-3--repeated-real-roots-">5.5 Case 3 — Repeated Real Roots (★)</h3>
+<p><strong>예</strong> (Eq. 12.65):</p>
+<p>$$F(s) = \dfrac{100(s+25)}{s(s+5)^3} = \dfrac{K_1}{s} + \dfrac{K_2}{(s+5)^3} + \dfrac{K_3}{(s+5)^2} + \dfrac{K_4}{s+5}$$</p>
+<p>★ <strong>다중근 처리 규칙</strong> — 다중도 $r$ 의 폴 $-a$ 가 있으면, $K/(s+a)^r$ 부터 $K/(s+a)$ 까지 <strong>모든 차수의 항</strong>을 분해해야 함.</p>
+<p><strong>$K_2$</strong> (가장 높은 차수, $r=3$): cover-up
+$$K_2 = (s+5)^3 F(s)\big|_{s=-5} = \dfrac{100 \cdot 20}{-5} = -400$$</p>
+<p><strong>$K_3$</strong> ($r=2$): $(s+5)^3 F(s)$ 를 <strong>한 번 미분</strong> 후 $s=-5$ 대입
+$$K_3 = \dfrac{d}{ds}\!\left[(s+5)^3 F(s)\right]\bigg|_{s=-5} = 100\!\left[\dfrac{s - (s+25)}{s^2}\right]_{s=-5} = -100$$</p>
+<p><strong>$K_4$</strong> ($r=1$): 두 번 미분 + $\dfrac{1}{2!}$
+$$K_4 = \dfrac{1}{2!} \cdot \dfrac{d^2}{ds^2}\!\left[(s+5)^3 F(s)\right]\bigg|_{s=-5} = -20$$</p>
+<p><strong>$K_1$</strong>: 분자가 $s$ 인 인수이므로
+$$K_1 = sF(s)\big|_{s=0} = \dfrac{100 \cdot 25}{125} = 20$$</p>
+<p>★ <strong>일반 규칙</strong> — 다중도 $r$ 의 폴 $-a$ 에 대해, $K/(s+a)^{r-k}$ 의 계수는
+$$K_{r-k+1} = \dfrac{1}{k!} \cdot \dfrac{d^k}{ds^k}\!\left[(s+a)^r F(s)\right]\bigg|_{s=-a}, \quad k = 0, 1, \ldots, r-1.$$</p>
+<p><strong>결과</strong> — 테이블 6번 $t^n e^{-bt} u(t) \leftrightarrow n!/(s+b)^{n+1}$ 에 주의:
+$$\dfrac{-400}{(s+5)^3} = \dfrac{(-400/2!) \cdot 2!}{(s+5)^3} \;\Rightarrow\; -200\, t^2 e^{-5t}$$</p>
+<p>$$f(t) = \left[20 - 200\, t^2 e^{-5t} - 100\, t e^{-5t} - 20 e^{-5t}\right] u(t)$$</p>
+<h3 id="56-case-4--repeated-complex-roots">5.6 Case 4 — Repeated Complex Roots</h3>
+<p><strong>예</strong> (Eq. 12.75):
+$$F(s) = \dfrac{768}{(s^2 + 6s + 25)^2} = \dfrac{768}{(s+3-j4)^2 (s+3+j4)^2}$$</p>
+<p>분해:
+$$F(s) = \dfrac{K_1}{(s+3-j4)^2} + \dfrac{K_2}{s+3-j4} + \dfrac{K_1^*}{(s+3+j4)^2} + \dfrac{K_2^*}{s+3+j4}$$</p>
+<ul>
+<li>$K_1 = \dfrac{768}{(s+3+j4)^2}\bigg|_{s=-3+j4} = \dfrac{768}{(j8)^2} = -12$</li>
+<li>$K_2 = \dfrac{d}{ds}\!\left[\dfrac{768}{(s+3+j4)^2}\right]\bigg|_{s=-3+j4} = -\dfrac{2 \cdot 768}{(j8)^3} = -j3 = 3\angle{-90°}$</li>
+</ul>
+<p>★ <strong>conjugate 관계</strong> — $K_1^* = -12$ (실수이므로 자기 자신), $K_2^* = j3 = 3\angle{+90°}$.</p>
+<p><strong>결과</strong>:
+$$f(t) = \left[-24\, t e^{-3t} \cos 4t \;+\; 6 e^{-3t} \cos(4t - 90°)\right] u(t)$$</p>
+<h3 id="57-improper-rational--다항식-나누기">5.7 Improper Rational — 다항식 나누기</h3>
+<p><strong>예</strong> (slide p.35):
+$$F(s) = \dfrac{s^4 + 13 s^3 + 66 s^2 + 200 s + 300}{s^2 + 9s + 20}$$</p>
+<p>분자 4차 ≥ 분모 2차 → <strong>improper</strong>. 다항식 나누기:
+$$F(s) = s^2 + 4s + 10 + \dfrac{30s + 100}{s^2 + 9s + 20}$$</p>
+<p>나머지 부분을 PFE:
+$$\dfrac{30s + 100}{(s+4)(s+5)} = \dfrac{-20}{s+4} + \dfrac{50}{s+5}$$</p>
+<p><strong>인버스 LT</strong> — 상수항은 δ, $s$항은 δ′, $s^2$ 항은 δ″:
+$$f(t) = \dfrac{d^2 \delta(t)}{dt^2} + 4 \dfrac{d\delta(t)}{dt} + 10\, \delta(t) - (20 e^{-4t} - 50 e^{-5t})\, u(t)$$</p>
+<blockquote>
+<p><strong>"임펄스 함수도 실제 문제에서 존재할 수가 없죠. 무한대로 올라가는 그런 함수는 존재할 수가 없습니다. 그래서 이 텀들이 임프로프(improper)하다. 실제로 일어날 수 없는 거예요."</strong></p>
+</blockquote>
+<p>★ <strong>물리적 의미</strong> — δ 도함수가 출력에 나타나는 시스템은 비현실. 그래서 <strong>실용적으로 다루는 시스템은 항상 proper rational</strong>. Improper 형태가 나오면 모델링이 잘못됐다는 신호.</p>
+<hr />
+<h2 id="6-poles-and-zeros--라플라스-변환이-여는-새-지평-">6. Poles and Zeros — 라플라스 변환이 여는 새 지평 (★★★)</h2>
+<h3 id="61-정의">6.1 정의</h3>
+<p>라플라스 변환을 분자·분모 다항식 인수분해 형태로 쓰면:</p>
+<p>$$\boxed{\;F(s) = \dfrac{K(s + z_1)(s + z_2) \cdots (s + z_n)}{(s + p_1)(s + p_2) \cdots (s + p_m)}\;}\quad\text{(Eq. 12.90)}$$</p>
+<ul>
+<li><strong>Poles</strong>: $D(s) = 0$ 의 근 → $-p_1, -p_2, \ldots, -p_m$</li>
+<li><strong>$|F(s)| \to \infty$</strong> 인 s 값. ("라플라스 변환의 절대치를 무한대로 가게 하는 그 s값.")</li>
+<li><strong>Zeros</strong>: $N(s) = 0$ 의 근 → $-z_1, -z_2, \ldots, -z_n$</li>
+<li><strong>$F(s) = 0$</strong> 인 s 값.</li>
+</ul>
+<h3 id="62--부호-규약--자주-헷갈리는-함정">6.2 ★ 부호 규약 (★ 자주 헷갈리는 함정)</h3>
+<p>식 $(s + p_i)$ 에서 $p_i$ 는 <strong>인수의 계수일 뿐, 폴의 위치가 아님</strong>.</p>
+<ul>
+<li>인수 $(s + p_i) = 0$ → 폴 위치 $s = -p_i$.</li>
+<li>예: $F(s) = \dfrac{8(s^2 + 15s + 50)}{2(s^4 + 10s^3 + 35s^2 + 50s + 24)} = \dfrac{4(s+5)(s+10)}{(s+1)(s+2)(s+3)(s+4)}$</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>인수 형태</th>
+<th>폴/제로 위치</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$(s+1)(s+2)(s+3)(s+4)$ in $D(s)$</td>
+<td>poles: $-1, -2, -3, -4$ (1,2,3,4가 <strong>아님</strong>)</td>
+</tr>
+<tr>
+<td>$(s+5)(s+10)$ in $N(s)$</td>
+<td>zeros: $-5, -10$</td>
+</tr>
+</tbody>
+</table>
+<h3 id="63-왜-새로운-지평인가">6.3 왜 새로운 지평인가</h3>
+<ul>
+<li><strong>FT</strong>: $X(j\omega)$ 은 jω축 위의 1차원 함수 → 주파수 응답·스펙트럼만 노출.</li>
+<li><strong>LT</strong>: $X(s)$ 는 s-plane 전체 → <strong>폴 위치가 시스템 동특성을 완전히 결정</strong>:</li>
+<li>LHP 폴 ↔ 감쇠 응답 (BIBO 안정)</li>
+<li>jω축 폴 ↔ 주기 진동</li>
+<li>RHP 폴 ↔ 발산 (불안정)</li>
+<li>다중도 ↔ $t^k$ 곱하기 성장</li>
+</ul>
+<blockquote>
+<p><strong>"폴과 제로라는 개념을 이 (라플라스) 전달 함수로부터 찾아낼 수 있기 때문에, 그것으로부터 아주 시스템의 특성을 분석하고 스펙트럼 특성을 분석하는데 아주 유용한 그 도구가 될 수가 있습니다. 이것은 푸리어 트랜스폼에서는 얻어낼 수 없는 중요한 요소가 됩니다."</strong></p>
+</blockquote>
+<hr />
+<h2 id="7-pole-zero-plot-in-s-plane">7. Pole-Zero Plot in s-plane</h2>
+<h3 id="71-표기-규약">7.1 표기 규약</h3>
+<ul>
+<li>s-plane: 가로축 = $\sigma = \text{Re}\{s\}$, 세로축 = $j\omega = j \cdot \text{Im}\{s\}$.</li>
+<li><strong>Pole = X</strong> (cross)</li>
+<li><strong>Zero = O</strong> (circle)</li>
+<li>실수계수 다항식 ⇒ 복소근은 <strong>conjugate 쌍</strong> ⇒ 실수축에 대해 <strong>대칭</strong> (위·아래 거울상).</li>
+</ul>
+<h3 id="72-예-fig-1217-p37--stt-추가본에서-자세히-설명">7.2 예 (Fig 12.17, p.37 — STT "추가본"에서 자세히 설명)</h3>
+<p>$$F(s) = \dfrac{10(s+5)(s+3-j4)(s+3+j4)}{s(s+10)(s+6-j8)(s+6+j8)}$$</p>
+<p><strong>Poles</strong>: $0,\; -10,\; -6+j8,\; -6-j8$ (4개) — 2개 실수축, 2개 conjugate 쌍.
+<strong>Zeros</strong>: $-5,\; -3+j4,\; -3-j4$ (3개) — 1개 실수축, 2개 conjugate 쌍.</p>
+<pre><code>                jω
+                │
+        × ─ ─ ─ ┼ ─ ─ ─   +j8       ← pole (-6+j8)
+                │
+                O ─ ─ ─   +j4       ← zero (-3+j4)
+                │
+   ───×────────O────────×───────── σ
+       -10    -5  -3   -1      0
+              (poles: -10, 0;  zero: -5;  실수축)
+                │
+                O ─ ─ ─   -j4       ← zero (-3-j4)
+                │
+        × ─ ─ ─ ┼ ─ ─ ─   -j8       ← pole (-6-j8)
+                │
+</code></pre>
+<p>★ <strong>conjugate 대칭</strong> — jω축에 대해 위(허수부 +)와 아래(허수부 −)가 완전히 거울상.</p>
+<h3 id="73-실용--폴-분포로-시스템-동특성-즉시-읽기--시험-단골">7.3 실용 — 폴 분포로 시스템 동특성 즉시 읽기 (★ 시험 단골)</h3>
+<table>
+<thead>
+<tr>
+<th>폴 분포</th>
+<th>시간 응답 형태</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LHP 실수축 (-a, a&gt;0)</td>
+<td>$e^{-at}$ — 단조 감쇠</td>
+</tr>
+<tr>
+<td>LHP conjugate 쌍 (-α±jβ, α&gt;0)</td>
+<td>$e^{-\alpha t}\cos(\beta t + \theta)$ — 감쇠 진동</td>
+</tr>
+<tr>
+<td>jω축 (단순)</td>
+<td>정상 진동</td>
+</tr>
+<tr>
+<td>원점 (단순)</td>
+<td>step (final value 존재)</td>
+</tr>
+<tr>
+<td>LHP 중근</td>
+<td>$t^{k-1} e^{-at}$ — 잠시 증가 후 감쇠</td>
+</tr>
+<tr>
+<td>RHP</td>
+<td>발산 (불안정)</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/12_2_pole_zero_plot.html">12_2_pole_zero_plot.html</a>
+s-plane에서 pole(X)·zero(O) 마커를 슬라이더·드래그로 배치, conjugate 쌍 자동 표시.</p>
+</blockquote>
+<hr />
+<h2 id="w-워크시트-연습-문제">W. 워크시트 연습 문제</h2>
+<blockquote>
+<p><strong>출처</strong>: <code>../12주차/worksheet/worksheet(12주차-2교시).pdf</code>
+모범답안은 본 정리노트에 포함하지 않음 (CLAUDE.md <code>worksheet 모범답안 모음(누적)/</code> 참조 금지). 풀이는 별도 자료에서 확인.</p>
+</blockquote>
+<h3 id="w1-translation-in-the-time-domain">W.1 Translation in the Time Domain</h3>
+<blockquote>
+<p><strong>(a)</strong> $(t+1)\, e^{-(t-2)}\, u(t)$ 의 라플라스 변환을 구하세요.
+<strong>(b)</strong> $(t-1)\, e^{-(t-2)}\, u(t-1)$ 의 라플라스 변환을 구하세요.</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#3-translation-in-time-domain-time-shift">§3 Translation in Time Domain</a> (특히 §3.2의 "t를 모든 곳에서 t-a로" 규칙), <a href="#2-time-domain-differentiation--integration">§2 Differentiation/Integration</a> (테이블 5번 $e^{-bt}u(t) \leftrightarrow 1/(s+b)$).</li>
+<li><strong>접근 단서</strong>: (a) 시프트가 아닌 곱 형태 — 상수 분해 + $e^2$ 추출 후 테이블 4·5번 직접 적용. (b) $f(t-1)u(t-1)$ 형태 만들기 — $e^{-(t-2)} = e \cdot e^{-(t-1)}$ 로 분리 후 §3.1 공식.</li>
+</ul>
+<h3 id="w2-inverse-laplace-transform">W.2 Inverse Laplace Transform</h3>
+<blockquote>
+<p><strong>(a)</strong> $\dfrac{s+2}{s^2 + 4s + 3}$ 의 시간 영역 신호를 구하세요.
+<strong>(b)</strong> $\dfrac{s+2}{s^2 + 2s + 5}$ 의 시간 영역 신호를 구하세요. ($K e^{-\alpha t} \cos(\omega t + \theta)\, u(t)$ 형태로 표현하세요.) <strong>(과정 제시)</strong></p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: (a) <a href="#53-case-1--distinct-real-roots-cover-up-방법">§5.3 Case 1 — Distinct Real</a>. (b) <a href="#54-case-2--distinct-complex-roots-">§5.4 Case 2 — Distinct Complex</a>.</li>
+<li><strong>접근 단서</strong>: (a) 분모 인수분해 $s^2+4s+3 = (s+1)(s+3)$ → cover-up. (b) $s^2+2s+5 = (s+1)^2 + 4$ → conjugate 쌍 $-1 \pm j2$, $\alpha=1$, $\beta=2$. $2|K|e^{-\alpha t}\cos(\beta t + \theta)$ 형식에 맞춰 $K$ 의 절댓값·각도 산출.</li>
+</ul>
+<h3 id="w3-partial-fraction-expansion">W.3 Partial Fraction Expansion</h3>
+<blockquote>
+<p><strong>(a)</strong> $\dfrac{s+4}{(s+3)(s^2 + 4s + 3)(s^2 + 4s + 5)}$ 의 시간 영역 신호를 구하세요.
+<strong>(b)</strong> $\dfrac{s+4}{(s^2 + 2s + 5)^2}$ 의 시간 영역 신호를 구하세요.</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: (a) <a href="#53-case-1--distinct-real-roots-cover-up-방법">§5.3 Distinct Real</a> + <a href="#54-case-2--distinct-complex-roots-">§5.4 Distinct Complex</a> 혼합. (b) <a href="#56-case-4--repeated-complex-roots">§5.6 Case 4 — Repeated Complex</a>.</li>
+<li><strong>접근 단서</strong>: (a) $s^2+4s+3 = (s+1)(s+3)$ → 실수근 $(s+1), (s+3)$ 중복 주의. $s^2+4s+5 = (s+2)^2+1$ → $-2\pm j$. (b) $s^2+2s+5 = (s+1)^2 + 4$ → $-1\pm j2$ 의 중근. §5.6 형식의 $K_1, K_2$ 차례로 산출.</li>
+</ul>
+<h3 id="w4-poles-and-zeros">W.4 Poles and Zeros</h3>
+<blockquote>
+<p><strong>(a)</strong> $\dfrac{(s+3)(s-2)}{(s^2 + 4s + 3)(s^2 + 4s + 5)}$ 의 poles와 zeros를 구하고, s-평면 위에 pole-zero plot을 그리세요.
+<strong>(b)</strong> $\dfrac{s(s+4)}{(s^2 + 4s + 5)(s^2 + 2s + 2)^2}$ 의 poles와 zeros를 구하고, s-평면 위에 pole-zero plot을 그리세요.</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#6-poles-and-zeros--라플라스-변환이-여는-새-지평-">§6 Poles and Zeros</a> (부호 규약), <a href="#7-pole-zero-plot-in-s-plane">§7 Pole-Zero Plot</a> (X/O 표시 + conjugate 대칭).</li>
+<li><strong>접근 단서</strong>: (a) 인수 $(s-2)$ 주의 — zero $s = +2$ (RHP). $(s^2+4s+3)$ 의 실근과 $(s^2+4s+5)$ 의 complex root 구분. (b) $(s^2+2s+2)^2$ — 다중도 2의 complex conjugate pair → s-plane에 <strong>이중 X</strong> 또는 X 옆 숫자 2 표기.</li>
+</ul>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: 본문 §7과 동일 <a href="./interactive/12_2_pole_zero_plot.html">12_2_pole_zero_plot.html</a>. W.4 (a)(b) 의 인수를 직접 입력해 결과 plot 검증 가능.</p>
+</blockquote>
+<hr />
+<h2 id="끝-2-한-페이지-요약">(끝-2) 한 페이지 요약</h2>
+<pre><code>[Time Differentiation / Integration]
+    ─ d/dt ↔ s· − f(0⁻),  ∫ ↔ /s
+            │
+            ▼
+[Translation in Time Domain]
+    ─ f(t-a)u(t-a) ↔ e^{-as} F(s)
+    ─ t↦t-a &quot;모든 곳&quot; 치환 ★
+            │
+            ▼
+[Initial- / Final-Value Theorem]
+    ─ f(0⁺) = lim_{s→∞} sF(s),  f(∞) = lim_{s→0} sF(s)
+    ─ Final value는 폴이 LHP(+원점 simple)일 때만 ★
+            │
+            ▼
+[Rational Function]
+    ─ Proper (m&gt;n) → 그대로 PFE
+    ─ Improper (m≤n) → 다항식 나누기 → δ 도함수 + proper
+            │
+            ▼
+[Partial Fraction Expansion 4 케이스]
+    1) Distinct real   K/(s+a)      ↔  Ke^{-at}u(t)
+    2) Repeated real   K/(s+a)^r    ↔  Kt^{r-1}e^{-at}/(r-1)!·u(t)
+    3) Distinct cplx   K, K*         ↔  2|K|e^{-αt}cos(βt+∠K)·u(t)
+    4) Repeated cplx   K/(s+α-jβ)^r ↔  2|K|t^{r-1}e^{-αt}cos(βt+∠K)/(r-1)!·u(t)
+            │
+            ▼
+[Poles &amp; Zeros + s-plane Pole-Zero Plot]
+    ─ Pole(X) = D(s)=0 의 근,  Zero(O) = N(s)=0 의 근
+    ─ 부호 ★: (s+p)에서 pole = -p (p 자체 아님)
+    ─ Complex root → conjugate 쌍 → 실수축 대칭
+    ─ 폴 위치 = 시스템 동특성 → &quot;FT는 줄 수 없던 정보&quot; (★★★)
+            │
+            ▼
+[다음 시간 6.3절: Transfer Function H(s) 본격 활용 — LTI 시스템 분석]
+</code></pre>
+<hr />
+<h2 id="끝-1-시험퀴즈-포인트-체크리스트">(끝-1) 시험·퀴즈 포인트 체크리스트</h2>
+<ul>
+<li><input type="checkbox" disabled> Time differentiation $\mathcal{L}\{df/dt\} = sF(s) - f(0^-)$ — 0⁻ 채택 이유 답할 수 있나? — §2.1</li>
+<li><input type="checkbox" disabled> n차 미분 일반식 $s^n F(s) - s^{n-1} f(0^-) - \cdots - f^{(n-1)}(0^-)$ — s 차수 + 도함수 차수 = n−1 패턴 즉시 적용 가능? — §2.3</li>
+<li><input type="checkbox" disabled> Time integration $\mathcal{L}\{\int_{0^-}^t f\} = F(s)/s$ 의 의미 (미방 → 대수방정식) 설명 가능? — §2.4</li>
+<li><input type="checkbox" disabled> Time shift $\mathcal{L}\{f(t-a)u(t-a)\} = e^{-as}F(s)$ — "t를 모든 곳에서 t-a로" 규칙 ★ 적용 가능? — §3.2</li>
+<li><input type="checkbox" disabled> $t\,u(t-a)$, $(t-a)\,u(t)$ 같은 변종을 정확히 분해해 LT 계산 가능? — §3.2 표</li>
+<li><input type="checkbox" disabled> Initial Value Theorem $f(0^+) = \lim_{s\to\infty} sF(s)$ 검산용 활용 가능? — §4.1</li>
+<li><input type="checkbox" disabled> Final Value Theorem $f(\infty) = \lim_{s\to 0} sF(s)$ 와 <strong>사용 조건 (모든 폴이 LHP + 원점 simple)</strong> 정확히 진술 가능? — §4.3</li>
+<li><input type="checkbox" disabled> Proper vs Improper rational 구분 (m vs n) — 어느 쪽이 인버스 LT 표준 대상인가? — §5.1</li>
+<li><input type="checkbox" disabled> <strong>Case 1 Distinct Real</strong> — cover-up 트릭으로 $K_i = (s+a_i) F(s)\big|_{s=-a_i}$ 즉시 계산? — §5.3</li>
+<li><input type="checkbox" disabled> PFE 결과 검산법 — 분자 0이 되는 s값 대입해 0 확인 가능? — §5.3 식 검증</li>
+<li><input type="checkbox" disabled> <strong>Case 2 Distinct Complex</strong> — $K_2 = K_3^*$ 관계와 $2|K|e^{-\alpha t}\cos(\beta t + \theta)$ 표현 유도? $\theta = \angle K$ (허수부 + 폴의 K) ★ — §5.4</li>
+<li><input type="checkbox" disabled> <strong>Case 3 Repeated Real</strong> — $K_r$ 부터 $K_1$ 까지 미분 횟수 $k$ 에 따라 $\frac{1}{k!} \cdot \frac{d^k}{ds^k}[\ldots]\big|_{s=-a}$ 적용 가능? — §5.5</li>
+<li><input type="checkbox" disabled> Repeated real 결과식에서 테이블 6번 $\frac{n!}{(s+b)^{n+1}}$ 의 $n!$ 보정 잊지 않나? (예: $-400/(s+5)^3 \to -200 t^2 e^{-5t}$) — §5.5</li>
+<li><input type="checkbox" disabled> <strong>Case 4 Repeated Complex</strong> — 4개 항(각 폴마다 차수 r, r-1, …, 1) 분해 가능? — §5.6</li>
+<li><input type="checkbox" disabled> <strong>Improper</strong> — 다항식 나누기 후 quotient는 $\delta, \delta', \delta''$ 도함수로 변환, 물리적 부적합성 설명 가능? — §5.7</li>
+<li><input type="checkbox" disabled> Pole 정의 ($D(s)=0$, $|F| \to \infty$), Zero 정의 ($N(s)=0$, $F = 0$) 답변 가능? — §6.1</li>
+<li><input type="checkbox" disabled> <strong>부호 규약</strong> $(s+p)$ → pole = $-p$ ★ (p 자체 아님) 헷갈리지 않나? — §6.2</li>
+<li><input type="checkbox" disabled> Pole-Zero plot 표기: X = pole, O = zero, conjugate 대칭 — 그릴 수 있나? — §7.1, §7.2</li>
+<li><input type="checkbox" disabled> 폴 위치별 동특성 표 (LHP/jω축/RHP × 단순/중근) 즉시 작성 가능? — §7.3</li>
+<li><input type="checkbox" disabled> <strong>W.1</strong>: $(t+1)e^{-(t-2)}u(t)$ — 곱 형태 분해 + 상수 추출 ($e^2$) + 테이블 4·5번 직접 적용 가능? — §2·§3</li>
+<li><input type="checkbox" disabled> <strong>W.1</strong>: $(t-1)e^{-(t-2)}u(t-1)$ — $e^{-(t-2)} = e \cdot e^{-(t-1)}$ 분리 후 §3.1 시프트 공식? — §3.1</li>
+<li><input type="checkbox" disabled> <strong>W.2 (a)</strong>: $(s+2)/(s^2+4s+3)$ — 분모 $(s+1)(s+3)$ distinct real, cover-up? — §5.3</li>
+<li><input type="checkbox" disabled> <strong>W.2 (b)</strong>: $(s+2)/(s^2+2s+5)$ — $-1 \pm j2$ distinct complex, $K e^{-\alpha t}\cos(\omega t + \theta)$ 형태 산출? — §5.4</li>
+<li><input type="checkbox" disabled> <strong>W.3 (a)</strong>: distinct real $(s+1)(s+3) + (s+3)$ 중복 주의 + complex pair $-2\pm j$ 혼합 PFE 가능? — §5.3+§5.4</li>
+<li><input type="checkbox" disabled> <strong>W.3 (b)</strong>: $(s^2+2s+5)^2$ 중복 complex pair $-1\pm j2$ Case 4 적용 가능? — §5.6</li>
+<li><input type="checkbox" disabled> <strong>W.4 (a)</strong>: zero $s=+2$ (RHP zero) 포함, conjugate complex pair $-2\pm j$ + 실수 $-1, -3$ s-plane 표기 가능? — §7</li>
+<li><input type="checkbox" disabled> <strong>W.4 (b)</strong>: $(s^2+2s+2)^2$ 중복 complex pair $-1\pm j$ — 이중 X 또는 다중도 숫자 표기 가능? — §7</li>
+</ul>
+<hr />
+<h2 id="끝-직전-강의12주차-1교시와의-연결-흐름">(끝) 직전 강의(12주차 1교시)와의 연결 흐름</h2>
+<table>
+<thead>
+<tr>
+<th>12주차 1교시 — Laplace Transform 출발</th>
+<th>12주차 2교시 — Additional + Poles/Zeros</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LT 정의 $X(s) = \int_{0^-}^\infty x(t)e^{-st}dt$, $s = \sigma+j\omega$</td>
+<td>Time differentiation/integration 성질로 미방 → <strong>대수방정식</strong> 환원</td>
+</tr>
+<tr>
+<td>ROC, FT ⊂ LT ($\text{jω-axis} \in $ ROC 일 때)</td>
+<td><strong>Initial/Final Value Theorem</strong> — s 영역에서 시간 극한 직접 추출</td>
+</tr>
+<tr>
+<td>Short Table 17 쌍 + 기본 성질 (linearity, time shift, scaling, multiplication)</td>
+<td>Time shift "t↦t-a 모든 곳" 규칙 ★ + 변종 분해</td>
+</tr>
+<tr>
+<td>Rational function 형태 + 전달함수 $H(s)$ 정의</td>
+<td><strong>PFE 4 케이스 완전 정복</strong> + Improper → δ 도함수</td>
+</tr>
+<tr>
+<td>LT가 FT 못하던 nonzero IC·전달함수를 다룸</td>
+<td><strong>Poles &amp; Zeros + s-plane Pole-Zero Plot</strong> ★★★ — 시스템 동특성을 폴 위치로 즉독</td>
+</tr>
+<tr>
+<td>(다음 단계 예고: 전달함수 본격 활용)</td>
+<td>→ <strong>6.3절 Transfer Function</strong> — LTI 분석의 핵심</td>
+</tr>
+</tbody>
+</table>
+<div class="rh-footer">자동 생성 읽기 뷰 — 정본: <code>12주차_2교시_정리노트.md</code> · KaTeX 수식 렌더 · 다크/라이트 자동</div>
+</main>
+<script defer src="./assets/katex/katex.min.js"></script>
+<script defer src="./assets/katex/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,strict:false});"></script>
+</body>
+</html>

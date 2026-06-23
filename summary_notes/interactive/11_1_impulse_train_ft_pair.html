@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>임펄스 트레인 FT 쌍 — 시간↔주파수 역수 관계</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --border: #e2e2e2;
+    --accent: #0066cc;
+    --time: #cf3a3a;
+    --freq: #2a6fdb;
+    --axis: #888;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --border: #2a2e36;
+      --accent: #4cc2ff;
+      --time: #ff6b6b;
+      --freq: #6fb1ff;
+      --axis: #6a7180;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { padding: 24px; max-width: 1280px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 700; }
+  .sub { color: var(--muted); margin-bottom: 18px; font-size: 13px; }
+  .sub code { background: var(--panel); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); }
+  .layout { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px;
+  }
+  .panel h2 {
+    margin: 0 0 8px; font-size: 14px; font-weight: 600;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .panel h2 .badge {
+    font-size: 11px; padding: 1px 6px; border-radius: 3px;
+    background: var(--accent); color: white;
+  }
+  .panel h2 .badge.t { background: var(--time); }
+  .panel h2 .badge.f { background: var(--freq); }
+  svg { display: block; width: 100%; height: auto; }
+  .control-row {
+    display: flex; align-items: center; gap: 10px;
+    margin: 10px 0; font-size: 13px;
+  }
+  .control-row label { flex: 0 0 110px; color: var(--muted); }
+  .control-row input[type=range] { flex: 1; }
+  .control-row .val {
+    flex: 0 0 80px; text-align: right;
+    font-variant-numeric: tabular-nums; font-weight: 600;
+  }
+  .formula {
+    font-family: "Consolas", "Menlo", monospace;
+    background: var(--bg); padding: 10px;
+    border-radius: 6px; border: 1px solid var(--border);
+    font-size: 12.5px; margin: 8px 0; line-height: 1.6;
+  }
+  .status-card {
+    margin-top: 12px; padding: 12px;
+    border-radius: 8px; border: 1px solid var(--border);
+    font-size: 13px; line-height: 1.6;
+  }
+  .status-card .row {
+    display: flex; justify-content: space-between;
+    align-items: baseline; margin: 2px 0;
+  }
+  .status-card .row .label { color: var(--muted); }
+  .status-card .row .num {
+    font-variant-numeric: tabular-nums; font-weight: 700;
+  }
+  .status-card .row .num.t { color: var(--time); }
+  .status-card .row .num.f { color: var(--freq); }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .axis-label { font-size: 11px; fill: var(--muted); }
+  text { fill: var(--text); font-family: inherit; }
+</style>
+</head>
+<body>
+  <h1>임펄스 트레인 FT 쌍 — δ_T(t) ↔ (1/T)·δ_{Fₛ}(f)</h1>
+  <div class="sub">
+    출처: <code>11주차_1교시_정리노트.md</code> §10 · 시간 간격 T ↔ 주파수 간격 Fₛ = 1/T (역수 관계)
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="panel">
+        <h2><span class="badge t">시간 영역</span> δ_T(t) — 주기 T의 임펄스 트레인</h2>
+        <svg id="tSvg" viewBox="0 0 720 200" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <div class="panel" style="margin-top: 12px;">
+        <h2><span class="badge f">주파수 영역</span> (1/T)·δ_{Fₛ}(f) — 주기 Fₛ의 임펄스 트레인</h2>
+        <svg id="fSvg" viewBox="0 0 720 200" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>제어 &amp; 상태</h2>
+
+      <div class="control-row">
+        <label>시간 간격 T</label>
+        <input id="T" type="range" min="0.05" max="0.4" step="0.01" value="0.15">
+        <span class="val" id="Tval"></span>
+      </div>
+
+      <div class="status-card" id="status"></div>
+
+      <div class="formula">
+        δ_T(t) = Σ δ(t − nT)<br>
+        &nbsp;&nbsp;&nbsp; <span style="color: var(--accent)">↕ FT</span><br>
+        (1/T)·δ_{Fₛ}(f) = (1/T) Σ δ(f − nFₛ),&nbsp;&nbsp; Fₛ = 1/T<br><br>
+        <strong>역수 관계 (Time–Frequency Duality)</strong><br>
+        T ↑ &nbsp; ⇒ &nbsp; Fₛ ↓ , &nbsp;진폭 1/T ↑<br>
+        T ↓ &nbsp; ⇒ &nbsp; Fₛ ↑ , &nbsp;진폭 1/T ↓
+      </div>
+
+      <div style="margin-top: 12px; font-size: 12.5px; color: var(--muted); line-height: 1.6;">
+        <strong>관찰 포인트</strong><br>
+        ① T를 늘리면 시간 영역 임펄스 간격은 넓어지고, 동시에 주파수 영역 임펄스 간격은 좁아짐.<br>
+        ② 주파수 영역 임펄스 진폭은 1/T로 변함 — 두 영역의 "면적" 보존이라는 직관.<br>
+        ③ <em>같은 dual 관계</em>가 §4에서 X̃(f) = (1/T)·ΣX(f−nFₛ) 식의 1/T 인자를 만든다.
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function() {
+    const tSvg = document.getElementById('tSvg');
+    const fSvg = document.getElementById('fSvg');
+    const Tel = document.getElementById('T');
+    const Tval = document.getElementById('Tval');
+    const status = document.getElementById('status');
+
+    const W = 720;
+    const padL = 50, padR = 20, padT = 20, padB = 40;
+    const panelH = 200;
+    const plotW = W - padL - padR;
+    const plotH = panelH - padT - padB;
+
+    const tWin = 1.5;   // ±tWin/2 visible in time
+    const fWin = 60;    // ±fWin/2 visible in freq (Hz)
+
+    function tToX(t) { return padL + (t + tWin/2) / tWin * plotW; }
+    function fToX(f) { return padL + (f + fWin/2) / fWin * plotW; }
+    function ampToY(a, maxA) {
+      return padT + plotH - (a / maxA) * plotH * 0.85;
+    }
+
+    function drawAxis(svg, label, ticks) {
+      const y0 = padT + plotH;
+      const ax = document.createElementNS('http://www.w3.org/2000/svg','line');
+      ax.setAttribute('x1', padL); ax.setAttribute('x2', W - padR);
+      ax.setAttribute('y1', y0); ax.setAttribute('y2', y0);
+      ax.setAttribute('class', 'axis-line');
+      svg.appendChild(ax);
+
+      for (const t of ticks) {
+        const xv = t.x;
+        const tk = document.createElementNS('http://www.w3.org/2000/svg','line');
+        tk.setAttribute('x1', xv); tk.setAttribute('x2', xv);
+        tk.setAttribute('y1', y0 - 3); tk.setAttribute('y2', y0 + 3);
+        tk.setAttribute('class', 'axis-line');
+        svg.appendChild(tk);
+        const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+        lbl.setAttribute('x', xv); lbl.setAttribute('y', y0 + 14);
+        lbl.setAttribute('class', 'axis-label');
+        lbl.setAttribute('text-anchor', 'middle');
+        lbl.textContent = t.label;
+        svg.appendChild(lbl);
+      }
+      const llbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+      llbl.setAttribute('x', W - padR); llbl.setAttribute('y', y0 + 28);
+      llbl.setAttribute('class', 'axis-label');
+      llbl.setAttribute('text-anchor', 'end');
+      llbl.textContent = label;
+      svg.appendChild(llbl);
+    }
+
+    function drawImpulse(svg, x, height, color, maxA) {
+      const y0 = padT + plotH;
+      const y1 = ampToY(height, maxA);
+      const st = document.createElementNS('http://www.w3.org/2000/svg','line');
+      st.setAttribute('x1', x); st.setAttribute('x2', x);
+      st.setAttribute('y1', y0); st.setAttribute('y2', y1);
+      st.setAttribute('stroke', color);
+      st.setAttribute('stroke-width', '2.5');
+      svg.appendChild(st);
+      const tri = document.createElementNS('http://www.w3.org/2000/svg','polygon');
+      tri.setAttribute('points', `${x-4},${y1+5} ${x+4},${y1+5} ${x},${y1}`);
+      tri.setAttribute('fill', color);
+      svg.appendChild(tri);
+    }
+
+    function render() {
+      const T = parseFloat(Tel.value);
+      const Fs = 1 / T;
+      Tval.textContent = T.toFixed(3) + ' s';
+
+      // ===== TIME =====
+      while (tSvg.firstChild) tSvg.removeChild(tSvg.firstChild);
+      // ticks at multiples of 0.5
+      const tTicks = [];
+      for (let i = -3; i <= 3; i++) {
+        const t = i * 0.5;
+        if (Math.abs(t) <= tWin/2) tTicks.push({ x: tToX(t), label: t.toFixed(1) });
+      }
+      drawAxis(tSvg, 't (s)', tTicks);
+
+      // time-domain impulses: amplitude = 1
+      const tMaxA = 1.2;
+      const half = Math.ceil((tWin/2) / T);
+      let tCount = 0;
+      for (let n = -half; n <= half; n++) {
+        const tn = n * T;
+        if (Math.abs(tn) > tWin/2) continue;
+        const xv = tToX(tn);
+        drawImpulse(tSvg, xv, 1, 'var(--time)', tMaxA);
+        tCount++;
+        // label n=0 only
+        if (n === 0) {
+          const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+          lbl.setAttribute('x', xv); lbl.setAttribute('y', ampToY(1, tMaxA) - 6);
+          lbl.setAttribute('class', 'axis-label');
+          lbl.setAttribute('fill', 'var(--time)');
+          lbl.setAttribute('text-anchor', 'middle');
+          lbl.textContent = '1';
+          tSvg.appendChild(lbl);
+        }
+      }
+      // T arrow between two adjacent impulses near center
+      {
+        const x0 = tToX(0), x1 = tToX(T);
+        const yArr = padT + 30;
+        const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+        line.setAttribute('x1', x0); line.setAttribute('x2', x1);
+        line.setAttribute('y1', yArr); line.setAttribute('y2', yArr);
+        line.setAttribute('stroke', 'var(--muted)');
+        line.setAttribute('stroke-width', '1');
+        line.setAttribute('marker-start', 'url(#arrL)');
+        line.setAttribute('marker-end', 'url(#arrR)');
+        tSvg.appendChild(line);
+        // arrows
+        const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+        defs.innerHTML = `
+          <marker id="arrL" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M 0 5 L 10 0 L 10 10 Z" fill="var(--muted)"/>
+          </marker>
+          <marker id="arrR" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M 0 0 L 10 5 L 0 10 Z" fill="var(--muted)"/>
+          </marker>`;
+        tSvg.appendChild(defs);
+        const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+        lbl.setAttribute('x', (x0+x1)/2); lbl.setAttribute('y', yArr - 4);
+        lbl.setAttribute('class', 'axis-label');
+        lbl.setAttribute('text-anchor', 'middle');
+        lbl.textContent = `T = ${T.toFixed(3)} s`;
+        tSvg.appendChild(lbl);
+      }
+
+      // ===== FREQ =====
+      while (fSvg.firstChild) fSvg.removeChild(fSvg.firstChild);
+      const fTicks = [];
+      for (let i = -3; i <= 3; i++) {
+        const f = i * 20;
+        if (Math.abs(f) <= fWin/2) fTicks.push({ x: fToX(f), label: f.toString() });
+      }
+      drawAxis(fSvg, 'f (Hz)', fTicks);
+
+      // freq-domain impulses: amplitude = 1/T, draw scaled but show actual value
+      const fAmp = 1 / T;
+      const fMaxA = 30; // visualization scale; max amplitude shows up to 1/T_min ~ 20
+      const halfF = Math.ceil((fWin/2) / Fs);
+      let fCount = 0;
+      for (let n = -halfF; n <= halfF; n++) {
+        const fn = n * Fs;
+        if (Math.abs(fn) > fWin/2) continue;
+        const xv = fToX(fn);
+        drawImpulse(fSvg, xv, fAmp, 'var(--freq)', fMaxA);
+        fCount++;
+        if (n === 0) {
+          const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+          lbl.setAttribute('x', xv); lbl.setAttribute('y', ampToY(fAmp, fMaxA) - 6);
+          lbl.setAttribute('class', 'axis-label');
+          lbl.setAttribute('fill', 'var(--freq)');
+          lbl.setAttribute('text-anchor', 'middle');
+          lbl.textContent = `1/T=${fAmp.toFixed(2)}`;
+          fSvg.appendChild(lbl);
+        }
+      }
+      // Fs arrow
+      {
+        const x0 = fToX(0), x1 = fToX(Fs);
+        const yArr = padT + 30;
+        const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+        line.setAttribute('x1', x0); line.setAttribute('x2', x1);
+        line.setAttribute('y1', yArr); line.setAttribute('y2', yArr);
+        line.setAttribute('stroke', 'var(--muted)');
+        line.setAttribute('stroke-width', '1');
+        line.setAttribute('marker-start', 'url(#arrL2)');
+        line.setAttribute('marker-end', 'url(#arrR2)');
+        fSvg.appendChild(line);
+        const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+        defs.innerHTML = `
+          <marker id="arrL2" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M 0 5 L 10 0 L 10 10 Z" fill="var(--muted)"/>
+          </marker>
+          <marker id="arrR2" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M 0 0 L 10 5 L 0 10 Z" fill="var(--muted)"/>
+          </marker>`;
+        fSvg.appendChild(defs);
+        const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+        lbl.setAttribute('x', (x0+x1)/2); lbl.setAttribute('y', yArr - 4);
+        lbl.setAttribute('class', 'axis-label');
+        lbl.setAttribute('text-anchor', 'middle');
+        lbl.textContent = `Fₛ = ${Fs.toFixed(2)} Hz`;
+        fSvg.appendChild(lbl);
+      }
+
+      // ===== status =====
+      let h = '';
+      h += `<div class="row"><span class="label">시간 간격 T</span><span class="num t">${T.toFixed(3)} s</span></div>`;
+      h += `<div class="row"><span class="label">주파수 간격 Fₛ = 1/T</span><span class="num f">${Fs.toFixed(2)} Hz</span></div>`;
+      h += `<div class="row"><span class="label">시간 임펄스 진폭</span><span class="num t">1</span></div>`;
+      h += `<div class="row"><span class="label">주파수 임펄스 진폭</span><span class="num f">1/T = ${(1/T).toFixed(2)}</span></div>`;
+      h += `<div class="row" style="margin-top: 6px;"><span class="label">검산 T × Fₛ</span><span class="num">${(T*Fs).toFixed(3)} (= 1)</span></div>`;
+      status.innerHTML = h;
+    }
+
+    Tel.addEventListener('input', render);
+    render();
+  })();
+  </script>
+</body>
+</html>

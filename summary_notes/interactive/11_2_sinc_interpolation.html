@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sinc 인터폴레이션 — Interactive</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --accent: #0066cc;
+    --grid: #e0e0e0;
+    --axis: #333333;
+    --original: #d93b3b;
+    --reconstr: #2a8e2a;
+    --reconstr-fade: rgba(42, 142, 42, 0.25);
+    --sinc-active: #0066cc;
+    --sinc-faded: rgba(60, 60, 60, 0.25);
+    --sample: #b35900;
+    --sample-active: #ff8c1a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --accent: #4cc2ff;
+      --grid: #2a2f38;
+      --axis: #b0b0b0;
+      --original: #ff7070;
+      --reconstr: #60d860;
+      --reconstr-fade: rgba(96, 216, 96, 0.3);
+      --sinc-active: #4cc2ff;
+      --sinc-faded: rgba(200, 200, 200, 0.18);
+      --sample: #ffb060;
+      --sample-active: #ffdc60;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.5;
+  }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .sub code { background: var(--panel); padding: 2px 6px; border-radius: 3px; font-size: 12px; }
+  .layout { display: grid; grid-template-columns: 1fr 340px; gap: 20px; }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border-radius: 8px; padding: 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+  .controls { display: flex; flex-direction: column; gap: 14px; }
+  .control { display: flex; flex-direction: column; gap: 4px; }
+  .control-label {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 13px; color: var(--muted);
+  }
+  .control-value { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .formula {
+    background: var(--panel); border-left: 3px solid var(--accent);
+    padding: 8px 12px; margin: 10px 0;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 12px;
+  }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .swatch { width: 14px; height: 8px; border-radius: 2px; }
+  button {
+    padding: 6px 12px; font: inherit; font-size: 12px;
+    background: var(--accent); color: white; border: none; border-radius: 4px;
+    cursor: pointer;
+  }
+  button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .grid-line { stroke: var(--grid); stroke-width: 0.6; }
+  .label-text { fill: var(--text); font-size: 11px; }
+  .axis-text { fill: var(--muted); font-size: 10px; }
+</style>
+</head>
+<body>
+  <h1>Sinc 인터폴레이션 — 이상적 복원</h1>
+  <div class="sub">출처: <code>11주차_2교시_정리노트.md</code> §6</div>
+
+  <div class="layout">
+    <div class="panel">
+      <svg id="plot" viewBox="0 0 760 420" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="legend">
+        <div class="legend-item"><span class="swatch" style="background: var(--original); opacity: 0.7;"></span>원 x(t)</div>
+        <div class="legend-item"><span class="swatch" style="background: var(--sample);"></span>샘플 x(kTs)</div>
+        <div class="legend-item"><span class="swatch" style="background: var(--sinc-active);"></span>활성 sinc (호버 시)</div>
+        <div class="legend-item"><span class="swatch" style="background: var(--reconstr);"></span>합산 x̂(t) = Σ x(kTs)·sinc</div>
+      </div>
+    </div>
+
+    <div class="panel controls">
+      <div class="control">
+        <div class="control-label">
+          <span>샘플 간격 Ts</span>
+          <span class="control-value"><span id="Ts-val">0.20</span> s</span>
+        </div>
+        <input id="Ts" type="range" min="0.08" max="0.60" step="0.01" value="0.20">
+      </div>
+
+      <div class="control">
+        <div class="control-label">
+          <span>인터폴레이션 진행도</span>
+          <span class="control-value"><span id="prog-val">100</span> %</span>
+        </div>
+        <input id="prog" type="range" min="0" max="100" step="1" value="100">
+      </div>
+
+      <div style="display: flex; gap: 8px;">
+        <button id="hover-toggle">개별 sinc 강조 ON</button>
+        <button class="secondary" id="reset">Reset</button>
+      </div>
+
+      <div class="formula">x̂(t) = Σ x(kTs) · sinc[(t − kTs) / Ts]</div>
+
+      <div style="font-size: 12px; color: var(--muted); line-height: 1.6;">
+        <strong>관찰 포인트</strong>:<br>
+        • 빨강 = 원 신호 (대역 B ≈ 2 Hz)<br>
+        • 주황 점 = 샘플 위치 x(kTs)<br>
+        • 초록 = 모든 sinc의 가중 합 (= x̂(t))<br>
+        • <strong>샘플 위치에서</strong>: 자기 sinc만 1, 나머지 sinc는 모두 0 → x̂(kTs) = x(kTs)<br>
+        • <strong>샘플 사이</strong>: 모든 sinc가 가중 합되어 곡선이 채워짐<br>
+        • Ts를 크게 → 샘플 부족 → x̂ ≠ x
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const svg = document.getElementById('plot');
+    const Tsslider = document.getElementById('Ts');
+    const progSlider = document.getElementById('prog');
+    const TsVal = document.getElementById('Ts-val');
+    const progVal = document.getElementById('prog-val');
+    const hoverBtn = document.getElementById('hover-toggle');
+    const resetBtn = document.getElementById('reset');
+
+    const SVG_W = 760, SVG_H = 420;
+    const margin = { top: 30, right: 24, bottom: 50, left: 30 };
+    const W = SVG_W - margin.left - margin.right;
+    const H = SVG_H - margin.top - margin.bottom;
+    const T_MIN = -1.5, T_MAX = 3.5;
+    const Y_MAX = 1.8, Y_MIN = -1.0;
+    const t2px = (t) => margin.left + ((t - T_MIN) / (T_MAX - T_MIN)) * W;
+    const y2px = (y) => margin.top + ((Y_MAX - y) / (Y_MAX - Y_MIN)) * H;
+
+    function x(t) {
+      return Math.exp(-0.35 * t * t) * Math.cos(2 * Math.PI * 0.8 * t)
+           + 0.3 * Math.exp(-0.6 * (t - 1.5) * (t - 1.5));
+    }
+
+    function sinc(x) {
+      if (Math.abs(x) < 1e-9) return 1;
+      const px = Math.PI * x;
+      return Math.sin(px) / px;
+    }
+
+    let hoverEnabled = true;
+    let activeK = null;
+
+    function ns(tag, attrs = {}, parent = null) {
+      const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+      if (parent) parent.appendChild(e);
+      return e;
+    }
+
+    function render() {
+      const Ts = parseFloat(Tsslider.value);
+      const prog = parseFloat(progSlider.value) / 100;
+      TsVal.textContent = Ts.toFixed(2);
+      progVal.textContent = (prog * 100).toFixed(0);
+
+      svg.innerHTML = '';
+
+      for (let t = -2; t <= 4; t += 0.5) {
+        ns('line', {
+          x1: t2px(t), y1: margin.top, x2: t2px(t), y2: margin.top + H,
+          class: 'grid-line'
+        }, svg);
+      }
+
+      const zeroY = y2px(0);
+      ns('line', {
+        x1: margin.left, y1: zeroY, x2: margin.left + W, y2: zeroY,
+        class: 'axis-line'
+      }, svg);
+
+      const origPts = [];
+      const RES = 400;
+      for (let i = 0; i <= RES; i++) {
+        const t = T_MIN + ((T_MAX - T_MIN) * i) / RES;
+        origPts.push([t, x(t)]);
+      }
+      const origD = 'M ' + origPts.map(([t, y]) => `${t2px(t)} ${y2px(y)}`).join(' L ');
+      ns('path', {
+        d: origD, fill: 'none',
+        stroke: 'var(--original)', 'stroke-width': 2,
+        'stroke-dasharray': '4 3', opacity: 0.7
+      }, svg);
+
+      const samples = [];
+      const kMin = Math.floor(T_MIN / Ts) - 2;
+      const kMax = Math.ceil(T_MAX / Ts) + 2;
+      for (let k = kMin; k <= kMax; k++) {
+        samples.push({ k, tk: k * Ts, xk: x(k * Ts) });
+      }
+
+      const reconN = Math.floor(prog * 600);
+      const reconPts = [];
+      for (let i = 0; i <= reconN; i++) {
+        const t = T_MIN + ((T_MAX - T_MIN) * i) / 600;
+        let sum = 0;
+        for (const s of samples) sum += s.xk * sinc((t - s.tk) / Ts);
+        reconPts.push([t, sum]);
+      }
+
+      if (hoverEnabled && activeK !== null) {
+        for (const s of samples) {
+          if (Math.abs(s.tk) > T_MAX + 1 && Math.abs(s.tk) > -T_MIN + 1) continue;
+          const pts = [];
+          for (let i = 0; i <= 200; i++) {
+            const t = T_MIN + ((T_MAX - T_MIN) * i) / 200;
+            pts.push([t, s.xk * sinc((t - s.tk) / Ts)]);
+          }
+          const d = 'M ' + pts.map(([t, y]) => `${t2px(t)} ${y2px(y)}`).join(' L ');
+          const isActive = s.k === activeK;
+          ns('path', {
+            d, fill: 'none',
+            stroke: isActive ? 'var(--sinc-active)' : 'var(--sinc-faded)',
+            'stroke-width': isActive ? 1.8 : 0.8,
+            opacity: isActive ? 1 : 0.7
+          }, svg);
+        }
+      }
+
+      if (reconPts.length > 1) {
+        const reconD = 'M ' + reconPts.map(([t, y]) => `${t2px(t)} ${y2px(y)}`).join(' L ');
+        ns('path', {
+          d: reconD, fill: 'none',
+          stroke: 'var(--reconstr)', 'stroke-width': 2.4
+        }, svg);
+      }
+
+      for (const s of samples) {
+        if (s.tk < T_MIN - 0.1 || s.tk > T_MAX + 0.1) continue;
+        const isActive = hoverEnabled && s.k === activeK;
+        ns('line', {
+          x1: t2px(s.tk), y1: zeroY,
+          x2: t2px(s.tk), y2: y2px(s.xk),
+          stroke: isActive ? 'var(--sample-active)' : 'var(--sample)',
+          'stroke-width': isActive ? 2.2 : 1.4
+        }, svg);
+        const dot = ns('circle', {
+          cx: t2px(s.tk), cy: y2px(s.xk),
+          r: isActive ? 5.5 : 4,
+          fill: isActive ? 'var(--sample-active)' : 'var(--sample)',
+          stroke: 'var(--panel)', 'stroke-width': 1.5,
+          style: 'cursor: pointer;'
+        }, svg);
+        dot.addEventListener('mouseenter', () => { activeK = s.k; render(); });
+        dot.addEventListener('mouseleave', () => { activeK = null; render(); });
+      }
+
+      for (let t = -1; t <= 3; t++) {
+        ns('line', {
+          x1: t2px(t), y1: zeroY - 3, x2: t2px(t), y2: zeroY + 3,
+          class: 'axis-line'
+        }, svg);
+        const tx = ns('text', {
+          x: t2px(t), y: zeroY + 16, 'text-anchor': 'middle', class: 'axis-text'
+        }, svg);
+        tx.textContent = t;
+      }
+
+      const xlabel = ns('text', { x: margin.left + W - 4, y: zeroY - 6, 'text-anchor': 'end', class: 'label-text' }, svg);
+      xlabel.textContent = 't [s]';
+    }
+
+    Tsslider.addEventListener('input', render);
+    progSlider.addEventListener('input', render);
+    hoverBtn.addEventListener('click', () => {
+      hoverEnabled = !hoverEnabled;
+      hoverBtn.textContent = `개별 sinc 강조 ${hoverEnabled ? 'ON' : 'OFF'}`;
+      if (!hoverEnabled) activeK = null;
+      render();
+    });
+    resetBtn.addEventListener('click', () => {
+      Tsslider.value = 0.20;
+      progSlider.value = 100;
+      activeK = null;
+      render();
+    });
+    render();
+  </script>
+</body>
+</html>

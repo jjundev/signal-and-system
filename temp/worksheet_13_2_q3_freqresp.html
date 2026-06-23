@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13주차 2교시 워크시트 [3] — Frequency Response |H(ω)|</title>
+<style>
+  :root {
+    --bg: #0f1419; --panel: #1a2230; --ink: #e6edf3; --muted: #8b98a9;
+    --grid: #2a3647; --axis: #5b6b80;
+    --stable: #3fb950; --unstable: #f85149; --marginal: #d29922;
+    --curve: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    background: var(--bg); color: var(--ink);
+    font-family: "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+  @media (max-width: 880px){ .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--grid);
+    border-radius: 10px; padding: 14px 16px 16px;
+  }
+  .card-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .tag { font-weight: 700; font-size: 16px; }
+  .hs { color: var(--ink); font-size: 14px; font-family: "Cambria Math", "Consolas", monospace; }
+  .badge {
+    margin-left: auto; font-size: 11px; font-weight: 700;
+    padding: 2px 8px; border-radius: 20px; letter-spacing: .3px;
+  }
+  .b-stable { background: rgba(63,185,80,.15); color: var(--stable); border: 1px solid var(--stable); }
+  .b-unstable { background: rgba(248,81,73,.15); color: var(--unstable); border: 1px solid var(--unstable); }
+  .mag {
+    font-family: "Cambria Math","Consolas",monospace; font-size: 13px;
+    color: #b9c6d6; margin: 8px 0 6px;
+  }
+  canvas { width: 100%; height: auto; display: block; background: #11161f; border-radius: 6px; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+  .note b { color: var(--ink); }
+  .legend { margin-top: 18px; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-block; margin-right: 16px; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; vertical-align:middle; margin-right:5px; }
+</style>
+</head>
+<body>
+  <h1>워크시트 [3] — Frequency Response 진폭 |H(ω)| 스케치</h1>
+  <div class="sub">신호및시스템 13주차 2교시 · |H(ω)| = |H(s)|<sub>s=jω</sub> · ω ∈ [0, 12] rad/s · 각 패널 y축 자동 스케일</div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-head">
+        <span class="tag">(a)</span>
+        <span class="hs">H(s) = s / (s² + 4s − 12)</span>
+        <span class="badge b-unstable">UNSTABLE</span>
+      </div>
+      <div class="mag">|H(ω)| = ω / √[(ω²+36)(ω²+4)]</div>
+      <canvas id="cv-a" width="440" height="300"></canvas>
+      <div class="note">Zero <b>0</b>, Poles <b>−6, +2</b> (하나 RHP). ROC가 jω축 미포함 → 엄밀히 H(ω) 미정의, <b>형식적 진폭</b>만 표시. 피크 ≈ 0.125 @ ω≈3.46.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="tag">(b)</span>
+        <span class="hs">H(s) = s / (s² + 2s + 5)</span>
+        <span class="badge b-stable">STABLE</span>
+      </div>
+      <div class="mag">|H(ω)| = ω / √(ω⁴ − 6ω² + 25)</div>
+      <canvas id="cv-b" width="440" height="300"></canvas>
+      <div class="note">Zero <b>0</b>, Poles <b>−1 ± j2</b> (LHP). <b>Bandpass</b>: DC=0, 피크 <b>0.5 @ ω=√5≈2.236</b>.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="tag">(c)</span>
+        <span class="hs">H(s) = (s−1)/(s²+2s−3) → 1/(s+3)</span>
+        <span class="badge b-stable">STABLE</span>
+      </div>
+      <div class="mag">|H(ω)| = 1 / √(ω² + 9)</div>
+      <canvas id="cv-c" width="440" height="300"></canvas>
+      <div class="note">공통근 <b>s=1 상쇄</b> → 1차 LPF. Pole <b>−3</b>, Zero 없음. <b>Lowpass</b>: DC=<b>1/3≈0.333</b>, 단조 감소.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="tag">(d)</span>
+        <span class="hs">H(s) = (s−3) / (s² + 3s + 2)</span>
+        <span class="badge b-stable">STABLE</span>
+      </div>
+      <div class="mag">|H(ω)| = √(ω²+9) / [√(ω²+1)·√(ω²+4)]</div>
+      <canvas id="cv-d" width="440" height="300"></canvas>
+      <div class="note">Zero <b>+3</b> (RHP, non-min phase), Poles <b>−1, −2</b> (LHP). <b>Lowpass</b>: DC=<b>3/2=1.5</b>, 단조 감소 (~1/ω).</div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span><span class="dot" style="background:var(--curve)"></span>|H(ω)| 곡선</span>
+    <span><span class="dot" style="background:#f0a020"></span>주 표시점 (피크·DC)</span>
+    <span><span class="dot" style="background:#3fd6c4"></span>주요점 (DC 영점·−3dB 차단)</span>
+    <span style="color:#6b7888">※ 진폭만 (위상 미포함). RHP zero는 진폭에 정상 기여, 위상만 특수.</span>
+  </div>
+
+<script>
+const systems = {
+  'cv-a': { f: w => w/Math.sqrt((w*w+36)*(w*w+4)), marks: [
+      {w:3.4641, mag:'|H|≈0.125', wlab:'ω=2√3≈3.46'},
+      {w:0, mag:'|H|=0', wlab:'ω=0 (zero)', key:true} ] },
+  'cv-b': { f: w => w/Math.sqrt(w*w*w*w - 6*w*w + 25), marks: [
+      {w:2.2361, mag:'|H|=0.5', wlab:'ω=√5≈2.24'},
+      {w:0, mag:'|H|=0', wlab:'ω=0 (zero)', key:true} ] },
+  'cv-c': { f: w => 1/Math.sqrt(w*w+9), marks: [
+      {w:0, mag:'|H|=1/3', wlab:'ω=0 (DC)'},
+      {w:3, mag:'|H|≈0.236', wlab:'ω=3 (−3dB)', key:true} ] },
+  'cv-d': { f: w => Math.sqrt(w*w+9)/(Math.sqrt(w*w+1)*Math.sqrt(w*w+4)), marks: [
+      {w:0, mag:'|H|=1.5', wlab:'ω=0 (DC)'},
+      {w:0.901, mag:'|H|≈1.06', wlab:'ω≈0.90 (−3dB)', key:true} ] },
+};
+const WMAX = 12, N = 600;
+const PAD = { l: 52, r: 14, t: 16, b: 52 };
+
+function niceMax(v){
+  const e = Math.pow(10, Math.floor(Math.log10(v)));
+  const m = v/e;
+  const step = m<=1?1:m<=2?2:m<=5?5:10;
+  return step*e;
+}
+
+function draw(id){
+  const sys = systems[id];
+  const cv = document.getElementById(id);
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const pw = W - PAD.l - PAD.r, ph = H - PAD.t - PAD.b;
+
+  // sample
+  const xs=[], ys=[]; let ymax=0;
+  for(let i=0;i<=N;i++){ const w=WMAX*i/N; const y=sys.f(w); xs.push(w); ys.push(y); if(isFinite(y)&&y>ymax)ymax=y; }
+  const yTop = niceMax(ymax*1.12);
+
+  const X = w => PAD.l + pw*(w/WMAX);
+  const Y = y => PAD.t + ph*(1 - y/yTop);
+
+  ctx.clearRect(0,0,W,H);
+
+  // grid
+  ctx.strokeStyle='#2a3647'; ctx.fillStyle='#8b98a9'; ctx.lineWidth=1;
+  ctx.font='11px Consolas, monospace'; ctx.textAlign='center'; ctx.textBaseline='top';
+  for(let w=0;w<=WMAX;w+=2){
+    ctx.beginPath(); ctx.moveTo(X(w),PAD.t); ctx.lineTo(X(w),PAD.t+ph); ctx.stroke();
+    ctx.fillText(w, X(w), PAD.t+ph+6);
+  }
+  ctx.textAlign='right'; ctx.textBaseline='middle';
+  const yticks=5;
+  for(let k=0;k<=yticks;k++){
+    const yv=yTop*k/yticks; const py=Y(yv);
+    ctx.strokeStyle='#222d3d'; ctx.beginPath(); ctx.moveTo(PAD.l,py); ctx.lineTo(PAD.l+pw,py); ctx.stroke();
+    ctx.fillStyle='#8b98a9'; ctx.fillText(yv.toFixed(yTop<1?2:1), PAD.l-6, py);
+  }
+
+  // axes
+  ctx.strokeStyle='#5b6b80'; ctx.lineWidth=1.4;
+  ctx.beginPath(); ctx.moveTo(PAD.l,PAD.t); ctx.lineTo(PAD.l,PAD.t+ph); ctx.lineTo(PAD.l+pw,PAD.t+ph); ctx.stroke();
+
+  // axis labels
+  ctx.fillStyle='#b9c6d6'; ctx.font='12px Segoe UI, sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='top';
+  ctx.fillText('ω (rad/s)', PAD.l+pw/2, H-15);
+  ctx.save(); ctx.translate(13, PAD.t+ph/2); ctx.rotate(-Math.PI/2);
+  ctx.fillText('|H(ω)|',0,0); ctx.restore();
+
+  // curve
+  ctx.strokeStyle='#58a6ff'; ctx.lineWidth=2.2; ctx.beginPath();
+  let started=false;
+  for(let i=0;i<=N;i++){ const px=X(xs[i]); const py=Y(ys[i]);
+    if(!started){ctx.moveTo(px,py);started=true;} else ctx.lineTo(px,py); }
+  ctx.stroke();
+
+  // fill under curve
+  ctx.lineTo(X(WMAX),Y(0)); ctx.lineTo(X(0),Y(0)); ctx.closePath();
+  ctx.fillStyle='rgba(88,166,255,0.10)'; ctx.fill();
+
+  // marks (primary = orange peak/DC, key = cyan secondary point)
+  sys.marks.forEach(m=>{
+    const yv=sys.f(m.w); const px=X(m.w), py=Y(yv);
+    const col = m.key ? '#3fd6c4' : '#f0a020';
+    const colLine = m.key ? 'rgba(63,214,196,0.5)' : 'rgba(240,160,32,0.6)';
+    // dashed drop line to ω axis
+    ctx.strokeStyle=colLine; ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(px,PAD.t+ph); ctx.stroke(); ctx.setLineDash([]);
+    // point dot
+    ctx.fillStyle=col; ctx.beginPath(); ctx.arc(px,py,4,0,2*Math.PI); ctx.fill();
+    // ω coordinate printed on the axis (row 2) — primary point only, to keep axis clean
+    if(!m.key){
+      ctx.fillStyle=col; ctx.font='bold 11px Consolas, monospace';
+      ctx.textAlign='center'; ctx.textBaseline='top';
+      const ax = Math.min(Math.max(px, PAD.l+26), PAD.l+pw-26);
+      ctx.fillText(m.wlab, ax, PAD.t+ph+20);
+    }
+    // in-plot two-line label: ω (line1) + |H| (line2)
+    ctx.fillStyle=col; ctx.font='11px Consolas, monospace';
+    const right = px > PAD.l+pw*0.55;
+    ctx.textAlign = right ? 'right':'left'; ctx.textBaseline='bottom';
+    const lx = px + (right?-7:7);
+    ctx.fillText(m.wlab, lx, py-20);
+    ctx.fillText(m.mag,  lx, py-6);
+  });
+}
+Object.keys(systems).forEach(draw);
+</script>
+</body>
+</html>

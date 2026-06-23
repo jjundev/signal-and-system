@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smearing / Leakage 오차 — Interactive</title>
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --bg:#fafafa; --panel:#ffffff; --text:#1a1a1a; --muted:#6a6a6a; --border:#e4e4e4;
+    --accent:#0066cc; --grid:#ececec; --axis:#9aa0a6;
+    --true:#d23f3f; --main:#7b3fd2; --warn:#c47d00; --ok:#1f9c63;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0f1115; --panel:#181b22; --text:#e6e6e6; --muted:#9aa0a6; --border:#2a2f3a;
+      --accent:#4cc2ff; --grid:#242a34; --axis:#5b6470;
+      --true:#ff6b6b; --main:#b98bff; --warn:#e0a93b; --ok:#36d29a;
+    }
+  }
+  body{margin:0;background:var(--bg);color:var(--text);line-height:1.6;padding:24px;
+    font-family:"Pretendard",-apple-system,"Segoe UI","Apple SD Gothic Neo",sans-serif}
+  h1{font-size:1.4rem;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:.85rem;margin-bottom:18px}
+  .sub code{background:var(--panel);padding:1px 6px;border-radius:5px;border:1px solid var(--border)}
+  .layout{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}
+  @media (max-width:880px){.layout{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px}
+  svg{width:100%;height:auto;display:block}
+  .ctrl{margin-top:16px}
+  .ctrl label{display:flex;justify-content:space-between;font-size:.86rem;font-weight:600;margin-bottom:6px}
+  .ctrl input[type=range]{width:100%;accent-color:var(--accent)}
+  .val{color:var(--accent);font-variant-numeric:tabular-nums}
+  .card h2{font-size:1rem;margin:0 0 10px;border-bottom:1px solid var(--border);padding-bottom:6px}
+  .row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--border);font-size:.9rem}
+  .row b{font-variant-numeric:tabular-nums;color:var(--accent)}
+  .eq{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:9px 11px;margin:12px 0;
+    font-size:.88rem;overflow-x:auto;white-space:nowrap}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem;margin-top:10px;color:var(--muted)}
+  .legend i{display:inline-block;width:16px;height:0;border-top-width:3px;border-top-style:solid;vertical-align:middle;margin-right:5px}
+  .note{font-size:.82rem;color:var(--muted);margin-top:12px}
+  .tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.8rem;font-weight:700;color:#fff}
+  .grid-line{stroke:var(--grid);stroke-width:1}
+  .axis-line{stroke:var(--axis);stroke-width:1.1}
+  .axis-text{fill:var(--muted);font-size:11px}
+  .curve-true{fill:none;stroke:var(--true);stroke-width:2;stroke-dasharray:6 4}
+  .curve-main{fill:none;stroke:var(--main);stroke-width:2.4}
+</style>
+</head>
+<body>
+  <h1>② Smearing / Leakage 오차 — 절단(윈도잉)의 대가</h1>
+  <div class="sub">출처: <code>15주차_1교시_정리노트.md</code> §3.2 · DFT Processing</div>
+
+  <div class="layout">
+    <div class="panel">
+      <svg id="plot" viewBox="0 0 620 360" role="img" aria-label="절단된 DTFT_N과 참 DTFT∞ 비교 그래프">
+        <g id="grid"></g>
+        <polyline id="cTrue" class="curve-true" points=""></polyline>
+        <polyline id="cMain" class="curve-main" points=""></polyline>
+      </svg>
+      <div class="legend">
+        <span><i style="border-color:var(--main)"></i>DTFT<sub>N</sub> (N개만 수집 = 절단, 번짐)</span>
+        <span><i style="border-color:var(--true)"></i>DTFT∞ (모든 샘플, 참값)</span>
+      </div>
+      <div class="ctrl">
+        <label>수집 샘플 수 <span class="val">N = <span id="vN"></span></span></label>
+        <input id="sN" type="range" min="2" max="64" step="1" value="6">
+      </div>
+      <div class="ctrl">
+        <label>지수신호 감쇠 <span class="val">a = <span id="vA"></span></span> <span style="color:var(--muted);font-weight:400">(=e<sup>−bT</sup>)</span></label>
+        <input id="sA" type="range" min="0.50" max="0.95" step="0.01" value="0.8">
+      </div>
+      <div class="note">N개만 모으는 것 = 신호에 <b>사각 윈도우</b> w<sub>N</sub>[n]을 곱하는 것. 시간축 곱셈 ⟷ 주파수축 <b>합성곱</b> X<sub>N</sub>=X∞∗W<sub>N</sub> → 날카로운 봉우리가 뭉개진다(번짐).</div>
+    </div>
+
+    <div class="panel card">
+      <h2>상태</h2>
+      <div class="row"><span>수집 샘플 수 N</span><b id="rN"></b></div>
+      <div class="row"><span>윈도우 주엽 폭 ≈ 4π/N (Ω/π)</span><b id="rLobe"></b></div>
+      <div class="row"><span>최대 번짐 |X<sub>N</sub>−X∞|</span><b id="rLeak"></b></div>
+      <div class="row"><span>Leakage 정도</span><span class="tag" id="rTag"></span></div>
+      <div class="eq">X<sub>N</sub>(Ω) = (1 − (a e<sup>−jΩ</sup>)<sup>N</sup>) / (1 − a e<sup>−jΩ</sup>)</div>
+      <p style="font-size:.88rem;margin:.4rem 0">N이 커지면 a<sup>N</sup>→0 이라 분자가 1로 수렴 → X<sub>N</sub>→X∞. 즉 <b>윈도우가 길수록(주엽이 좁을수록) 번짐이 줄어든다.</b> N→∞면 W<sub>N</sub>→임펄스, 번짐 소멸.</p>
+      <div class="note">★ DFT 점들은 이 <b>번진 X<sub>N</sub> 곡선 위</b>에 놓인다(참 X∞이 아님).</div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  var W=620,H=360, mL=48,mR=16,mT=14,mB=36;
+  var pw=W-mL-mR, ph=H-mT-mB;
+  var xmin=-1, xmax=1, ymax=1.1;
+  function mx(r){return mL+(r-xmin)/(xmax-xmin)*pw;}
+  function my(y){return mT+(1-y/ymax)*ph;}
+
+  var gGrid=document.getElementById('grid');
+  var cTrue=document.getElementById('cTrue');
+  var cMain=document.getElementById('cMain');
+  var sN=document.getElementById('sN'), sA=document.getElementById('sA');
+
+  // 정규화: 참 피크(Ω=0)=1 이 되도록 (1−a) 를 곱함
+  function xinf(W_,a){return (1-a)/Math.sqrt(1-2*a*Math.cos(W_)+a*a);}
+  function xN(W_,a,N){
+    var num=Math.sqrt(1-2*Math.pow(a,N)*Math.cos(N*W_)+Math.pow(a,2*N));
+    var den=Math.sqrt(1-2*a*Math.cos(W_)+a*a);
+    return (1-a)*num/den;
+  }
+  function svg(tag){return document.createElementNS('http://www.w3.org/2000/svg',tag);}
+
+  function drawGrid(){
+    gGrid.textContent='';
+    var xt=[-1,-0.5,0,0.5,1], i,ln,tx;
+    for(i=0;i<xt.length;i++){
+      ln=svg('line'); ln.setAttribute('class','grid-line');
+      ln.setAttribute('x1',mx(xt[i])); ln.setAttribute('y1',mT);
+      ln.setAttribute('x2',mx(xt[i])); ln.setAttribute('y2',mT+ph); gGrid.appendChild(ln);
+      tx=svg('text'); tx.setAttribute('class','axis-text');
+      tx.setAttribute('x',mx(xt[i])); tx.setAttribute('y',mT+ph+16); tx.setAttribute('text-anchor','middle');
+      tx.textContent=(xt[i]===0?'0':xt[i]); gGrid.appendChild(tx);
+    }
+    var yt=[0,0.5,1];
+    for(i=0;i<yt.length;i++){
+      ln=svg('line'); ln.setAttribute('class','grid-line');
+      ln.setAttribute('x1',mL); ln.setAttribute('y1',my(yt[i]));
+      ln.setAttribute('x2',mL+pw); ln.setAttribute('y2',my(yt[i])); gGrid.appendChild(ln);
+      tx=svg('text'); tx.setAttribute('class','axis-text');
+      tx.setAttribute('x',mL-6); tx.setAttribute('y',my(yt[i])+3); tx.setAttribute('text-anchor','end');
+      tx.textContent=yt[i].toFixed(1); gGrid.appendChild(tx);
+    }
+    var ax=svg('line'); ax.setAttribute('class','axis-line');
+    ax.setAttribute('x1',mL); ax.setAttribute('y1',mT+ph); ax.setAttribute('x2',mL+pw); ax.setAttribute('y2',mT+ph); gGrid.appendChild(ax);
+    var xl=svg('text'); xl.setAttribute('class','axis-text');
+    xl.setAttribute('x',mL+pw); xl.setAttribute('y',mT+ph+30); xl.setAttribute('text-anchor','end');
+    xl.textContent='Ω/π  (디지털 주파수)'; gGrid.appendChild(xl);
+  }
+
+  function update(){
+    var N=parseInt(sN.value,10), a=parseFloat(sA.value);
+    var Npt=520, pT='', pM='', i, r, w, leak=0, v1, v2;
+    for(i=0;i<=Npt;i++){
+      r=xmin+(xmax-xmin)*i/Npt; w=r*Math.PI;
+      v2=xinf(w,a); v1=xN(w,a,N);
+      pT+=mx(r).toFixed(1)+','+my(Math.min(v2,ymax)).toFixed(1)+' ';
+      pM+=mx(r).toFixed(1)+','+my(Math.min(v1,ymax)).toFixed(1)+' ';
+      var d=Math.abs(v1-v2); if(d>leak) leak=d;
+    }
+    cTrue.setAttribute('points',pT);
+    cMain.setAttribute('points',pM);
+
+    var lobe=4/N;  // 4π/N in Ω/π units
+    document.getElementById('vN').textContent=N;
+    document.getElementById('vA').textContent=a.toFixed(2);
+    document.getElementById('rN').textContent=N;
+    document.getElementById('rLobe').textContent=lobe.toFixed(3);
+    document.getElementById('rLeak').textContent=leak.toFixed(3);
+    var tag=document.getElementById('rTag');
+    if(leak<0.05){tag.textContent='낮음';tag.style.background='var(--ok)';}
+    else if(leak<0.18){tag.textContent='보통';tag.style.background='var(--warn)';}
+    else{tag.textContent='심함';tag.style.background='var(--true)';}
+  }
+
+  sN.addEventListener('input',update);
+  sA.addEventListener('input',update);
+  drawGrid(); update();
+})();
+</script>
+</body>
+</html>

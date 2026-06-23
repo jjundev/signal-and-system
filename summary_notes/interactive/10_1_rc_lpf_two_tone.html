@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RC LPF — Two-Tone 응답 (10주차 1교시)</title>
+<style>
+  :root {
+    --bg: #f7f7f8;
+    --panel: #ffffff;
+    --panel-border: #e3e4e8;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --accent: #0066cc;
+    --grid: #d8dade;
+    --axis: #999ca3;
+    --signal-low: #1f7a8c;
+    --signal-high: #c9405b;
+    --bode-mag: #0066cc;
+    --bode-phase: #b85c00;
+    --marker-low: #1f7a8c;
+    --marker-high: #c9405b;
+    --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --panel-border: #2a2e38;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --accent: #4cc2ff;
+      --grid: #2a2e38;
+      --axis: #5a5e68;
+      --signal-low: #4dc1d8;
+      --signal-high: #ff7a92;
+      --bode-mag: #4cc2ff;
+      --bode-phase: #ffaa55;
+      --marker-low: #4dc1d8;
+      --marker-high: #ff7a92;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 12px rgba(0,0,0,0.4);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.5;
+  }
+  h1 {
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin: 0 0 4px 0;
+  }
+  .sub {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-bottom: 18px;
+  }
+  code {
+    font-family: "JetBrains Mono", "Consolas", monospace;
+    background: var(--panel);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 0.85em;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+    gap: 16px;
+  }
+  @media (max-width: 880px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+  }
+  .panel h2 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin: 0 0 8px 0;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .controls {
+    margin-bottom: 14px;
+  }
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+  .ctrl-row label {
+    font-size: 0.9rem;
+    min-width: 70px;
+  }
+  input[type="range"] {
+    flex: 1;
+    min-width: 140px;
+    accent-color: var(--accent);
+  }
+  .val {
+    font-family: "JetBrains Mono", "Consolas", monospace;
+    font-size: 0.85rem;
+    color: var(--accent);
+    min-width: 90px;
+    text-align: right;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  .card {
+    background: var(--bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .card .title {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .card .eq {
+    font-family: "JetBrains Mono", "Consolas", monospace;
+    font-size: 0.9rem;
+  }
+  .row2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .row2 .card { margin: 0; }
+  .ftcol {
+    color: var(--signal-low);
+    font-weight: 600;
+  }
+  .ftcol.high { color: var(--signal-high); }
+  .legend {
+    display: flex;
+    gap: 14px;
+    font-size: 0.8rem;
+    margin-top: 4px;
+    color: var(--muted);
+  }
+  .legend span::before {
+    content: "■";
+    margin-right: 4px;
+  }
+  .legend .lo::before { color: var(--signal-low); }
+  .legend .hi::before { color: var(--signal-high); }
+  .legend .sum::before { color: var(--text); }
+  /* SVG element classes */
+  .grid-line { stroke: var(--grid); stroke-width: 1; }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .axis-label { fill: var(--muted); font-size: 11px; font-family: "JetBrains Mono", monospace; }
+  .curve-mag { fill: none; stroke: var(--bode-mag); stroke-width: 2; }
+  .curve-phase { fill: none; stroke: var(--bode-phase); stroke-width: 2; }
+  .marker-lo { stroke: var(--marker-low); stroke-width: 1.5; stroke-dasharray: 3,3; }
+  .marker-hi { stroke: var(--marker-high); stroke-width: 1.5; stroke-dasharray: 3,3; }
+  .dot-lo { fill: var(--marker-low); }
+  .dot-hi { fill: var(--marker-high); }
+  .sig-low { fill: none; stroke: var(--signal-low); stroke-width: 1.4; opacity: 0.6; }
+  .sig-high { fill: none; stroke: var(--signal-high); stroke-width: 1.0; opacity: 0.5; }
+  .sig-sum { fill: none; stroke: var(--text); stroke-width: 1.8; }
+</style>
+</head>
+<body>
+  <h1>RC Low-Pass Filter — Two-Tone 응답</h1>
+  <div class="sub">
+    출처: <code>10주차_1교시_정리노트.md</code> §4.8 (슬라이드 p.21)
+    · 입력 <code>x(t) = cos(100t) + cos(3000t)</code>
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>Bode Plot · 시간 영역</h2>
+      <div class="controls">
+        <div class="ctrl-row">
+          <label>RC (s)</label>
+          <input type="range" id="rc" min="-5" max="-1" step="0.01" value="-3">
+          <span class="val" id="rcVal">1.000e-3</span>
+        </div>
+        <div class="ctrl-row">
+          <label>관찰창</label>
+          <input type="range" id="trange" min="0.1" max="2.0" step="0.05" value="0.6">
+          <span class="val" id="trangeVal">0.60 s</span>
+        </div>
+      </div>
+
+      <svg id="bode" viewBox="0 0 600 280"></svg>
+      <div class="legend">
+        <span class="lo">|H(ω)|</span>
+        <span style="color: var(--muted);">— magnitude (선형)</span>
+        <span class="hi">∠H(ω)</span>
+        <span style="color: var(--muted);">— phase (°)</span>
+      </div>
+
+      <svg id="time" viewBox="0 0 600 230" style="margin-top: 10px;"></svg>
+      <div class="legend">
+        <span class="lo">x(t) low (ω=100)</span>
+        <span class="hi">x(t) high (ω=3000)</span>
+        <span class="sum">y(t) = output</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>수치 평가</h2>
+      <div class="card">
+        <div class="title">RC = <span id="rcText"></span></div>
+        <div class="eq">cutoff ω<sub>c</sub> = 1/RC = <span id="wcText"></span> rad/s</div>
+      </div>
+
+      <div class="row2">
+        <div class="card">
+          <div class="title ftcol">Low tone (ω=100)</div>
+          <div class="eq">ωRC = <span id="wrcLo"></span></div>
+          <div class="eq">|H| = <span id="magLo"></span></div>
+          <div class="eq">∠H = <span id="phaLo"></span>°</div>
+        </div>
+        <div class="card">
+          <div class="title ftcol high">High tone (ω=3000)</div>
+          <div class="eq">ωRC = <span id="wrcHi"></span></div>
+          <div class="eq">|H| = <span id="magHi"></span></div>
+          <div class="eq">∠H = <span id="phaHi"></span>°</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="title">출력 y(t) = A|H|cos[ωt + ∠H]</div>
+        <div class="eq" id="outEq" style="line-height:1.8;"></div>
+      </div>
+
+      <div class="card" style="background: transparent; border: 1px dashed var(--panel-border);">
+        <div class="title">관찰 포인트</div>
+        <ul style="margin:4px 0 0 16px; padding:0; font-size:0.85rem; color: var(--muted);">
+          <li>슬라이더 왼쪽 (RC ↓): 둘 다 통과</li>
+          <li>슬라이더 오른쪽 (RC ↑): 고주파 톤이 먼저 죽음</li>
+          <li>슬라이드 p.21 기본값: RC = 1e-3</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function() {
+  const $ = (id) => document.getElementById(id);
+
+  // === Constants ===
+  const wLo = 100, wHi = 3000;
+
+  // Bode plot SVG layout
+  const bodeW = 600, bodeH = 280;
+  const bM = { l: 50, r: 40, t: 18, b: 40 };
+  const bplotW = bodeW - bM.l - bM.r;
+  const bplotH = bodeH - bM.t - bM.b;
+
+  // Time-domain plot layout
+  const timeW = 600, timeH = 230;
+  const tM = { l: 50, r: 40, t: 18, b: 40 };
+  const tplotW = timeW - tM.l - tM.r;
+  const tplotH = timeH - tM.t - tM.b;
+
+  // Log frequency axis: 10 to 1e5 rad/s
+  const wMin = 10, wMax = 1e5;
+  const logMin = Math.log10(wMin), logMax = Math.log10(wMax);
+
+  const xW = (w) => bM.l + (Math.log10(w) - logMin) / (logMax - logMin) * bplotW;
+  const yMag = (m) => bM.t + (1 - m) * bplotH * 0.55;            // 0..1 in top 55%
+  const yPha = (deg) => bM.t + bplotH * 0.55 + (1 - (deg + 90)/90) * bplotH * 0.45;
+                                                                  // -90..0 in bottom 45%
+
+  // === SVG element creation helpers ===
+  function svgEl(tag, attrs) {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+
+  // === Build static Bode skeleton ===
+  function drawBodeAxes() {
+    const svg = $("bode");
+    svg.innerHTML = "";
+
+    // Frequency grid lines (decades)
+    for (let d = logMin; d <= logMax; d++) {
+      const w = Math.pow(10, d);
+      const x = xW(w);
+      svg.appendChild(svgEl("line", { class: "grid-line", x1: x, y1: bM.t, x2: x, y2: bM.t + bplotH }));
+      svg.appendChild(svgEl("text", { class: "axis-label", x: x, y: bM.t + bplotH + 16, "text-anchor": "middle" })).textContent = "10" + supDigits(d);
+    }
+    // Mag y grid
+    for (let m = 0; m <= 1.0001; m += 0.25) {
+      const y = yMag(m);
+      svg.appendChild(svgEl("line", { class: "grid-line", x1: bM.l, y1: y, x2: bM.l + bplotW, y2: y }));
+      svg.appendChild(svgEl("text", { class: "axis-label", x: bM.l - 6, y: y + 4, "text-anchor": "end" })).textContent = m.toFixed(2);
+    }
+    // Phase y grid
+    for (let p = 0; p >= -90; p -= 30) {
+      const y = yPha(p);
+      svg.appendChild(svgEl("line", { class: "grid-line", x1: bM.l, y1: y, x2: bM.l + bplotW, y2: y }));
+      svg.appendChild(svgEl("text", { class: "axis-label", x: bM.l - 6, y: y + 4, "text-anchor": "end" })).textContent = p + "°";
+    }
+    // Section divider
+    const ySep = bM.t + bplotH * 0.55;
+    svg.appendChild(svgEl("line", { class: "axis-line", x1: bM.l, y1: ySep, x2: bM.l + bplotW, y2: ySep }));
+    // Axis box
+    svg.appendChild(svgEl("rect", { class: "axis-line", fill: "none", x: bM.l, y: bM.t, width: bplotW, height: bplotH }));
+    // Axis labels
+    svg.appendChild(svgEl("text", { class: "axis-label", x: bM.l + bplotW/2, y: bodeH - 6, "text-anchor": "middle" })).textContent = "ω (rad/s, log)";
+    const labMag = svgEl("text", { class: "axis-label", x: 12, y: bM.t + bplotH * 0.55 / 2, transform: "rotate(-90 12 " + (bM.t + bplotH * 0.55 / 2) + ")", "text-anchor": "middle" });
+    labMag.textContent = "|H(ω)|";
+    svg.appendChild(labMag);
+    const labPha = svgEl("text", { class: "axis-label", x: 12, y: bM.t + bplotH * 0.55 + bplotH * 0.45 / 2, transform: "rotate(-90 12 " + (bM.t + bplotH * 0.55 + bplotH * 0.45 / 2) + ")", "text-anchor": "middle" });
+    labPha.textContent = "∠H(ω)";
+    svg.appendChild(labPha);
+  }
+
+  function supDigits(n) {
+    const map = {"-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵"};
+    return String(n).split("").map(c => map[c] || c).join("");
+  }
+
+  // === Build static time skeleton ===
+  function drawTimeAxes() {
+    const svg = $("time");
+    svg.innerHTML = "";
+    // Y grid (-2 to 2)
+    for (let v = -2; v <= 2; v++) {
+      const y = tM.t + (1 - (v + 2)/4) * tplotH;
+      svg.appendChild(svgEl("line", { class: "grid-line", x1: tM.l, y1: y, x2: tM.l + tplotW, y2: y }));
+      svg.appendChild(svgEl("text", { class: "axis-label", x: tM.l - 6, y: y + 4, "text-anchor": "end" })).textContent = v;
+    }
+    svg.appendChild(svgEl("rect", { class: "axis-line", fill: "none", x: tM.l, y: tM.t, width: tplotW, height: tplotH }));
+    svg.appendChild(svgEl("text", { class: "axis-label", x: tM.l + tplotW/2, y: timeH - 6, "text-anchor": "middle" })).textContent = "t (s)";
+  }
+
+  // === Update routines ===
+  function update() {
+    const rcExp = parseFloat($("rc").value);
+    const RC = Math.pow(10, rcExp);
+    const tWin = parseFloat($("trange").value);
+
+    $("rcVal").textContent = RC.toExponential(3);
+    $("trangeVal").textContent = tWin.toFixed(2) + " s";
+    $("rcText").textContent = RC.toExponential(3) + " s";
+    $("wcText").textContent = (1/RC).toExponential(2);
+
+    const magH = (w) => 1 / Math.sqrt(1 + (w*RC)**2);
+    const phaH = (w) => -Math.atan(w*RC);     // radians
+
+    const mLo = magH(wLo), pLo = phaH(wLo);
+    const mHi = magH(wHi), pHi = phaH(wHi);
+
+    $("wrcLo").textContent = (wLo*RC).toExponential(2);
+    $("wrcHi").textContent = (wHi*RC).toExponential(2);
+    $("magLo").textContent = mLo.toFixed(4);
+    $("magHi").textContent = mHi.toFixed(4);
+    $("phaLo").textContent = (pLo*180/Math.PI).toFixed(2);
+    $("phaHi").textContent = (pHi*180/Math.PI).toFixed(2);
+
+    $("outEq").innerHTML =
+      '<span class="ftcol">' + mLo.toFixed(3) + '·cos(100t − ' + (-pLo*180/Math.PI).toFixed(1) + '°)</span><br>' +
+      '<span style="color:var(--muted);">+</span> <span class="ftcol high">' + mHi.toFixed(3) + '·cos(3000t − ' + (-pHi*180/Math.PI).toFixed(1) + '°)</span>';
+
+    // === Bode curves ===
+    drawBodeAxes();
+    const svg = $("bode");
+    // Mag curve
+    let dM = "";
+    let dP = "";
+    const N = 200;
+    for (let i = 0; i <= N; i++) {
+      const lw = logMin + (logMax - logMin) * i / N;
+      const w = Math.pow(10, lw);
+      const x = xW(w);
+      const m = magH(w);
+      const p = phaH(w) * 180/Math.PI;
+      dM += (i === 0 ? "M" : "L") + x.toFixed(1) + "," + yMag(m).toFixed(1);
+      dP += (i === 0 ? "M" : "L") + x.toFixed(1) + "," + yPha(p).toFixed(1);
+    }
+    svg.appendChild(svgEl("path", { class: "curve-mag", d: dM }));
+    svg.appendChild(svgEl("path", { class: "curve-phase", d: dP }));
+    // Markers for ω=100 (low) and ω=3000 (high)
+    function marker(w, m, p, klass) {
+      const x = xW(w);
+      svg.appendChild(svgEl("line", { class: klass, x1: x, y1: bM.t, x2: x, y2: bM.t + bplotH }));
+      svg.appendChild(svgEl("circle", { class: klass.replace("marker-", "dot-"), cx: x, cy: yMag(m), r: 4 }));
+      svg.appendChild(svgEl("circle", { class: klass.replace("marker-", "dot-"), cx: x, cy: yPha(p*180/Math.PI), r: 4 }));
+      const lab = svgEl("text", { class: "axis-label", x: x + 5, y: bM.t + 12 });
+      lab.textContent = "ω=" + w;
+      lab.setAttribute("fill", klass.includes("lo") ? "var(--marker-low)" : "var(--marker-high)");
+      svg.appendChild(lab);
+    }
+    marker(wLo, mLo, pLo, "marker-lo");
+    marker(wHi, mHi, pHi, "marker-hi");
+
+    // === Time-domain curves ===
+    drawTimeAxes();
+    const tsvg = $("time");
+    const NT = 1200;
+    const tToX = (t) => tM.l + (t / tWin) * tplotW;
+    const vToY = (v) => tM.t + (1 - (v + 2)/4) * tplotH;
+    let pLo_str = "", pHi_str = "", pSum_str = "";
+    for (let i = 0; i <= NT; i++) {
+      const t = i * tWin / NT;
+      const yL = mLo * Math.cos(wLo*t + pLo);
+      const yH = mHi * Math.cos(wHi*t + pHi);
+      const xLin = mLo * Math.cos(wLo*t);   // input low (unfiltered)
+      const xHin = mHi/mHi * Math.cos(wHi*t);  // input high (unfiltered, amp=1)
+      // We'll show output low + output high stacked on input traces
+      pLo_str += (i === 0 ? "M" : "L") + tToX(t).toFixed(1) + "," + vToY(yL).toFixed(1);
+      pHi_str += (i === 0 ? "M" : "L") + tToX(t).toFixed(1) + "," + vToY(yH).toFixed(1);
+      pSum_str += (i === 0 ? "M" : "L") + tToX(t).toFixed(1) + "," + vToY(yL + yH).toFixed(1);
+    }
+    tsvg.appendChild(svgEl("path", { class: "sig-low", d: pLo_str }));
+    tsvg.appendChild(svgEl("path", { class: "sig-high", d: pHi_str }));
+    tsvg.appendChild(svgEl("path", { class: "sig-sum", d: pSum_str }));
+  }
+
+  $("rc").addEventListener("input", update);
+  $("trange").addEventListener("input", update);
+  update();
+})();
+</script>
+</body>
+</html>

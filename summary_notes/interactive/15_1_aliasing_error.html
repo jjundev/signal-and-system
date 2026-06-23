@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aliasing 오차 — Interactive</title>
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --bg:#fafafa; --panel:#ffffff; --text:#1a1a1a; --muted:#6a6a6a; --border:#e4e4e4;
+    --accent:#0066cc; --grid:#ececec; --axis:#9aa0a6;
+    --true:#d23f3f; --main:#1f6fd6; --warn:#c47d00; --ok:#1f9c63;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0f1115; --panel:#181b22; --text:#e6e6e6; --muted:#9aa0a6; --border:#2a2f3a;
+      --accent:#4cc2ff; --grid:#242a34; --axis:#5b6470;
+      --true:#ff6b6b; --main:#4cc2ff; --warn:#e0a93b; --ok:#36d29a;
+    }
+  }
+  body{margin:0;background:var(--bg);color:var(--text);line-height:1.6;padding:24px;
+    font-family:"Pretendard",-apple-system,"Segoe UI","Apple SD Gothic Neo",sans-serif}
+  h1{font-size:1.4rem;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:.85rem;margin-bottom:18px}
+  .sub code{background:var(--panel);padding:1px 6px;border-radius:5px;border:1px solid var(--border)}
+  .layout{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}
+  @media (max-width:880px){.layout{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px}
+  svg{width:100%;height:auto;display:block}
+  .ctrl{margin-top:16px}
+  .ctrl label{display:flex;justify-content:space-between;font-size:.86rem;font-weight:600;margin-bottom:6px}
+  .ctrl input[type=range]{width:100%;accent-color:var(--accent)}
+  .val{color:var(--accent);font-variant-numeric:tabular-nums}
+  .card h2{font-size:1rem;margin:0 0 10px;border-bottom:1px solid var(--border);padding-bottom:6px}
+  .row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--border);font-size:.9rem}
+  .row b{font-variant-numeric:tabular-nums;color:var(--accent)}
+  .eq{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:9px 11px;margin:12px 0;
+    font-size:.88rem;overflow-x:auto;white-space:nowrap}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem;margin-top:10px;color:var(--muted)}
+  .legend i{display:inline-block;width:16px;height:0;border-top-width:3px;border-top-style:solid;vertical-align:middle;margin-right:5px}
+  .note{font-size:.82rem;color:var(--muted);margin-top:12px}
+  .tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.8rem;font-weight:700;color:#fff}
+  /* SVG (색상은 CSS 변수로) */
+  .grid-line{stroke:var(--grid);stroke-width:1}
+  .axis-line{stroke:var(--axis);stroke-width:1.1}
+  .axis-text{fill:var(--muted);font-size:11px}
+  .curve-true{fill:none;stroke:var(--true);stroke-width:2;stroke-dasharray:6 4}
+  .curve-main{fill:none;stroke:var(--main);stroke-width:2.4}
+  .nyq{stroke:var(--warn);stroke-width:1.2;stroke-dasharray:3 3}
+  .nyq-text{fill:var(--warn);font-size:11px;font-weight:600}
+</style>
+</head>
+<body>
+  <h1>① Aliasing 오차 — 샘플링의 대가</h1>
+  <div class="sub">출처: <code>15주차_1교시_정리노트.md</code> §3.1 · DFT Processing</div>
+
+  <div class="layout">
+    <div class="panel">
+      <svg id="plot" viewBox="0 0 620 360" role="img" aria-label="DTFT∞ 복제본과 CTFT 비교 그래프">
+        <g id="grid"></g>
+        <g id="nyq"></g>
+        <polyline id="cTrue" class="curve-true" points=""></polyline>
+        <polyline id="cMain" class="curve-main" points=""></polyline>
+      </svg>
+      <div class="legend">
+        <span><i style="border-color:var(--main)"></i>DTFT∞ (복제본의 합, 컴퓨터가 보는 것)</span>
+        <span><i style="border-color:var(--true)"></i>CTFT (Ω축으로 사상, 원하는 것)</span>
+      </div>
+      <div class="ctrl">
+        <label>샘플링 주파수 <span class="val">F<sub>s</sub> = <span id="vFs"></span></span></label>
+        <input id="sFs" type="range" min="2" max="24" step="0.5" value="4">
+      </div>
+      <div class="note">신호 <b>x(t)=e<sup>−bt</sup>u(t)</b> 의 CTFT는 <b>대역제한이 아니다</b>(꼬리가 무한). 샘플하면 Ω축에서 2π마다 복제·중첩 → 꼬리가 겹치면 aliasing. F<sub>s</sub>↑ → Ω축에서 중심 봉우리가 좁아져 겹침↓.</div>
+    </div>
+
+    <div class="panel card">
+      <h2>상태</h2>
+      <div class="row"><span>샘플링 주파수 F<sub>s</sub></span><b id="rFs"></b></div>
+      <div class="row"><span>중심 봉우리 반폭 (Ω/π)</span><b id="rHw"></b></div>
+      <div class="row"><span>Nyquist 앨리어싱 누설(복제본 기여)</span><b id="rFloor"></b></div>
+      <div class="row"><span>Aliasing 정도</span><span class="tag" id="rTag"></span></div>
+      <div class="eq">X∞(Ω) = (1/T) Σ<sub>k</sub> X( (Ω+2πk)/2π · F<sub>s</sub> )</div>
+      <p style="font-size:.88rem;margin:.4rem 0">복제본 주기는 Ω축에서 <b>항상 2π</b>. F<sub>s</sub>를 키우면 같은 아날로그 폭이 더 좁은 Ω폭으로 사상돼 이웃 복제본과의 겹침이 줄어든다.</p>
+      <div class="note">★ <b>anti-aliasing 필터는 필수</b>다. 본 예제는 신호가 알려진 지수신호라 필터 없이 aliasing이 생기는 모습 자체를 보여준다.</div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  var W=620,H=360, mL=48,mR=16,mT=14,mB=36;
+  var pw=W-mL-mR, ph=H-mT-mB;
+  var xmin=-3, xmax=3, ymax=1.2;
+  function mx(r){return mL+(r-xmin)/(xmax-xmin)*pw;}
+  function my(y){return mT+(1-y/ymax)*ph;}
+
+  var gGrid=document.getElementById('grid');
+  var gNyq=document.getElementById('nyq');
+  var cTrue=document.getElementById('cTrue');
+  var cMain=document.getElementById('cMain');
+  var sFs=document.getElementById('sFs');
+
+  function central(r,hw){return 1/Math.sqrt(1+(r/hw)*(r/hw));}
+  function replicas(r,hw){var s=0;for(var k=-5;k<=5;k++){s+=central(r-2*k,hw);}return s;}
+
+  function svg(tag){return document.createElementNS('http://www.w3.org/2000/svg',tag);}
+
+  function drawGrid(){
+    gGrid.textContent='';
+    var i,ln,tx;
+    for(i=xmin;i<=xmax;i++){
+      ln=svg('line'); ln.setAttribute('class','grid-line');
+      ln.setAttribute('x1',mx(i)); ln.setAttribute('y1',mT);
+      ln.setAttribute('x2',mx(i)); ln.setAttribute('y2',mT+ph); gGrid.appendChild(ln);
+      tx=svg('text'); tx.setAttribute('class','axis-text');
+      tx.setAttribute('x',mx(i)); tx.setAttribute('y',mT+ph+16); tx.setAttribute('text-anchor','middle');
+      tx.textContent=(i===0?'0':i); gGrid.appendChild(tx);
+    }
+    var yt=[0,0.5,1];
+    for(i=0;i<yt.length;i++){
+      if(yt[i]>ymax) continue;
+      ln=svg('line'); ln.setAttribute('class','grid-line');
+      ln.setAttribute('x1',mL); ln.setAttribute('y1',my(yt[i]));
+      ln.setAttribute('x2',mL+pw); ln.setAttribute('y2',my(yt[i])); gGrid.appendChild(ln);
+      tx=svg('text'); tx.setAttribute('class','axis-text');
+      tx.setAttribute('x',mL-6); tx.setAttribute('y',my(yt[i])+3); tx.setAttribute('text-anchor','end');
+      tx.textContent=yt[i].toFixed(1); gGrid.appendChild(tx);
+    }
+    // axis labels
+    var ax=svg('line'); ax.setAttribute('class','axis-line');
+    ax.setAttribute('x1',mL); ax.setAttribute('y1',mT+ph); ax.setAttribute('x2',mL+pw); ax.setAttribute('y2',mT+ph); gGrid.appendChild(ax);
+    var xl=svg('text'); xl.setAttribute('class','axis-text');
+    xl.setAttribute('x',mL+pw); xl.setAttribute('y',mT+ph+30); xl.setAttribute('text-anchor','end');
+    xl.textContent='Ω/π  (정규화 디지털 주파수)'; gGrid.appendChild(xl);
+  }
+
+  function drawNyq(){
+    gNyq.textContent='';
+    [-1,1].forEach(function(r){
+      var ln=svg('line'); ln.setAttribute('class','nyq');
+      ln.setAttribute('x1',mx(r)); ln.setAttribute('y1',mT);
+      ln.setAttribute('x2',mx(r)); ln.setAttribute('y2',mT+ph); gNyq.appendChild(ln);
+    });
+    var t=svg('text'); t.setAttribute('class','nyq-text');
+    t.setAttribute('x',mx(1)+4); t.setAttribute('y',mT+12); t.textContent='Nyquist'; gNyq.appendChild(t);
+  }
+
+  function update(){
+    var Fs=parseFloat(sFs.value);
+    var hw=4/Fs;
+    ymax=Math.max(1.18, replicas(0,hw)*1.05);
+    drawGrid(); drawNyq();
+    var Npt=480, pD='', pA='', i, r;
+    for(i=0;i<=Npt;i++){
+      r=xmin+(xmax-xmin)*i/Npt;
+      pD+=mx(r).toFixed(1)+','+my(Math.min(replicas(r,hw),ymax)).toFixed(1)+' ';
+      pA+=mx(r).toFixed(1)+','+my(central(r,hw)).toFixed(1)+' ';
+    }
+    cMain.setAttribute('points',pD);
+    cTrue.setAttribute('points',pA);
+
+    var aliasExc=replicas(1,hw)-central(1,hw);   // 복제본들이 Nyquist(Ω=π)에 더한 앨리어싱 기여분
+    document.getElementById('vFs').textContent=Fs.toFixed(1);
+    document.getElementById('rFs').textContent=Fs.toFixed(1);
+    document.getElementById('rHw').textContent=hw.toFixed(2);
+    document.getElementById('rFloor').textContent=aliasExc.toFixed(3);
+    var tag=document.getElementById('rTag');
+    if(aliasExc<0.6){tag.textContent='낮음';tag.style.background='var(--ok)';}
+    else if(aliasExc<1.3){tag.textContent='보통';tag.style.background='var(--warn)';}
+    else{tag.textContent='심함';tag.style.background='var(--true)';}
+  }
+
+  sFs.addEventListener('input',update);
+  update();
+})();
+</script>
+</body>
+</html>

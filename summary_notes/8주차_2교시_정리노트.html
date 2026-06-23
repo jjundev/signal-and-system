@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>푸리에 변환 정리노트 — 8주차 2교시</title>
+<link rel="stylesheet" href="./assets/katex/katex.min.css">
+<style>
+:root{
+  --bg:#f7f7f8; --panel:#ffffff; --text:#1a1a1a; --muted:#5f6368;
+  --border:#e3e3e6; --accent:#0b66c3; --quote-bar:#c9ccd1;
+  --code-bg:#f0f1f3; --table-head:#f0f2f5;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1115; --panel:#161922; --text:#e6e6e6; --muted:#9aa0a6;
+    --border:#2a2e38; --accent:#4cc2ff; --quote-bar:#3a3f4b;
+    --code-bg:#1c2029; --table-head:#1b1f29;
+  }
+}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  line-height:1.7; -webkit-text-size-adjust:100%;
+}
+.note{max-width:820px; margin:0 auto; padding:40px 24px 120px; scroll-padding-top:1em;}
+.note h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; border-bottom:2px solid var(--border); padding-bottom:.3em;}
+.note h2{font-size:1.4rem; margin:1.8em 0 .6em; border-bottom:1px solid var(--border); padding-bottom:.25em;}
+.note h3{font-size:1.15rem; margin:1.4em 0 .5em;}
+.note h4{font-size:1.02rem; margin:1.1em 0 .4em; color:var(--muted);}
+.note h2,.note h3,.note h4{scroll-margin-top:1em;}
+.note a{color:var(--accent); text-decoration:none;}
+.note a:hover{text-decoration:underline;}
+.note p{margin:.7em 0;}
+.note ul,.note ol{margin:.5em 0; padding-left:1.5em;}
+.note li{margin:.25em 0;}
+.note li input[type=checkbox]{margin-right:.5em; transform:translateY(1px);}
+.note blockquote{
+  margin:1em 0; padding:.5em 1em; border-left:4px solid var(--quote-bar);
+  background:var(--panel); border-radius:0 6px 6px 0;
+}
+.note blockquote p{margin:.3em 0;}
+.note code{background:var(--code-bg); padding:.12em .4em; border-radius:4px; font-size:.92em;
+  font-family:"Cascadia Code","Consolas","D2Coding",ui-monospace,monospace;}
+.note pre{background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow-x:auto;
+  border:1px solid var(--border); line-height:1.5;}
+.note pre code{background:none; padding:0; font-size:.88rem;}
+.note table{border-collapse:collapse; margin:1.1em 0; font-size:.95rem; display:block; overflow-x:auto;}
+.note th,.note td{border:1px solid var(--border); padding:.5em .7em; text-align:left; vertical-align:top;}
+.note th{background:var(--table-head); font-weight:600;}
+.note tr:nth-child(even) td{background:var(--panel);}
+.note hr{border:none; border-top:1px solid var(--border); margin:2em 0;}
+.note img{max-width:100%;}
+.katex-display{overflow-x:auto; overflow-y:hidden; padding:.3em 0;}
+.note .rh-footer{margin-top:60px; padding-top:16px; border-top:1px solid var(--border);
+  color:var(--muted); font-size:.82rem;}
+</style>
+</head>
+<body>
+<main class="note">
+<h1 id="푸리에-변환-정리노트--8주차-2교시">푸리에 변환 정리노트 — 8주차 2교시</h1>
+<blockquote>
+<p><strong>출처</strong>: 8주차 2교시 슬라이드 (<code>../8주차/강의노트/3-2 Fourier Transform.pdf</code>, p.24~46) + STT 전사본 (<code>../8주차/강의 STT/2026-1 신호및시스템8주차-2교시.txt</code>)
+<strong>선행</strong>: <a href="./8주차_1교시_정리노트.html">8주차 1교시 정리노트</a>
+<strong>포커스</strong>: ★★★ "<strong>시간 폭과 주파수 폭의 역수 관계</strong>"를 rect ↔ sinc로 결정적으로 확인하고, <strong>Bandwidth(BW)</strong>·<strong>δ ↔ 1 듀얼리티</strong>·<strong>FT Tables (23종)</strong>·<strong>주기 신호의 FT</strong>까지 한 번에 정리.</p>
+</blockquote>
+<hr />
+<h2 id="0-직전-강의8주차-1교시-핵심-복습">0. 직전 강의(8주차 1교시) 핵심 복습</h2>
+<ul>
+<li><strong>FT 정의</strong>: $X(\omega) = \int_{-\infty}^{\infty} x(t)e^{-j\omega t}dt$ (Analysis, 스펙트럼), <strong>IFT</strong>: $x(t) = (1/2\pi)\int X(\omega)e^{j\omega t}d\omega$ (Synthesis, 신호).</li>
+<li><strong>존재 조건</strong>: $\int|x|dt &lt; \infty$ (절대 적분) 또는 $\int|x|^2 dt &lt; \infty$ (제곱 적분).</li>
+<li><strong>FS → FT 유도</strong>: 주기 신호의 주기 $T \to \infty$로 보내면 라인 스펙트럼이 연속 스펙트럼으로 수렴. $X_k = (1/T)X(k\omega_0)$, $\omega_0 = \Delta\omega \to 0$이라는 한계 관계.</li>
+<li><strong>Ex 1</strong>: $e^{-at}u(t) \;\leftrightarrow\; 1/(a+j\omega)$, $a &gt; 0$. <strong>Hermitian symmetry</strong> $X(-\omega) = X^*(\omega)$.</li>
+<li><strong>$a$ 변화의 영향</strong>: 시간 영역 폭이 좁아지면 주파수 영역 폭(대역폭)은 넓어지는 <strong>역수 관계</strong> 발견.</li>
+<li>이번 강의는 이 역수 관계를 <strong>rect ↔ sinc</strong>로 결정적으로 확인하고, 일반화하여 <strong>Bandwidth 개념</strong>까지 확장.</li>
+</ul>
+<hr />
+<h2 id="1-강의-흐름-개관">1. 강의 흐름 개관</h2>
+<pre><code>[1교시 복습]
+  FT 정의, AP signal, T → ∞ 한계, Ex 1 (e^(-at)u(t))
+        │
+        ▼
+[Ex 2] Rectangular Pulse Π(t/T) → T·sinc(fT)   ← 폭 역수 관계의 결정적 예제
+        │
+        ▼
+[Ex 3] Double-sided Exponential e^(-a|t|) → 2a/(a²+ω²)   ← 짝 대칭 → 실수값 스펙트럼
+        │
+        ▼
+[Bandwidth Issues]
+  Timelimited ↮ Bandlimited (둘 다 동시에 불가능)
+  → Effective Bandwidth 개념 + Lowpass/Bandpass signal
+        │
+        ▼
+[Special FT Pairs]
+  δ(t) ↔ 1           (시간 임펄스 → 평탄 스펙트럼)
+  1 ↔ 2πδ(ω)         (시간 상수 → 주파수 임펄스)  ← 듀얼리티
+  e^(jω₀t) ↔ 2πδ(ω−ω₀)  (Modulation의 출발점)
+  cos(ω₀t) ↔ π[δ(ω−ω₀)+δ(ω+ω₀)]
+        │
+        ▼
+[FT Tables — 23 entries]
+        │
+        ▼
+[FT of Periodic Signals]
+  X(ω) = Σ 2π·c_k·δ(ω − kω₀)   ← FS 계수를 weight로 갖는 임펄스 트레인
+</code></pre>
+<hr />
+<h2 id="2--example-2-rectangular-pulse--sinc-슬라이드-p2428">2. ★★★ Example 2: Rectangular Pulse → Sinc (슬라이드 p.24~28)</h2>
+<h3 id="21-정의">2.1 정의</h3>
+<p>$$x(t) = \Pi\!\left(\frac{t}{T}\right) = \begin{cases} 1, &amp; |t| \leq T/2 \\ 0, &amp; |t| &gt; T/2 \end{cases}$$</p>
+<h3 id="22-ft-계산">2.2 FT 계산</h3>
+<p>$$X(f) = \int_{-T/2}^{T/2} 1\cdot e^{-j2\pi ft}dt = \left[\frac{e^{-j2\pi ft}}{-j2\pi f}\right]_{-T/2}^{T/2} = \frac{1}{\pi f}\cdot\frac{e^{j\pi fT} - e^{-j\pi fT}}{j2}$$</p>
+<p>오일러 공식으로 정리:</p>
+<p>$$\boxed{\;X(f) = \frac{\sin(\pi fT)}{\pi f} = T\,\text{sinc}(fT)\;}$$</p>
+<p>여기서 $\text{sinc}(x) \equiv \dfrac{\sin(\pi x)}{\pi x}$ (정규화된 정의).</p>
+<h3 id="23-sinc-함수의-성질">2.3 sinc 함수의 성질</h3>
+<ul>
+<li>$\text{sinc}(0) = 1$ (최대), $\text{sinc}(n) = 0$ for $n = \pm 1, \pm 2, \ldots$ — 정수에서 모두 0.</li>
+<li>$X(f)$의 첫 zero-crossing: $fT = 1 \;\Rightarrow\; f = 1/T$.</li>
+<li>$1/\omega$로 감쇠 (점근적으로).</li>
+</ul>
+<h3 id="24--magnitude--phase-분리-슬라이드-p27">2.4 ★ Magnitude / Phase 분리 (슬라이드 p.27)</h3>
+<p>$X(f)$는 <strong>실수값</strong>이지만 음수가 될 수 있음. 음수 구간을 magnitude로 표현하기 위해 phase $\pm\pi$ 보정:</p>
+<h4 id="슬라이드-원문-표기">슬라이드 원문 표기</h4>
+<blockquote>
+<p><strong>출처: 슬라이드 p.27</strong></p>
+<p>$X(f) = T\,\text{sinc}(fT)$ 자체는 실수 (좌우 대칭이므로) → magnitude는 $|T\,\text{sinc}(fT)|$, phase는 sinc가 음수가 되는 구간에서 $\pm \pi$.</p>
+</blockquote>
+<h4 id="풀어-쓴-형태-piecewise--양수성-검증">풀어 쓴 형태 (piecewise + 양수성 검증)</h4>
+<p>$T = 1$ 기준 (일반화 가능):</p>
+<pre><code>            ⎧   0    ,   sin(πf)/(πf) ≥ 0  (즉 |f| ∈ [0, 1) ∪ [2, 3) ∪ …)
+∠X(f) =   ⎨  −π    ,   sin(πf)/(πf) &lt; 0,   f &gt; 0   ← 양수 주파수 영역
+            ⎩  +π    ,   sin(πf)/(πf) &lt; 0,   f &lt; 0   ← 음수 주파수 영역 (홀 대칭)
+</code></pre>
+<blockquote>
+<p><strong>"수학적으로는 +π = −π가 같지만, 실수 신호의 phase는 일반적으로 양수 주파수에서 음수(−π), 음수 주파수에서 양수(+π) — 홀 대칭 관습을 따른다."</strong></p>
+</blockquote>
+<h3 id="25--시간-폭--주파수-폭-역수-관계-슬라이드-p28">2.5 ★ 시간 폭 ↔ 주파수 폭 역수 관계 (슬라이드 p.28)</h3>
+<table>
+<thead>
+<tr>
+<th>$T$ (시간 영역 폭)</th>
+<th>첫 zero-crossing $1/T$ (주파수 영역)</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$T = 1$</td>
+<td>$\pm 1$</td>
+<td>좁은 펄스 → 넓은 sinc</td>
+</tr>
+<tr>
+<td>$T = 2$</td>
+<td>$\pm 1/2$</td>
+<td>두 배 넓은 펄스 → 절반 좁은 sinc</td>
+</tr>
+</tbody>
+</table>
+<p>$$\boxed{\;\text{시간 폭 }\downarrow \;\Longleftrightarrow\; \text{주파수 폭 }\uparrow\;}$$</p>
+<blockquote>
+<p><strong>"펄스폭이 두 배로 늘어나니까 sinc의 첫 zero-crossing 사이 폭이 정확하게 두 배만큼 줄어들었다. 정확하게 반비례합니다."</strong></p>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/8_2_rect_sinc_ft.html">8_2_rect_sinc_ft.html</a>
+펄스폭 $T$ 슬라이더(0.3~3)로 $\Pi(t/T)$와 그 FT $T\,\text{sinc}(fT)$를 시간/주파수 동시 표시. 폭이 작아질수록 sinc의 첫 zero-crossing $1/T$가 멀어지는 ★★★ 역수 관계의 결정적 예제.</p>
+</blockquote>
+<hr />
+<h2 id="3-example-3-double-sided-exponential-슬라이드-p2930">3. Example 3: Double-sided Exponential (슬라이드 p.29~30)</h2>
+<h3 id="31-정의--ft">3.1 정의 &amp; FT</h3>
+<p>$$y(t) = e^{-a|t|},\quad a &gt; 0$$</p>
+<p>$|t|$로 분리하여 두 적분으로 계산:</p>
+<p>$$Y(\omega) = \int_{-\infty}^{0} e^{at}e^{-j\omega t}dt + \int_{0}^{\infty} e^{-at}e^{-j\omega t}dt = \frac{1}{a-j\omega} + \frac{1}{a+j\omega}$$</p>
+<p>공통분모로:</p>
+<p>$$\boxed{\;Y(\omega) = \frac{2a}{a^2 + \omega^2}\;}$$</p>
+<h3 id="32--실수값-스펙트럼--좌우-대칭-신호의-성질">3.2 ★ 실수값 스펙트럼 — 좌우 대칭 신호의 성질</h3>
+<p>$y(t)$는 <strong>짝(even) 대칭</strong> 신호이므로, FT $Y(\omega)$도 <strong>실수값</strong>(즉 phase = 0). 따라서:
+- Magnitude $|Y(\omega)| = 2a/(a^2 + \omega^2)$ (실수가 양수)
+- Phase $\angle Y(\omega) = 0$ 전 구간</p>
+<blockquote>
+<p><strong>"좌우 대칭(even symmetric) 신호의 FT는 실수값을 갖는다. 왜냐하면 odd 부분이 없으므로 허수부가 사라지기 때문이다."</strong></p>
+</blockquote>
+<h3 id="33-의-영향">3.3 $a$의 영향</h3>
+<ul>
+<li>$a$ ↓ → 시간 영역에서 천천히 감쇠 → 신호 폭 ↑ → 주파수 영역 폭(BW) ↓</li>
+<li>$a$ ↑ → 빠르게 감쇠 → 신호 폭 ↓ → 주파수 영역 폭(BW) ↑</li>
+</ul>
+<p>★ 1교시 Ex 1과 마찬가지로 <strong>시간/주파수 폭 역수 관계</strong>.</p>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/8_2_double_exp_ft.html">8_2_double_exp_ft.html</a>
+감쇠율 $a$ 슬라이더로 $e^{-a|t|}$과 그 FT $2a/(a^2+\omega^2)$를 동시 표시. 짝 대칭 신호 → 실수값 스펙트럼 사실을 phase 0으로 확인.</p>
+</blockquote>
+<hr />
+<h2 id="4--bandwidth-issues-슬라이드-p3235">4. ★ Bandwidth Issues (슬라이드 p.32~35)</h2>
+<h3 id="41-정의">4.1 정의</h3>
+<table>
+<thead>
+<tr>
+<th>개념</th>
+<th>정의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Timelimited</strong></td>
+<td>$\exists T_1, T_2 : x(t) = 0,\ \forall t \notin [T_1, T_2]$</td>
+</tr>
+<tr>
+<td><strong>Bandlimited</strong></td>
+<td>$\exists B : |X(\omega)| = 0,\ \forall |\omega| &gt; 2\pi B$</td>
+</tr>
+</tbody>
+</table>
+<p>여기서 $B$는 Hz, $2\pi B$는 rad/sec.</p>
+<h3 id="42--fact--둘-다-동시에-불가능-슬라이드-p33">4.2 ★ FACT — 둘 다 동시에 불가능 (슬라이드 p.33)</h3>
+<p>$$\boxed{\;\text{A signal can NOT be both timelimited AND bandlimited}\;}$$</p>
+<ul>
+<li>Timelimited ⇒ NOT bandlimited</li>
+<li>Bandlimited ⇒ NOT timelimited</li>
+</ul>
+<p>근거: 시간 영역에서 폭이 유한($T_2 - T_1 &lt; \infty$)이면 주파수 영역 폭은 무한해야 하고(역수 관계), 반대도 마찬가지.</p>
+<h3 id="43--실용적-함의--모든-실제-신호는-not-bandlimited">4.3 ★ 실용적 함의 — 모든 실제 신호는 NOT bandlimited</h3>
+<blockquote>
+<p><strong>"모든 실용 신호는 시작점과 끝점이 있다 (펑션 제너레이터를 켜고 끄는 시점). 따라서 timelimited이고, 그 결과 절대 bandlimited일 수 없다."</strong></p>
+</blockquote>
+<p>해법: <strong>Effective Bandwidth</strong> 개념 도입.</p>
+<h3 id="44-effective-bandwidth-슬라이드-p34">4.4 Effective Bandwidth (슬라이드 p.34)</h3>
+<ul>
+<li>$|X(\omega)|$가 어떤 응용에서 무시할 만한 레벨 아래로 떨어지는 주파수 $2\pi B$를 cutoff로 잡음.</li>
+<li><strong>BW = $B$ in Hz</strong> (양수 주파수만 카운트 — 음수 주파수는 실수 신호의 mirror image이므로).</li>
+</ul>
+<h4 id="실용-예시">실용 예시</h4>
+<table>
+<thead>
+<tr>
+<th>신호</th>
+<th>BW</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>High-Fidelity Audio</td>
+<td>~ <strong>20 kHz</strong> (사람 가청 주파수)</td>
+</tr>
+<tr>
+<td>Telephone Speech</td>
+<td>~ <strong>4 kHz</strong> (음성 명료성 유지)</td>
+</tr>
+<tr>
+<td>FM 방송국 1개</td>
+<td><strong>200 kHz</strong> (예: 90.5 MHz 채널은 90.4~90.6 MHz)</td>
+</tr>
+<tr>
+<td>AM 방송국 1개</td>
+<td><strong>20 kHz</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="45-lowpass-vs-bandpass-신호-슬라이드-p3435">4.5 Lowpass vs Bandpass 신호 (슬라이드 p.34~35)</h3>
+<ul>
+<li><strong>Lowpass signal</strong>: 에너지가 저주파($\omega \approx 0$)에 집중. BW = $B$ ($0$~$2\pi B$).</li>
+<li><strong>Bandpass signal</strong>: 에너지가 특정 주파수 대역 $[f_1, f_2]$에 집중. BW = $f_2 - f_1$.</li>
+</ul>
+<p>오디오는 lowpass, RF 신호는 bandpass.</p>
+<hr />
+<h2 id="5--special-ft-pairs--듀얼리티의-출발-슬라이드-p3739">5. ★ Special FT Pairs — 듀얼리티의 출발 (슬라이드 p.37~39)</h2>
+<h3 id="51-δt--1-시간-임펄스--평탄-스펙트럼">5.1 δ(t) ↔ 1 (시간 임펄스 ↔ 평탄 스펙트럼)</h3>
+<p>$$\mathcal{F}\{\delta(t)\} = \int \delta(t)e^{-j\omega t}dt = e^{-j\omega\cdot 0} = 1\quad(\text{sifting property})$$</p>
+<p>$$\boxed{\;\delta(t) \;\leftrightarrow\; 1\;}$$</p>
+<p>★ <strong>시간 영역 폭 0 → 주파수 영역 폭 ∞ (모든 주파수에 일정)</strong> — 역수 관계의 극단.</p>
+<h3 id="52-1--2πδω-시간-상수--주파수-임펄스">5.2 1 ↔ 2πδ(ω) (시간 상수 ↔ 주파수 임펄스)</h3>
+<p>★ 듀얼리티 (5.1과 시간·주파수 역할 바꿈):</p>
+<p>$$\boxed{\;1 \;\leftrightarrow\; 2\pi\delta(\omega) = \delta(f)\;}$$</p>
+<p>증명 (slide 38, IFT 정의식으로 역추적):</p>
+<p>$$\text{IFT}\{2\pi\delta(\omega)\} = \frac{1}{2\pi}\int 2\pi\delta(\omega)e^{j\omega t}d\omega = e^{j\cdot 0\cdot t} = 1\;\checkmark$$</p>
+<h3 id="53-ejω₀t--2πδωω₀-modulation의-핵심">5.3 e^(jω₀t) ↔ 2πδ(ω−ω₀) (Modulation의 핵심)</h3>
+<p>5.2의 결과에 $e^{j\omega_0 t}$를 곱하면 주파수 영역에서 $\omega_0$ 만큼 시프트:</p>
+<p>$$\boxed{\;e^{j\omega_0 t} \;\leftrightarrow\; 2\pi\delta(\omega - \omega_0)\;}$$</p>
+<h3 id="54-cosω₀t--πδωω₀--δωω₀">5.4 cos(ω₀t) ↔ π[δ(ω−ω₀) + δ(ω+ω₀)]</h3>
+<p>오일러 공식 + 선형성:</p>
+<p>$$\cos(\omega_0 t) = \tfrac{1}{2}[e^{j\omega_0 t} + e^{-j\omega_0 t}]$$</p>
+<p>$$\boxed{\;\cos(\omega_0 t) \;\leftrightarrow\; \pi[\delta(\omega - \omega_0) + \delta(\omega + \omega_0)]\;}$$</p>
+<p>마찬가지로:</p>
+<p>$$\sin(\omega_0 t) \;\leftrightarrow\; \frac{\pi}{j}[\delta(\omega - \omega_0) - \delta(\omega + \omega_0)]$$</p>
+<h3 id="55--핵심-통찰">5.5 ★ 핵심 통찰</h3>
+<table>
+<thead>
+<tr>
+<th>시간 영역</th>
+<th>주파수 영역</th>
+<th>듀얼리티</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>임펄스(폭 0)</td>
+<td>평탄(폭 ∞)</td>
+<td>시간 ↔ 주파수 역수</td>
+</tr>
+<tr>
+<td>상수(폭 ∞)</td>
+<td>임펄스(폭 0)</td>
+<td>시간 ↔ 주파수 역수</td>
+</tr>
+<tr>
+<td>복소지수(단일 주파수)</td>
+<td>단일 임펄스</td>
+<td>한 점 ↔ 한 점</td>
+</tr>
+<tr>
+<td>코사인(두 주파수)</td>
+<td>두 임펄스</td>
+<td>대칭 ↔ 대칭</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/8_2_special_ft_pairs.html">8_2_special_ft_pairs.html</a>
+셀렉터로 4쌍 ($\delta(t) \leftrightarrow 1$, $1 \leftrightarrow 2\pi\delta(\omega)$, $\cos(\omega_0 t) \leftrightarrow \pi[\delta(\omega\pm\omega_0)]$, $e^{j\omega_0 t} \leftrightarrow 2\pi\delta(\omega-\omega_0)$) 전환. $\omega_0$ 슬라이더로 임펄스 위치 이동 관찰. 시간 영역과 주파수 영역의 듀얼리티를 한 화면에 비교.</p>
+</blockquote>
+<hr />
+<h2 id="6-ft-tables--23-entries-슬라이드-p4041">6. FT Tables — 23 entries (슬라이드 p.40~41)</h2>
+<p>핵심 항목 발췌 (슬라이드 표 그대로):</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>$x(t)$</th>
+<th>$X(\omega)$</th>
+<th>Remark</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>$e^{-at}u(t)$</td>
+<td>$1/(a + j\omega)$</td>
+<td>$a &gt; 0$</td>
+</tr>
+<tr>
+<td>2</td>
+<td>$e^{-a|t|}$</td>
+<td>$2a/(a^2 + \omega^2)$</td>
+<td>$a &gt; 0$</td>
+</tr>
+<tr>
+<td>5</td>
+<td>$\delta(t)$</td>
+<td>$1$</td>
+<td></td>
+</tr>
+<tr>
+<td>6</td>
+<td>$1$</td>
+<td>$2\pi\delta(\omega)$</td>
+<td></td>
+</tr>
+<tr>
+<td>7</td>
+<td>$e^{j\omega_0 t}$</td>
+<td>$2\pi\delta(\omega - \omega_0)$</td>
+<td></td>
+</tr>
+<tr>
+<td>8</td>
+<td>$\cos(\omega_0 t)$</td>
+<td>$\pi[\delta(\omega - \omega_0) + \delta(\omega + \omega_0)]$</td>
+<td></td>
+</tr>
+<tr>
+<td>9</td>
+<td>$\sin(\omega_0 t)$</td>
+<td>$(\pi/j)[\delta(\omega - \omega_0) - \delta(\omega + \omega_0)]$</td>
+<td></td>
+</tr>
+<tr>
+<td>10</td>
+<td>$u(t)$</td>
+<td>$\pi\delta(\omega) + 1/(j\omega)$</td>
+<td></td>
+</tr>
+<tr>
+<td>11</td>
+<td>$\text{sgn}(t)$</td>
+<td>$2/(j\omega)$</td>
+<td></td>
+</tr>
+<tr>
+<td>16</td>
+<td>$\Pi(t/\tau)$</td>
+<td>$\tau\,\text{sinc}(\omega\tau/2\pi)$</td>
+<td></td>
+</tr>
+<tr>
+<td>17</td>
+<td>$B\,\text{sinc}(Bt)$</td>
+<td>$\Pi(\omega/2\pi B)$</td>
+<td>← rect-sinc <strong>듀얼리티</strong></td>
+</tr>
+<tr>
+<td>18</td>
+<td>$\Delta(t/\tau)$</td>
+<td>$(\tau/2)\,\text{sinc}^2(\omega\tau/4\pi)$</td>
+<td>삼각 함수</td>
+</tr>
+<tr>
+<td>19</td>
+<td>$B\,\text{sinc}^2(Bt)$</td>
+<td>$\Delta(\omega/4\pi B)$</td>
+<td>sinc² ↔ 삼각</td>
+</tr>
+<tr>
+<td>20</td>
+<td>$\sum_n \delta(t-nT)$</td>
+<td>$\omega_0 \sum_k \delta(\omega - k\omega_0)$</td>
+<td>임펄스 트레인</td>
+</tr>
+<tr>
+<td>21</td>
+<td>$e^{-t^2/2\sigma^2}$</td>
+<td>$\sigma\sqrt{2\pi}e^{-\sigma^2\omega^2/2}$</td>
+<td><strong>Gaussian</strong> ↔ Gaussian (자기 듀얼)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="61--한눈에-보는-패턴">6.1 ★ 한눈에 보는 패턴</h3>
+<ul>
+<li><strong>#16 ↔ #17</strong>: Rect ↔ Sinc (시간/주파수 듀얼)</li>
+<li><strong>#18 ↔ #19</strong>: 삼각 ↔ Sinc²</li>
+<li><strong>#5 ↔ #6</strong>: 임펄스 ↔ 상수</li>
+<li><strong>#20</strong>: 임펄스 트레인 ↔ 임펄스 트레인 (자기 듀얼)</li>
+<li><strong>#21</strong>: Gaussian ↔ Gaussian (자기 듀얼 — 가장 "균형 잡힌" 모양)</li>
+</ul>
+<hr />
+<h2 id="7-ft-of-periodic-signals-슬라이드-p4346">7. FT of Periodic Signals (슬라이드 p.43~46)</h2>
+<h3 id="71-출발점--주기-신호의-fs">7.1 출발점 — 주기 신호의 FS</h3>
+<p>$$x(t) = \sum_{k=-\infty}^{\infty} c_k\,e^{jk\omega_0 t}$$</p>
+<h3 id="72-양변에-ft-적용">7.2 양변에 FT 적용</h3>
+<p>선형성 + Special pair #7 ($e^{jk\omega_0 t} \leftrightarrow 2\pi\delta(\omega - k\omega_0)$):</p>
+<p>$$\boxed{\;X(\omega) = \sum_{k=-\infty}^{\infty} 2\pi c_k\,\delta(\omega - k\omega_0)\;}$$</p>
+<h3 id="73--의미">7.3 ★ 의미</h3>
+<ul>
+<li>주기 신호의 <strong>FT는 임펄스들의 가중치 합</strong> (= Spectral Lines).</li>
+<li>임펄스의 strength = $2\pi c_k$ (FS 계수의 $2\pi$배).</li>
+<li>위치 = $\omega_0$의 정수배 $k\omega_0$.</li>
+</ul>
+<h3 id="74-왜-임펄스인가">7.4 왜 임펄스인가?</h3>
+<p>원래 주기 신호는 <strong>에너지가 무한</strong>이므로 일반적 FT가 존재하지 않음. 하지만 <strong>δ-함수</strong>를 허용하면 FT 정의 가능 — 주기 신호와 FT를 양립시키는 트릭.</p>
+<blockquote>
+<p><strong>"임펄스 함수라는 것은 실존하는 신호는 아니지만, 임펄스를 사용하면 주기 신호도 FT를 정의할 수 있습니다."</strong></p>
+</blockquote>
+<h3 id="75-그림--라인-스펙트럼">7.5 그림 — 라인 스펙트럼</h3>
+<pre><code>                    |X(ω)| / 2π
+                    │
+   |c_4|│c_3│|c_2|│|c_1| │c_0│ │c_1│|c_2| │c_3│|c_4|
+   ──┴───┴───┴───┴───┴───┴───┴───┴───┴───→  ω
+   −4ω₀ −3ω₀ −2ω₀ −ω₀  0  ω₀  2ω₀ 3ω₀  4ω₀
+</code></pre>
+<p>★ 1교시 §5.7의 라인 스펙트럼과 정확히 일치 — FS와 FT가 <strong>임펄스를 통해 연결됨</strong>.</p>
+<hr />
+<h2 id="끝-2-한-페이지-요약">(끝-2). 한 페이지 요약</h2>
+<pre><code>[1교시]
+  FT 정의, AP signal, T → ∞ 한계, Ex 1 e^(-at)u(t)
+  → 시간/주파수 폭의 역수 관계 발견
+        │
+        ▼
+[Ex 2] Π(t/T) ↔ T·sinc(fT)
+  → 시간 폭 T  ⇄  주파수 첫 0교차 1/T  ★ 역수 관계 결정 예제
+        │
+        ▼
+[Ex 3] e^(-a|t|) ↔ 2a/(a²+ω²)
+  → 짝 대칭 → 실수값 스펙트럼
+        │
+        ▼
+[Bandwidth FACT]
+  Timelimited ↮ Bandlimited (동시 불가능)
+  → 모든 실용 신호는 NOT bandlimited
+  → Effective Bandwidth 개념
+        │   ↓ Lowpass / Bandpass 분류
+        ▼
+[Special FT Pairs — 듀얼리티의 출발]
+  δ(t)        ↔  1
+  1           ↔  2πδ(ω)         ← 시간/주파수 역할 바꿈
+  e^(jω₀t)    ↔  2πδ(ω−ω₀)
+  cos(ω₀t)    ↔  π[δ(ω−ω₀) + δ(ω+ω₀)]
+        │
+        ▼
+[FT Tables — 23 entries]
+  rect ↔ sinc,  삼각 ↔ sinc²,
+  Gaussian ↔ Gaussian,  임펄스 트레인 ↔ 임펄스 트레인
+        │
+        ▼
+[Periodic Signal FT]
+  X(ω) = Σ 2π·c_k·δ(ω − kω₀)   ← FS와 FT를 임펄스로 연결
+  → FS 라인 스펙트럼이 FT 표현으로 통합됨
+</code></pre>
+<hr />
+<h2 id="끝-1-시험퀴즈-포인트-체크리스트">(끝-1). 시험·퀴즈 포인트 체크리스트</h2>
+<ul>
+<li><input type="checkbox" disabled> <strong>Rect → Sinc</strong> FT를 정의식에서 직접 유도해 $X(f) = T\,\text{sinc}(fT)$를 얻을 수 있다.</li>
+<li><input type="checkbox" disabled> sinc 함수의 첫 zero-crossing이 $f = 1/T$임을 알고, $T$ 변화에 따른 sinc 폭 변화를 그릴 수 있다.</li>
+<li><input type="checkbox" disabled> Rect-sinc의 <strong>시간 폭 ↔ 주파수 폭 역수 관계</strong>를 그림과 수치로 설명할 수 있다.</li>
+<li><input type="checkbox" disabled> $e^{-a|t|} \leftrightarrow 2a/(a^2 + \omega^2)$ 유도를 절댓값 분리 적분으로 보여줄 수 있다.</li>
+<li><input type="checkbox" disabled> <strong>짝 대칭 신호의 FT는 실수</strong>임을 설명할 수 있다 (오일러 공식의 홀 부분이 사라짐).</li>
+<li><input type="checkbox" disabled> <strong>FACT</strong>: "신호는 timelimited와 bandlimited를 동시에 만족할 수 없다"를 한 문장으로 설명하고 그 결과 모든 실용 신호가 bandlimited가 아님을 도출할 수 있다.</li>
+<li><input type="checkbox" disabled> <strong>Effective Bandwidth</strong>의 정의와 응용별 BW (Audio 20 kHz, Speech 4 kHz, FM 200 kHz)를 외워서 답할 수 있다.</li>
+<li><input type="checkbox" disabled> <strong>Lowpass vs Bandpass</strong> 신호의 차이를 $|X(\omega)|$ 그림으로 구분할 수 있다.</li>
+<li><input type="checkbox" disabled> <strong>$\delta(t) \leftrightarrow 1$</strong>과 <strong>$1 \leftrightarrow 2\pi\delta(\omega)$</strong>의 듀얼리티를 양변 FT/IFT 계산으로 증명할 수 있다.</li>
+<li><input type="checkbox" disabled> <strong>$\cos(\omega_0 t) \leftrightarrow \pi[\delta(\omega - \omega_0) + \delta(\omega + \omega_0)]$</strong>를 오일러 공식으로 유도할 수 있다.</li>
+<li><input type="checkbox" disabled> FT Table의 <strong>#16 ↔ #17</strong> (rect ↔ sinc), <strong>#21</strong> (Gaussian self-dual)을 기억하고 활용할 수 있다.</li>
+<li><input type="checkbox" disabled> <strong>주기 신호의 FT</strong> $X(\omega) = \sum 2\pi c_k\,\delta(\omega - k\omega_0)$를 FS 계수 $c_k$로부터 도출할 수 있다.</li>
+<li><input type="checkbox" disabled> 주기 신호의 FT가 왜 <strong>임펄스 트레인</strong>이 되는지 — δ-함수가 없으면 FT 자체가 정의되지 않음 — 설명할 수 있다.</li>
+</ul>
+<hr />
+<h2 id="끝-직전-강의8주차-1교시와의-연결-흐름">(끝). 직전 강의(8주차 1교시)와의 연결 흐름</h2>
+<table>
+<thead>
+<tr>
+<th>1교시에서 다룬 것</th>
+<th>2교시에서 어떻게 확장·심화되었나</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FT 정의 $X(\omega) = \int x(t)e^{-j\omega t}dt$ + IFT</td>
+<td>그대로 도구로 사용하여 Ex 2 (rect → sinc), Ex 3 (양방 지수) 계산</td>
+</tr>
+<tr>
+<td>Ex 1: $e^{-at}u(t) \leftrightarrow 1/(a+j\omega)$ + Hermitian symmetry</td>
+<td>Ex 3: 양방 버전 $e^{-a|t|}$로 확장. 짝 대칭 → 실수값 스펙트럼이라는 더 강한 결론 도출</td>
+</tr>
+<tr>
+<td>$a$의 영향: 시간 폭 ↕ ⇄ 주파수 폭 ↕ 역수 관계 (지수 신호 예시)</td>
+<td><strong>rect ↔ sinc</strong>라는 결정적 예제로 역수 관계 확인. 다음 단계로 <strong>Bandwidth FACT</strong>까지 일반화</td>
+</tr>
+<tr>
+<td>FT 존재 조건 (absolute / square integrability)</td>
+<td>"모든 실용 신호는 timelimited → NOT bandlimited" 명제로 발전. Effective BW 도입</td>
+</tr>
+<tr>
+<td>라인 스펙트럼 → 연속 스펙트럼 ($T \to \infty$, 1교시 §5.7)</td>
+<td>거꾸로 — 주기 신호의 FT가 라인 스펙트럼 (임펄스 트레인 with $2\pi c_k$ weight)로 표현됨. <strong>FS와 FT를 δ로 통합</strong></td>
+</tr>
+</tbody>
+</table>
+<div class="rh-footer">자동 생성 읽기 뷰 — 정본: <code>8주차_2교시_정리노트.md</code> · KaTeX 수식 렌더 · 다크/라이트 자동</div>
+</main>
+<script defer src="./assets/katex/katex.min.js"></script>
+<script defer src="./assets/katex/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,strict:false});"></script>
+</body>
+</html>

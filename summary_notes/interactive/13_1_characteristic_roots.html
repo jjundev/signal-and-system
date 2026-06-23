@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2차 특성방정식 근의 s-평면 궤적 — Interactive</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --accent: #0066cc;
+    --axis: #333;
+    --grid: #d0d0d0;
+    --root: #d92e2e;
+    --root-shadow: rgba(217, 46, 46, 0.25);
+    --trace: rgba(0, 102, 204, 0.35);
+    --circle: rgba(0, 102, 204, 0.5);
+    --formula-bg: #f4f6fb;
+    --border: #e0e0e0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --accent: #4cc2ff;
+      --axis: #cdd3da;
+      --grid: #2a2f38;
+      --root: #ff6b6b;
+      --root-shadow: rgba(255, 107, 107, 0.3);
+      --trace: rgba(76, 194, 255, 0.45);
+      --circle: rgba(76, 194, 255, 0.55);
+      --formula-bg: #1e2230;
+      --border: #2a2f38;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.55;
+  }
+  h1 { font-size: 22px; margin: 0 0 4px 0; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .sub code { background: var(--formula-bg); padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 20px;
+  }
+  @media (max-width: 880px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+  }
+  .control-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .control-row label {
+    min-width: 80px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  input[type="range"] {
+    flex: 1;
+    accent-color: var(--accent);
+  }
+  .val {
+    min-width: 56px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .formula {
+    background: var(--formula-bg);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin: 12px 0;
+    font-family: "Menlo", "Consolas", monospace;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .case-tag {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    background: var(--accent);
+    color: white;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .root-list {
+    list-style: none;
+    padding: 0;
+    margin: 6px 0 0 0;
+    font-family: "Menlo", "Consolas", monospace;
+    font-size: 13px;
+  }
+  .root-list li { padding: 3px 0; }
+  svg { display: block; width: 100%; height: auto; }
+  .desc { color: var(--muted); font-size: 13px; line-height: 1.6; }
+  .desc strong { color: var(--text); }
+  hr.sep { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
+</style>
+</head>
+<body>
+  <h1>2차 특성방정식 근의 s-평면 궤적</h1>
+  <div class="sub">
+    출처: <code>13주차_1교시_정리노트.md</code> §4.3 · 특성방정식 <code>s² + 2ζωₙs + ωₙ² = 0</code>
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <svg id="splane" viewBox="0 0 600 520" aria-label="s-plane root locus">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--axis)" />
+          </marker>
+        </defs>
+        <!-- grid will be drawn by JS -->
+      </svg>
+    </div>
+
+    <div class="panel">
+      <div class="control-row">
+        <label for="zeta">감쇠비 ζ</label>
+        <input type="range" id="zeta" min="0" max="2" step="0.01" value="0.3">
+        <span class="val" id="zetaVal">0.30</span>
+      </div>
+      <div class="control-row">
+        <label for="wn">자연주파수 ωₙ</label>
+        <input type="range" id="wn" min="1" max="10" step="0.1" value="6">
+        <span class="val" id="wnVal">6.0</span>
+      </div>
+
+      <hr class="sep">
+
+      <div class="case-tag" id="caseTag">underdamped</div>
+
+      <div class="formula" id="formula">
+        s² + 2(0.30)(6.0)s + (6.0)² = 0
+      </div>
+
+      <div>
+        <strong>근의 위치</strong>
+        <ul class="root-list" id="rootList">
+          <li>s₁ = ...</li>
+          <li>s₂ = ...</li>
+        </ul>
+      </div>
+
+      <hr class="sep">
+
+      <p class="desc">
+        <strong>관찰 포인트</strong><br>
+        • ζ=0: jω축 위 ±jωₙ (지속 진동)<br>
+        • 0&lt;ζ&lt;1: 좌반평면 반지름 ωₙ 원호 위 복소공액 (감쇠 진동)<br>
+        • ζ=1: 실수축 중근 -ωₙ (임계 감쇠)<br>
+        • ζ&gt;1: 실수축 두 갈래 분리 (과감쇠)
+      </p>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const svg = document.getElementById('splane');
+  const W = 600, H = 520;
+  const cx = W / 2, cy = H / 2;
+  const scale = 35; // pixels per unit
+  const NS = 'http://www.w3.org/2000/svg';
+
+  function ce(name, attrs) {
+    const e = document.createElementNS(NS, name);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+
+  function drawAxes() {
+    // background
+    const bg = ce('rect', { x: 0, y: 0, width: W, height: H, fill: 'transparent' });
+    svg.appendChild(bg);
+
+    // grid
+    for (let i = -7; i <= 7; i++) {
+      if (i === 0) continue;
+      const x = cx + i * scale;
+      const y = cy + i * scale;
+      svg.appendChild(ce('line', { x1: x, y1: 0, x2: x, y2: H, stroke: 'var(--grid)', 'stroke-width': 0.5 }));
+      svg.appendChild(ce('line', { x1: 0, y1: y, x2: W, y2: y, stroke: 'var(--grid)', 'stroke-width': 0.5 }));
+    }
+
+    // axes
+    const xa = ce('line', { x1: 20, y1: cy, x2: W - 10, y2: cy, stroke: 'var(--axis)', 'stroke-width': 1.5, 'marker-end': 'url(#arr)' });
+    const ya = ce('line', { x1: cx, y1: H - 10, x2: cx, y2: 20, stroke: 'var(--axis)', 'stroke-width': 1.5, 'marker-end': 'url(#arr)' });
+    svg.appendChild(xa);
+    svg.appendChild(ya);
+
+    // labels
+    const lx = ce('text', { x: W - 18, y: cy - 8, 'font-size': 13, 'font-style': 'italic', fill: 'var(--axis)', 'text-anchor': 'end' });
+    lx.textContent = 'σ = Re{s}';
+    svg.appendChild(lx);
+
+    const ly = ce('text', { x: cx + 8, y: 28, 'font-size': 13, 'font-style': 'italic', fill: 'var(--axis)' });
+    ly.textContent = 'jω = Im{s}';
+    svg.appendChild(ly);
+
+    // tick labels
+    for (let i = -6; i <= 6; i += 2) {
+      if (i === 0) continue;
+      const tx = ce('text', { x: cx + i * scale, y: cy + 14, 'font-size': 10, fill: 'var(--muted)', 'text-anchor': 'middle' });
+      tx.textContent = i;
+      svg.appendChild(tx);
+      const ty = ce('text', { x: cx - 8, y: cy - i * scale + 3, 'font-size': 10, fill: 'var(--muted)', 'text-anchor': 'end' });
+      ty.textContent = i;
+      svg.appendChild(ty);
+    }
+  }
+
+  // Layer for dynamic content
+  let dynLayer = ce('g', { id: 'dyn' });
+  svg.appendChild(dynLayer);
+
+  function clearDyn() {
+    while (dynLayer.firstChild) dynLayer.removeChild(dynLayer.firstChild);
+  }
+
+  function toPixel(re, im) {
+    return [cx + re * scale, cy - im * scale];
+  }
+
+  function drawCircle(wn) {
+    // circle of radius wn (locus for 0 < ζ ≤ 1)
+    const r = wn * scale;
+    const c = ce('circle', {
+      cx: cx, cy: cy, r: r,
+      fill: 'none',
+      stroke: 'var(--circle)',
+      'stroke-width': 1,
+      'stroke-dasharray': '4 4'
+    });
+    dynLayer.appendChild(c);
+  }
+
+  function drawRoot(re, im) {
+    const [px, py] = toPixel(re, im);
+    // halo
+    const halo = ce('circle', { cx: px, cy: py, r: 12, fill: 'var(--root-shadow)' });
+    dynLayer.appendChild(halo);
+    // x marker
+    const x1 = ce('line', { x1: px - 7, y1: py - 7, x2: px + 7, y2: py + 7, stroke: 'var(--root)', 'stroke-width': 2.5, 'stroke-linecap': 'round' });
+    const x2 = ce('line', { x1: px - 7, y1: py + 7, x2: px + 7, y2: py - 7, stroke: 'var(--root)', 'stroke-width': 2.5, 'stroke-linecap': 'round' });
+    dynLayer.appendChild(x1);
+    dynLayer.appendChild(x2);
+  }
+
+  function drawTrace(wn) {
+    // Trace path: vary ζ from 0 to 2 (for both roots).
+    // 0 ≤ ζ ≤ 1: s = -ζωₙ ± jωₙ√(1-ζ²) → arc of radius ωₙ
+    // ζ > 1: s = -ζωₙ ± ωₙ√(ζ²-1) → real axis splits
+    const pts1 = []; // upper trace
+    const pts2 = []; // lower trace
+    for (let z = 0; z <= 1.0001; z += 0.01) {
+      const re = -z * wn;
+      const im = wn * Math.sqrt(Math.max(0, 1 - z * z));
+      pts1.push(toPixel(re, im));
+      pts2.push(toPixel(re, -im));
+    }
+    for (let z = 1.0; z <= 2.0001; z += 0.02) {
+      const re1 = -z * wn + wn * Math.sqrt(z * z - 1);
+      const re2 = -z * wn - wn * Math.sqrt(z * z - 1);
+      pts1.push(toPixel(re1, 0));
+      pts2.push(toPixel(re2, 0));
+    }
+    function pathStr(pts) {
+      return pts.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+    }
+    const p1 = ce('path', { d: pathStr(pts1), fill: 'none', stroke: 'var(--trace)', 'stroke-width': 1.5 });
+    const p2 = ce('path', { d: pathStr(pts2), fill: 'none', stroke: 'var(--trace)', 'stroke-width': 1.5 });
+    dynLayer.appendChild(p1);
+    dynLayer.appendChild(p2);
+  }
+
+  function fmt(n) {
+    if (Math.abs(n) < 0.005) return '0.00';
+    return n.toFixed(2);
+  }
+
+  function update() {
+    const zeta = parseFloat(document.getElementById('zeta').value);
+    const wn = parseFloat(document.getElementById('wn').value);
+    document.getElementById('zetaVal').textContent = zeta.toFixed(2);
+    document.getElementById('wnVal').textContent = wn.toFixed(1);
+
+    clearDyn();
+    drawTrace(wn);
+    if (zeta > 0 && zeta < 1.0001) drawCircle(wn);
+
+    // compute roots
+    let r1, r2, caseName;
+    if (zeta === 0) {
+      r1 = { re: 0, im: wn };
+      r2 = { re: 0, im: -wn };
+      caseName = 'undamped (ζ = 0) — jω축 위 ±jωₙ';
+    } else if (zeta < 1) {
+      const re = -zeta * wn;
+      const im = wn * Math.sqrt(1 - zeta * zeta);
+      r1 = { re: re, im: im };
+      r2 = { re: re, im: -im };
+      caseName = 'underdamped (0 < ζ < 1) — 좌반평면 conjugate pair';
+    } else if (Math.abs(zeta - 1) < 0.001) {
+      r1 = { re: -wn, im: 0 };
+      r2 = { re: -wn, im: 0 };
+      caseName = 'critically damped (ζ = 1) — 실수축 중근';
+    } else {
+      const d = wn * Math.sqrt(zeta * zeta - 1);
+      r1 = { re: -zeta * wn + d, im: 0 };
+      r2 = { re: -zeta * wn - d, im: 0 };
+      caseName = 'overdamped (ζ > 1) — 실수축 분리';
+    }
+
+    drawRoot(r1.re, r1.im);
+    if (!(r1.re === r2.re && r1.im === r2.im)) drawRoot(r2.re, r2.im);
+
+    document.getElementById('caseTag').textContent = caseName;
+    const a1 = 2 * zeta * wn;
+    const a0 = wn * wn;
+    document.getElementById('formula').textContent =
+      's² + ' + a1.toFixed(2) + 's + ' + a0.toFixed(2) + ' = 0';
+
+    const rl = document.getElementById('rootList');
+    function rootStr(r) {
+      if (r.im === 0) return 's = ' + fmt(r.re);
+      const sign = r.im >= 0 ? '+' : '−';
+      return 's = ' + fmt(r.re) + ' ' + sign + ' j' + fmt(Math.abs(r.im));
+    }
+    if (r1.re === r2.re && r1.im === r2.im) {
+      rl.innerHTML = '<li>s₁ = s₂ = ' + fmt(r1.re) + ' (중근)</li>';
+    } else {
+      rl.innerHTML = '<li>s₁ = ' + rootStr(r1) + '</li><li>s₂ = ' + rootStr(r2) + '</li>';
+    }
+  }
+
+  drawAxes();
+  document.getElementById('zeta').addEventListener('input', update);
+  document.getElementById('wn').addEventListener('input', update);
+  update();
+})();
+</script>
+</body>
+</html>

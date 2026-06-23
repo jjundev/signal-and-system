@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time Translation — Interactive (12주차 2교시)</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --panel-border: #e2e4e8;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --accent: #0066cc;
+    --grid: #d8d8d8;
+    --axis: #333;
+    --orig: #0066cc;
+    --shift: #cc3344;
+    --area-orig: rgba(0, 102, 204, 0.16);
+    --area-shift: rgba(204, 51, 68, 0.16);
+    --phase: #cc8800;
+    --ok: #009966;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --panel-border: #2a2d35;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --accent: #4cc2ff;
+      --grid: #2c3038;
+      --axis: #c0c0c0;
+      --orig: #4cc2ff;
+      --shift: #ff6b7a;
+      --area-orig: rgba(76, 194, 255, 0.18);
+      --area-shift: rgba(255, 107, 122, 0.18);
+      --phase: #ffb14e;
+      --ok: #2bd99a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  h1 { font-size: 22px; margin: 0 0 6px 0; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .sub code { background: var(--panel); padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+  .layout {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 880px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .panel h2 {
+    font-size: 14px;
+    margin: 0 0 12px 0;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .control { margin-bottom: 14px; }
+  .control label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+  .control label .val { color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .control input[type=range] { width: 100%; }
+  .preset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .preset button {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .preset button:hover { border-color: var(--accent); }
+  .preset button.active { background: var(--accent); color: white; border-color: var(--accent); }
+  .formula {
+    font-family: "JetBrains Mono", "SF Mono", Consolas, monospace;
+    background: var(--bg);
+    padding: 10px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    line-height: 1.7;
+    overflow-x: auto;
+    border: 1px solid var(--panel-border);
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; margin-top: 6px; color: var(--muted); }
+  svg { display: block; width: 100%; height: auto; }
+  .axis-line { stroke: var(--axis); stroke-width: 1.5; }
+  .grid-line { stroke: var(--grid); stroke-width: 0.5; }
+  .axis-label { fill: var(--muted); font-size: 11px; font-family: inherit; }
+  .a-marker { stroke: var(--shift); stroke-width: 1; stroke-dasharray: 4 3; }
+  .key { color: var(--phase); font-weight: 600; }
+</style>
+</head>
+<body>
+  <h1>Time Translation — f(t-a)·u(t-a) ↔ e<sup>-as</sup>F(s)</h1>
+  <div class="sub">출처: <code>12주차_2교시_정리노트.md</code> §3 + slides 6-1a p.7~8 (Eq. 12.34~35)</div>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>시간 영역 — f(t)·u(t) vs f(t−a)·u(t−a)</h2>
+      <div class="preset" id="preset"></div>
+      <svg id="timePlot" viewBox="0 0 480 280" aria-label="time domain shift"></svg>
+      <div class="legend">
+        <span style="color:var(--orig);">━ f(t)·u(t) (원본)</span>
+        <span style="color:var(--shift);">━ f(t−a)·u(t−a) (시프트)</span>
+        <span style="color:var(--phase);">┊ t = a</span>
+      </div>
+
+      <h2 style="margin-top:16px;">주파수 영역 위상 — e<sup>-as</sup> 회전</h2>
+      <svg id="phasePlot" viewBox="0 0 480 200" aria-label="phase rotation"></svg>
+      <div class="legend">
+        <span style="color:var(--shift);">━ e<sup>-aσ</sup> envelope (σ=2 단면)</span>
+        <span style="color:var(--phase);">∠ e<sup>-jωa</sup> = −aω (선형 위상)</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>제어</h2>
+      <div class="control">
+        <label>시프트량 a <span class="val" id="vA">1.0</span> 초</label>
+        <input type="range" id="ctrlA" min="0" max="3" step="0.05" value="1.0">
+      </div>
+
+      <h2 style="margin-top:18px;">변환 쌍</h2>
+      <div class="formula" id="formula"></div>
+
+      <h2 style="margin-top:18px;">핵심 규칙 (★)</h2>
+      <div style="font-size:12.5px; line-height:1.7;">
+        <p style="margin:0 0 8px 0;"><b>t를 <span class="key">모든 곳</span>에서 (t−a)로 치환해야</b> e<sup>-as</sup>F(s)가 그대로 적용된다.</p>
+        <table style="width:100%; border-collapse:collapse; font-size:12px;">
+          <thead>
+            <tr style="border-bottom:1px solid var(--panel-border);">
+              <th style="text-align:left; padding:4px;">식</th>
+              <th style="text-align:left; padding:4px;">LT</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-bottom:1px solid var(--panel-border);">
+              <td style="padding:6px 4px;">(t−a)·u(t−a)</td>
+              <td style="padding:6px 4px; color:var(--ok);">e<sup>-as</sup>/s² ✓</td>
+            </tr>
+            <tr style="border-bottom:1px solid var(--panel-border);">
+              <td style="padding:6px 4px;">t·u(t−a)</td>
+              <td style="padding:6px 4px;">e<sup>-as</sup>(1/s² + a/s)</td>
+            </tr>
+            <tr>
+              <td style="padding:6px 4px;">(t−a)·u(t)</td>
+              <td style="padding:6px 4px;">1/s² − a/s</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 style="margin-top:18px;">현재 a 값으로 계산</h2>
+      <div class="formula" id="calcBox"></div>
+    </div>
+  </div>
+
+  <script>
+    const PRESETS = [
+      { name: "u(t)", f: t => t >= 0 ? 1 : 0, lt: "1/s", ltShift: a => `e^{-${a.toFixed(2)}s} · 1/s` },
+      { name: "t·u(t)", f: t => t >= 0 ? t : 0, lt: "1/s²", ltShift: a => `e^{-${a.toFixed(2)}s} · 1/s²` },
+      { name: "e^{-t}·u(t)", f: t => t >= 0 ? Math.exp(-t) : 0, lt: "1/(s+1)", ltShift: a => `e^{-${a.toFixed(2)}s} · 1/(s+1)` },
+      { name: "sin(2t)·u(t)", f: t => t >= 0 ? Math.sin(2*t) : 0, lt: "2/(s²+4)", ltShift: a => `e^{-${a.toFixed(2)}s} · 2/(s²+4)` },
+      { name: "rect [0,1]", f: t => (t >= 0 && t <= 1) ? 1 : 0, lt: "(1 − e^{-s})/s", ltShift: a => `e^{-${a.toFixed(2)}s} · (1 − e^{-s})/s` }
+    ];
+
+    let currentPreset = 1;
+    const presetEl = document.getElementById("preset");
+    PRESETS.forEach((p, i) => {
+      const b = document.createElement("button");
+      b.textContent = p.name;
+      if (i === currentPreset) b.classList.add("active");
+      b.onclick = () => {
+        currentPreset = i;
+        document.querySelectorAll(".preset button").forEach((x, j) => x.classList.toggle("active", j === i));
+        render();
+      };
+      presetEl.appendChild(b);
+    });
+
+    const ctrlA = document.getElementById("ctrlA");
+    const vA = document.getElementById("vA");
+    ctrlA.addEventListener("input", render);
+
+    function render() {
+      const a = parseFloat(ctrlA.value);
+      vA.textContent = a.toFixed(2);
+      const preset = PRESETS[currentPreset];
+
+      // Time plot
+      const W = 480, H = 280;
+      const tMin = -1, tMax = 5;
+      const yMin = -0.3, yMax = 1.4;
+      const xT = t => (t - tMin) / (tMax - tMin) * (W - 30) + 25;
+      const yT = y => H - 30 - (y - yMin) / (yMax - yMin) * (H - 50);
+
+      let svg = "";
+
+      // Grid
+      for (let t = -1; t <= 5; t += 1) {
+        svg += `<line class="grid-line" x1="${xT(t)}" y1="10" x2="${xT(t)}" y2="${H-30}"/>`;
+        svg += `<text class="axis-label" x="${xT(t)}" y="${H-12}" text-anchor="middle">${t}</text>`;
+      }
+      for (let y = 0; y <= 1; y += 0.5) {
+        svg += `<line class="grid-line" x1="25" y1="${yT(y)}" x2="${W}" y2="${yT(y)}"/>`;
+        svg += `<text class="axis-label" x="20" y="${yT(y)+3}" text-anchor="end">${y}</text>`;
+      }
+
+      // Axes
+      svg += `<line class="axis-line" x1="25" y1="${yT(0)}" x2="${W}" y2="${yT(0)}"/>`;
+      svg += `<line class="axis-line" x1="${xT(0)}" y1="10" x2="${xT(0)}" y2="${H-30}"/>`;
+      svg += `<text class="axis-label" x="${W-15}" y="${yT(0)-5}" fill="var(--muted)">t</text>`;
+
+      // a marker line
+      svg += `<line class="a-marker" x1="${xT(a)}" y1="10" x2="${xT(a)}" y2="${H-30}"/>`;
+      svg += `<text class="axis-label" x="${xT(a)+3}" y="22" fill="var(--shift)">t=a=${a.toFixed(2)}</text>`;
+
+      // Original f(t)·u(t)
+      let pathO = "";
+      for (let i = 0; i <= 200; i++) {
+        const t = tMin + (tMax - tMin) * i / 200;
+        const y = preset.f(t);
+        const xPos = xT(t);
+        const yPos = yT(y);
+        pathO += (i === 0 ? "M" : "L") + xPos.toFixed(1) + " " + yPos.toFixed(1) + " ";
+      }
+      svg += `<path d="${pathO}" stroke="var(--orig)" stroke-width="2" fill="none" opacity="0.7"/>`;
+
+      // Shifted f(t-a)·u(t-a)
+      let pathS = "";
+      for (let i = 0; i <= 200; i++) {
+        const t = tMin + (tMax - tMin) * i / 200;
+        const y = preset.f(t - a);
+        const xPos = xT(t);
+        const yPos = yT(y);
+        pathS += (i === 0 ? "M" : "L") + xPos.toFixed(1) + " " + yPos.toFixed(1) + " ";
+      }
+      svg += `<path d="${pathS}" stroke="var(--shift)" stroke-width="2.5" fill="none"/>`;
+
+      document.getElementById("timePlot").innerHTML = svg;
+
+      // Phase plot — show e^{-jωa} phase along σ=2 slice
+      const W2 = 480, H2 = 200;
+      const wMin = -6, wMax = 6;
+      const phMin = -Math.PI * 2, phMax = Math.PI * 2;
+      const xW = w => (w - wMin) / (wMax - wMin) * (W2 - 30) + 25;
+      const yPh = p => H2 - 30 - (p - phMin) / (phMax - phMin) * (H2 - 50);
+
+      let svg2 = "";
+      for (let w = -6; w <= 6; w += 2) {
+        svg2 += `<line class="grid-line" x1="${xW(w)}" y1="10" x2="${xW(w)}" y2="${H2-30}"/>`;
+        svg2 += `<text class="axis-label" x="${xW(w)}" y="${H2-12}" text-anchor="middle">${w}</text>`;
+      }
+      for (let p = -2*Math.PI; p <= 2*Math.PI; p += Math.PI) {
+        svg2 += `<line class="grid-line" x1="25" y1="${yPh(p)}" x2="${W2}" y2="${yPh(p)}"/>`;
+        const lbl = p === 0 ? "0" : (Math.abs(p / Math.PI - Math.round(p/Math.PI)) < 0.01 ? (Math.round(p/Math.PI) >= 0 ? "+" : "") + Math.round(p/Math.PI) + "π" : "");
+        svg2 += `<text class="axis-label" x="20" y="${yPh(p)+3}" text-anchor="end">${lbl}</text>`;
+      }
+      svg2 += `<line class="axis-line" x1="25" y1="${yPh(0)}" x2="${W2}" y2="${yPh(0)}"/>`;
+      svg2 += `<line class="axis-line" x1="${xW(0)}" y1="10" x2="${xW(0)}" y2="${H2-30}"/>`;
+      svg2 += `<text class="axis-label" x="${W2-15}" y="${yPh(0)-5}" fill="var(--muted)">ω</text>`;
+      svg2 += `<text class="axis-label" x="${xW(0)+5}" y="18" fill="var(--phase)">∠</text>`;
+
+      // Phase line ∠e^{-jωa} = -aω, wrapped to [-π, π]
+      let path = "";
+      for (let i = 0; i <= 200; i++) {
+        const w = wMin + (wMax - wMin) * i / 200;
+        const ph = -a * w; // unwrapped
+        const xPos = xW(w);
+        const yPos = yPh(ph);
+        path += (i === 0 ? "M" : "L") + xPos.toFixed(1) + " " + yPos.toFixed(1) + " ";
+      }
+      svg2 += `<path d="${path}" stroke="var(--phase)" stroke-width="2.5" fill="none"/>`;
+
+      document.getElementById("phasePlot").innerHTML = svg2;
+
+      // Formula display
+      document.getElementById("formula").innerHTML =
+        `<b>f(t)·u(t)</b>:  ${preset.name}<br>` +
+        `<b>F(s)</b>:  ${preset.lt}<br><br>` +
+        `<b>f(t−${a.toFixed(2)})·u(t−${a.toFixed(2)})</b>  ↔  <b>${preset.ltShift(a)}</b>`;
+
+      // Calc box
+      document.getElementById("calcBox").innerHTML =
+        `a = ${a.toFixed(2)}<br>` +
+        `e<sup>-as</sup> 곱하기 ⇒ s 도메인에서 위상 회전 ∠e<sup>-jωa</sup> = <span class="key">−${a.toFixed(2)}ω</span><br>` +
+        `|e<sup>-as</sup>| = e<sup>-σa</sup> (σ > 0이면 감쇠, σ=0이면 진폭 보존)<br>` +
+        `<br>위상 그래프: 기울기 = −a = <b>${(-a).toFixed(2)}</b> (선형 위상)`;
+    }
+
+    render();
+  </script>
+</body>
+</html>

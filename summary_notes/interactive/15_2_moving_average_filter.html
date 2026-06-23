@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이동평균 LPF 응답 — Interactive</title>
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --bg:#fafafa; --panel:#ffffff; --text:#1a1a1a; --muted:#6a6a6a; --border:#e4e4e4;
+    --accent:#0066cc; --grid:#ececec; --axis:#9aa0a6;
+    --main:#1f6fd6; --null:#c47d00; --ok:#1f9c63;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0f1115; --panel:#181b22; --text:#e6e6e6; --muted:#9aa0a6; --border:#2a2f3a;
+      --accent:#4cc2ff; --grid:#242a34; --axis:#5b6470;
+      --main:#4cc2ff; --null:#e0a93b; --ok:#36d29a;
+    }
+  }
+  body{margin:0;background:var(--bg);color:var(--text);line-height:1.6;padding:24px;
+    font-family:"Pretendard",-apple-system,"Segoe UI","Apple SD Gothic Neo",sans-serif}
+  h1{font-size:1.4rem;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:.85rem;margin-bottom:18px}
+  .sub code{background:var(--panel);padding:1px 6px;border-radius:5px;border:1px solid var(--border)}
+  .layout{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}
+  @media (max-width:880px){.layout{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px}
+  svg{width:100%;height:auto;display:block}
+  .ctrl{margin-top:16px}
+  .ctrl label{display:flex;justify-content:space-between;font-size:.86rem;font-weight:600;margin-bottom:6px}
+  .ctrl input[type=range]{width:100%;accent-color:var(--accent)}
+  .val{color:var(--accent);font-variant-numeric:tabular-nums}
+  .card h2{font-size:1rem;margin:0 0 10px;border-bottom:1px solid var(--border);padding-bottom:6px}
+  .row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--border);font-size:.9rem}
+  .row b{font-variant-numeric:tabular-nums;color:var(--accent)}
+  .eq{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:9px 11px;margin:12px 0;
+    font-size:.88rem;overflow-x:auto;white-space:nowrap}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem;margin-top:10px;color:var(--muted)}
+  .legend i{display:inline-block;width:16px;height:0;border-top-width:3px;border-top-style:solid;vertical-align:middle;margin-right:5px}
+  .note{font-size:.82rem;color:var(--muted);margin-top:12px}
+  .grid-line{stroke:var(--grid);stroke-width:1}
+  .axis-line{stroke:var(--axis);stroke-width:1.1}
+  .axis-text{fill:var(--muted);font-size:11px}
+  .curve-main{fill:none;stroke:var(--main);stroke-width:2.4}
+  .area-main{fill:var(--main);opacity:.12}
+  .nullline{stroke:var(--null);stroke-width:1.2;stroke-dasharray:3 3}
+  .nulltext{fill:var(--null);font-size:11px;font-weight:600}
+</style>
+</head>
+<body>
+  <h1>① 이동평균(비재귀) LPF 주파수응답</h1>
+  <div class="sub">출처: <code>15주차_2교시_정리노트.md</code> §4.3 · Discrete-Time Systems Analysis</div>
+
+  <div class="layout">
+    <div class="panel">
+      <svg id="plot" viewBox="0 0 620 360" role="img" aria-label="N탭 이동평균 필터의 크기응답 그래프">
+        <g id="grid"></g>
+        <g id="nulls"></g>
+        <polygon id="area" class="area-main" points=""></polygon>
+        <polyline id="cMain" class="curve-main" points=""></polyline>
+      </svg>
+      <div class="legend">
+        <span><i style="border-color:var(--main)"></i>|H(Ω)| = (1/N)·|sin(NΩ/2)/sin(Ω/2)|</span>
+        <span><i style="border-color:var(--null);border-top-style:dashed"></i>첫 영점 Ω=2π/N</span>
+      </div>
+      <div class="ctrl">
+        <label>필터 길이(탭 수) <span class="val">N = <span id="vN"></span></span></label>
+        <input id="sN" type="range" min="2" max="20" step="1" value="2">
+      </div>
+      <div class="note">y[n] = (1/N)·Σₖ x[n−k] (k=0…N−1). N=2 면 비재귀 평균필터 ½(1+e<sup>−jΩ</sup>). DC(Ω=0)는 항상 1로 통과.</div>
+    </div>
+
+    <div class="panel card">
+      <h2>상태</h2>
+      <div class="row"><span>필터 길이 N</span><b id="rN"></b></div>
+      <div class="row"><span>첫 영점 위치 (Ω/π = 2/N)</span><b id="rNull"></b></div>
+      <div class="row"><span>통과대역 폭 (대략)</span><b id="rBand"></b></div>
+      <div class="eq">H(Ω) = (1/N)[1 + e^(−jΩ) + … + e^(−jΩ(N−1))]</div>
+      <p style="font-size:.88rem;margin:.4rem 0">N↑ → 첫 영점 2π/N 이 0 쪽으로 → <b>통과대역이 좁아진다</b>(저역만 더 통과).</p>
+      <div class="note">★ 하지만 사이드로브가 남아 <b>사각형(이상적) LPF 가 되지 못한다</b> — 품질은 N 으로 좋아지지 않음. 더 좋은 필터는 비균일 계수에서.</div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  var W=620,H=360, mL=46,mR=16,mT=14,mB=36;
+  var pw=W-mL-mR, ph=H-mT-mB;
+  var xmin=-1, xmax=1, ymax=1.08;
+  function mx(r){return mL+(r-xmin)/(xmax-xmin)*pw;}
+  function my(y){return mT+(1-y/ymax)*ph;}
+
+  var gGrid=document.getElementById('grid');
+  var gNulls=document.getElementById('nulls');
+  var cMain=document.getElementById('cMain');
+  var area=document.getElementById('area');
+  var sN=document.getElementById('sN');
+
+  function Hmag(r,N){
+    var w=r*Math.PI, s=Math.sin(w/2);
+    if(Math.abs(s)<1e-9) return 1;          // Ω=0 극한
+    return Math.abs(Math.sin(N*w/2)/s)/N;
+  }
+  function svg(t){return document.createElementNS('http://www.w3.org/2000/svg',t);}
+
+  function drawGrid(){
+    gGrid.textContent='';
+    var xt=[-1,-0.5,0,0.5,1], i,ln,tx;
+    for(i=0;i<xt.length;i++){
+      ln=svg('line'); ln.setAttribute('class','grid-line');
+      ln.setAttribute('x1',mx(xt[i]));ln.setAttribute('y1',mT);ln.setAttribute('x2',mx(xt[i]));ln.setAttribute('y2',mT+ph);gGrid.appendChild(ln);
+      tx=svg('text');tx.setAttribute('class','axis-text');tx.setAttribute('x',mx(xt[i]));tx.setAttribute('y',mT+ph+16);tx.setAttribute('text-anchor','middle');tx.textContent=(xt[i]===0?'0':xt[i]);gGrid.appendChild(tx);
+    }
+    var yt=[0,0.5,1];
+    for(i=0;i<yt.length;i++){
+      ln=svg('line');ln.setAttribute('class','grid-line');
+      ln.setAttribute('x1',mL);ln.setAttribute('y1',my(yt[i]));ln.setAttribute('x2',mL+pw);ln.setAttribute('y2',my(yt[i]));gGrid.appendChild(ln);
+      tx=svg('text');tx.setAttribute('class','axis-text');tx.setAttribute('x',mL-6);tx.setAttribute('y',my(yt[i])+3);tx.setAttribute('text-anchor','end');tx.textContent=yt[i].toFixed(1);gGrid.appendChild(tx);
+    }
+    var ax=svg('line');ax.setAttribute('class','axis-line');ax.setAttribute('x1',mL);ax.setAttribute('y1',mT+ph);ax.setAttribute('x2',mL+pw);ax.setAttribute('y2',mT+ph);gGrid.appendChild(ax);
+    var xl=svg('text');xl.setAttribute('class','axis-text');xl.setAttribute('x',mL+pw);xl.setAttribute('y',mT+ph+30);xl.setAttribute('text-anchor','end');xl.textContent='Ω/π  (디지털 주파수)';gGrid.appendChild(xl);
+  }
+
+  function update(){
+    var N=parseInt(sN.value,10);
+    var Npt=600, p='', poly='', i, r, y;
+    poly=mx(xmin).toFixed(1)+','+my(0).toFixed(1)+' ';
+    for(i=0;i<=Npt;i++){
+      r=xmin+(xmax-xmin)*i/Npt; y=Hmag(r,N);
+      p+=mx(r).toFixed(1)+','+my(y).toFixed(1)+' ';
+      poly+=mx(r).toFixed(1)+','+my(y).toFixed(1)+' ';
+    }
+    poly+=mx(xmax).toFixed(1)+','+my(0).toFixed(1);
+    cMain.setAttribute('points',p);
+    area.setAttribute('points',poly);
+    // 첫 영점 r=2/N (양/음)
+    gNulls.textContent='';
+    var rn=2/N;
+    [rn,-rn].forEach(function(rr){
+      if(rr<xmin||rr>xmax) return;
+      var ln=svg('line');ln.setAttribute('class','nullline');
+      ln.setAttribute('x1',mx(rr));ln.setAttribute('y1',mT);ln.setAttribute('x2',mx(rr));ln.setAttribute('y2',mT+ph);gNulls.appendChild(ln);
+    });
+    if(rn<=xmax){var t=svg('text');t.setAttribute('class','nulltext');t.setAttribute('x',mx(rn)+4);t.setAttribute('y',mT+12);t.textContent='2π/N';gNulls.appendChild(t);}
+    document.getElementById('vN').textContent=N;
+    document.getElementById('rN').textContent=N;
+    document.getElementById('rNull').textContent=rn.toFixed(3);
+    document.getElementById('rBand').textContent='±'+rn.toFixed(3)+'π';
+  }
+
+  sN.addEventListener('input',update);
+  drawGrid(); update();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이상 필터 4종 + 위상 영향 — Interactive</title>
+<style>
+  :root {
+    --bg: #fafafa; --panel: #ffffff; --text: #1a1a1a;
+    --muted: #6a6a6a; --accent: #0066cc; --border: #e3e3e8;
+    --filter: #1565c0; --good: #2e7d32; --bad: #c2185b; --input: #6a1b9a;
+    --grid: #d8d8de; --axis: #333;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115; --panel: #181b22; --text: #e6e6e6;
+      --muted: #9aa0a6; --accent: #4cc2ff; --border: #2a2e38;
+      --filter: #66b2ff; --good: #7bd389; --bad: #ff6b9d; --input: #c79bff;
+      --grid: #2a2e38; --axis: #9aa0a6;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin:0; padding:24px;
+    background:var(--bg); color:var(--text);
+    font-family:"Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height:1.55;
+  }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:0.85rem; margin-bottom:18px; }
+  code { background:var(--border); padding:1px 6px; border-radius:3px; font-size:0.85em; }
+  .layout { display:grid; grid-template-columns:1.5fr 1fr; gap:20px; }
+  @media (max-width:880px){ .layout{grid-template-columns:1fr;} }
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:18px; }
+  .btn-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+  .opt-btn {
+    padding:8px 14px; border:1px solid var(--border); border-radius:6px;
+    background:transparent; color:var(--text); cursor:pointer; font-size:0.9rem;
+    font-family:inherit;
+  }
+  .opt-btn.active { background:var(--accent); color:white; border-color:var(--accent); }
+  .ctrl { margin-top:14px; }
+  .ctrl label { display:block; font-size:0.85rem; color:var(--muted); margin-bottom:6px; }
+  .ctrl input[type=range] { width:100%; }
+  .val { color:var(--accent); font-weight:600; }
+  .info {
+    margin-top:14px; padding:10px 12px; border:1px solid var(--border); border-radius:6px;
+    font-size:0.85rem; line-height:1.55;
+  }
+  svg { width:100%; height:auto; display:block; }
+  .axis { stroke:var(--axis); stroke-width:1; fill:none; }
+  .grid { stroke:var(--grid); stroke-width:0.5; fill:none; }
+  .filt-fill { fill:var(--filter); fill-opacity:0.18; }
+  .filt-line { stroke:var(--filter); stroke-width:2; fill:none; }
+  .phase-line { stroke:var(--input); stroke-width:2; fill:none; stroke-dasharray:6,3; }
+  .input-wave { stroke:var(--input); stroke-width:2; fill:none; }
+  .good-wave  { stroke:var(--good);  stroke-width:2; fill:none; }
+  .bad-wave   { stroke:var(--bad);   stroke-width:2; fill:none; }
+  .lbl { fill:var(--muted); font-size:11px; }
+  .ttl { fill:var(--text); font-size:13px; font-weight:600; }
+  .legend { font-size:0.8rem; margin-top:8px; display:flex; gap:14px; flex-wrap:wrap; }
+  .legend span { display:inline-flex; align-items:center; gap:5px; }
+  .legend i { width:14px; height:3px; display:inline-block; border-radius:2px; }
+</style>
+</head>
+<body>
+  <h1>이상 필터 4종 + 위상 영향</h1>
+  <div class="sub">
+    출처: <code>10주차_2교시_정리노트.md</code> §7 · 슬라이드 4-2 p.5~13
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <div style="font-weight:600; margin-bottom:8px">① |H(ω)| — 통과 / 정지 대역</div>
+      <div id="plot-filter"></div>
+      <div class="legend">
+        <span><i style="background:var(--filter)"></i>|H(ω)|</span>
+      </div>
+
+      <div style="font-weight:600; margin:18px 0 8px">② 위상 ∠H(ω) — 선형 vs 비선형의 효과 (LPF + x(t)=9−5cos(2πt)−3cos(4πt)−cos(6πt))</div>
+      <div id="plot-time"></div>
+      <div class="legend">
+        <span><i style="background:var(--input)"></i>입력 (또는 선형위상 출력)</span>
+        <span><i style="background:var(--bad)"></i>비선형 위상 출력 (왜곡)</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div style="font-weight:600">필터 종류</div>
+      <div class="btn-row" id="type-buttons">
+        <button class="opt-btn active" data-type="LPF">LPF</button>
+        <button class="opt-btn" data-type="HPF">HPF</button>
+        <button class="opt-btn" data-type="BPF">BPF</button>
+        <button class="opt-btn" data-type="BSF">BSF</button>
+      </div>
+
+      <div class="ctrl">
+        <label>컷오프 Ω₁ (BPF/BSF의 좌측, LPF/HPF는 단일): <span class="val" id="w1-val">3</span></label>
+        <input type="range" id="w1-slider" min="0.5" max="9" step="0.1" value="3">
+      </div>
+
+      <div class="ctrl" id="w2-row" style="display:none">
+        <label>컷오프 Ω₂ (BPF/BSF 우측): <span class="val" id="w2-val">6</span></label>
+        <input type="range" id="w2-slider" min="1" max="10" step="0.1" value="6">
+      </div>
+
+      <div style="font-weight:600; margin-top:18px">위상 응답</div>
+      <div class="btn-row" id="phase-buttons">
+        <button class="opt-btn active" data-phase="linear">선형 (slope=−t_d)</button>
+        <button class="opt-btn" data-phase="nonlinear">비선형 (왜곡)</button>
+      </div>
+
+      <div class="info" id="info-text">—</div>
+
+      <div style="margin-top:14px; font-size:0.8rem; color:var(--muted)">
+        하단 시간파형은 LPF로 고정. 위상만 선형/비선형으로 전환해 비교.<br>
+        비선형 위상 = 슬라이드 p.12~13의 실제 측정 예제 (φ(f) ≈ −3·sinc(f−2)²).
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const NS = "http://www.w3.org/2000/svg";
+
+  // ===== Filter panel =====
+  const Wf = 600, Hf = 240;
+  const padLf = 40, padRf = 20, padTf = 20, padBf = 30;
+  const plotWf = Wf - padLf - padRf;
+  const plotHf = Hf - padTf - padBf;
+  const wMax = 10;
+
+  function xMapF(w){ return padLf + (w + wMax)/(2*wMax) * plotWf; }
+  function yMapF(v){ return padTf + plotHf - v/1.1 * plotHf; }
+
+  function addE(parent, tag, attrs, text){
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    parent.appendChild(e);
+    return e;
+  }
+
+  const svgF = document.createElementNS(NS,"svg");
+  svgF.setAttribute("viewBox", `0 0 ${Wf} ${Hf}`);
+  svgF.setAttribute("preserveAspectRatio","xMidYMid meet");
+
+  // axes + grid
+  [-10,-5,0,5,10].forEach(w=>{
+    addE(svgF,"line",{x1:xMapF(w),y1:padTf,x2:xMapF(w),y2:padTf+plotHf,class:"grid"});
+    addE(svgF,"text",{x:xMapF(w),y:padTf+plotHf+14,class:"lbl","text-anchor":"middle"},w);
+  });
+  [0,0.5,1].forEach(v=>{
+    addE(svgF,"line",{x1:padLf,y1:yMapF(v),x2:Wf-padRf,y2:yMapF(v),class:"grid"});
+    addE(svgF,"text",{x:padLf-4,y:yMapF(v)+3,class:"lbl","text-anchor":"end"},v);
+  });
+  addE(svgF,"rect",{x:padLf,y:padTf,width:plotWf,height:plotHf,class:"axis"});
+  addE(svgF,"text",{x:Wf/2,y:Hf-5,class:"lbl","text-anchor":"middle"},"ω");
+
+  const filtFill = addE(svgF,"path",{class:"filt-fill",d:""});
+  const filtLine = addE(svgF,"path",{class:"filt-line",d:""});
+
+  document.getElementById("plot-filter").appendChild(svgF);
+
+  function isPass(type, w, w1, w2){
+    const a = Math.abs(w);
+    if (type==="LPF") return a < w1;
+    if (type==="HPF") return a > w1;
+    if (type==="BPF") return a > w1 && a < w2;
+    if (type==="BSF") return a < w1 || a > w2;
+    return false;
+  }
+
+  function redrawFilter(type, w1, w2){
+    // Build fill path (rectangular)
+    let dFill = "", dLine = "";
+    const wsamples = 2000;
+    let lastPass = null;
+    for (let i=0;i<=wsamples;i++){
+      const w = -wMax + 2*wMax*i/wsamples;
+      const pass = isPass(type, w, w1, w2);
+      const yPass = yMapF(1.0);
+      const yStop = yMapF(0);
+      const x = xMapF(w);
+      const y = pass ? yPass : yStop;
+      if (i===0){
+        dLine = `M${x.toFixed(1)} ${y.toFixed(1)}`;
+        dFill = `M${x.toFixed(1)} ${yStop.toFixed(1)} L${x.toFixed(1)} ${y.toFixed(1)}`;
+      } else {
+        // vertical edge if state changed
+        if (pass !== lastPass){
+          dLine += ` L${x.toFixed(1)} ${(lastPass?yPass:yStop).toFixed(1)} L${x.toFixed(1)} ${y.toFixed(1)}`;
+          dFill += ` L${x.toFixed(1)} ${(lastPass?yPass:yStop).toFixed(1)} L${x.toFixed(1)} ${y.toFixed(1)}`;
+        } else {
+          dLine += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
+          dFill += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
+        }
+      }
+      lastPass = pass;
+    }
+    // close fill at bottom
+    dFill += ` L${xMapF(wMax).toFixed(1)} ${yMapF(0).toFixed(1)} L${xMapF(-wMax).toFixed(1)} ${yMapF(0).toFixed(1)} Z`;
+    filtFill.setAttribute("d", dFill);
+    filtLine.setAttribute("d", dLine);
+  }
+
+  // ===== Time waveform panel =====
+  const Wt = 600, Ht = 220;
+  const padLt = 40, padRt = 20, padTt = 16, padBt = 26;
+  const plotWt = Wt - padLt - padRt;
+  const plotHt = Ht - padTt - padBt;
+  const tMin = 0, tMax = 1;
+  function xMapT(t){ return padLt + (t-tMin)/(tMax-tMin) * plotWt; }
+  // value range: roughly 0 ~ 18 (need to handle nonlinear-phase peaks)
+  const vLo = -2, vHi = 20;
+  function yMapT(v){ return padTt + plotHt - (v-vLo)/(vHi-vLo) * plotHt; }
+
+  const svgT = document.createElementNS(NS,"svg");
+  svgT.setAttribute("viewBox", `0 0 ${Wt} ${Ht}`);
+  svgT.setAttribute("preserveAspectRatio","xMidYMid meet");
+  [0, 0.2, 0.4, 0.6, 0.8, 1].forEach(t=>{
+    addE(svgT,"line",{x1:xMapT(t),y1:padTt,x2:xMapT(t),y2:padTt+plotHt,class:"grid"});
+    addE(svgT,"text",{x:xMapT(t),y:padTt+plotHt+14,class:"lbl","text-anchor":"middle"},t.toFixed(1));
+  });
+  [0,5,10,15].forEach(v=>{
+    addE(svgT,"line",{x1:padLt,y1:yMapT(v),x2:Wt-padRt,y2:yMapT(v),class:"grid"});
+    addE(svgT,"text",{x:padLt-4,y:yMapT(v)+3,class:"lbl","text-anchor":"end"},v);
+  });
+  addE(svgT,"rect",{x:padLt,y:padTt,width:plotWt,height:plotHt,class:"axis"});
+  addE(svgT,"text",{x:Wt/2,y:Ht-5,class:"lbl","text-anchor":"middle"},"t (s)");
+
+  const wIn  = addE(svgT,"path",{class:"input-wave",d:""});
+  const wOut = addE(svgT,"path",{class:"bad-wave",d:"",style:"display:none"});
+  document.getElementById("plot-time").appendChild(svgT);
+
+  // Input components: A_k cos(2π k t) for k=0,1,2,3
+  const comps = [
+    { k:0, A: 9 },
+    { k:1, A: -5 },
+    { k:2, A: -3 },
+    { k:3, A: -1 }
+  ];
+  // Linear-phase output = input shifted in time (negligible visual shift if t_d small) → show as same as input
+  // Nonlinear-phase example from slide p.13:
+  //   y(t) = 9 − 5cos(2πt − π/4) − 3cos(4πt − π) − cos(6πt − π/10)
+  const nonlinearPhase = [0, -Math.PI/4, -Math.PI, -Math.PI/10];
+
+  function wave(t, phaseShifts){
+    let s = 0;
+    for (let i=0;i<comps.length;i++){
+      const {k,A} = comps[i];
+      const ph = phaseShifts[i];
+      if (k===0) s += A;
+      else s += A * Math.cos(2*Math.PI*k*t + ph);
+    }
+    return s;
+  }
+
+  function redrawTime(mode){
+    const Nt = 400;
+    let dIn="", dOut="";
+    for (let i=0;i<=Nt;i++){
+      const t = tMin + (tMax-tMin)*i/Nt;
+      const vIn = wave(t, [0,0,0,0]);
+      dIn += (i?"L":"M")+xMapT(t).toFixed(1)+" "+yMapT(vIn).toFixed(1);
+      if (mode === "nonlinear"){
+        const vOut = wave(t, nonlinearPhase);
+        dOut += (i?"L":"M")+xMapT(t).toFixed(1)+" "+yMapT(vOut).toFixed(1);
+      }
+    }
+    wIn.setAttribute("d", dIn);
+    if (mode==="nonlinear"){
+      wOut.setAttribute("d", dOut);
+      wOut.style.display = "block";
+    } else {
+      wOut.style.display = "none";
+    }
+  }
+
+  // ===== Info text =====
+  const infoMap = {
+    LPF: "저역통과 필터 — 통과대역 |ω|<Ω₁. 저주파 신호를 통과시키고 고주파를 차단.",
+    HPF: "고역통과 필터 — 통과대역 |ω|>Ω₁. AC 결합 회로의 H(ω)=jωRC/(1+jωRC) 가 대표 예.",
+    BPF: "대역통과 필터 — Ω₁<|ω|<Ω₂만 통과. 변조 신호 수신 등에 사용.",
+    BSF: "대역저지 필터 (notch) — Ω₁<|ω|<Ω₂만 차단. 60Hz 전원 노이즈 제거가 대표 예."
+  };
+  const phaseInfo = {
+    linear: "선형 위상 ∠H(ω)=−ωt_d — 모든 주파수 성분이 동일한 시간 지연 t_d 만큼 이동. 모양 유지.",
+    nonlinear: "비선형 위상 — 주파수별로 다른 양만큼 지연 → 정렬 깨짐 → 시간파형 모양 완전 왜곡. 슬라이드 p.13 예제: y(t)=9−5cos(2πt−π/4)−3cos(4πt−π)−cos(6πt−π/10)."
+  };
+
+  // ===== Wire up controls =====
+  let curType = "LPF", curPhase = "linear";
+  const w1Slider = document.getElementById("w1-slider");
+  const w2Slider = document.getElementById("w2-slider");
+  const w2Row = document.getElementById("w2-row");
+
+  function updateInfo(){
+    document.getElementById("info-text").innerHTML =
+      "<strong>" + curType + "</strong>: " + infoMap[curType] + "<br><br>" +
+      "<strong>위상</strong>: " + phaseInfo[curPhase];
+  }
+
+  function applyAll(){
+    const w1 = parseFloat(w1Slider.value);
+    const w2 = parseFloat(w2Slider.value);
+    document.getElementById("w1-val").textContent = w1.toFixed(1);
+    document.getElementById("w2-val").textContent = w2.toFixed(1);
+    w2Row.style.display = (curType==="BPF" || curType==="BSF") ? "block" : "none";
+    redrawFilter(curType, w1, w2);
+    redrawTime(curPhase);
+    updateInfo();
+  }
+
+  document.querySelectorAll("#type-buttons .opt-btn").forEach(b=>{
+    b.addEventListener("click", ()=>{
+      document.querySelectorAll("#type-buttons .opt-btn").forEach(x=>x.classList.remove("active"));
+      b.classList.add("active");
+      curType = b.dataset.type;
+      applyAll();
+    });
+  });
+  document.querySelectorAll("#phase-buttons .opt-btn").forEach(b=>{
+    b.addEventListener("click", ()=>{
+      document.querySelectorAll("#phase-buttons .opt-btn").forEach(x=>x.classList.remove("active"));
+      b.classList.add("active");
+      curPhase = b.dataset.phase;
+      applyAll();
+    });
+  });
+  w1Slider.addEventListener("input", applyAll);
+  w2Slider.addEventListener("input", applyAll);
+
+  applyAll();
+})();
+</script>
+</body>
+</html>

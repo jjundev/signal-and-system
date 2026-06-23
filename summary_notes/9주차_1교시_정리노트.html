@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fourier Transform Properties 정리노트 — 9주차 1교시</title>
+<link rel="stylesheet" href="./assets/katex/katex.min.css">
+<style>
+:root{
+  --bg:#f7f7f8; --panel:#ffffff; --text:#1a1a1a; --muted:#5f6368;
+  --border:#e3e3e6; --accent:#0b66c3; --quote-bar:#c9ccd1;
+  --code-bg:#f0f1f3; --table-head:#f0f2f5;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1115; --panel:#161922; --text:#e6e6e6; --muted:#9aa0a6;
+    --border:#2a2e38; --accent:#4cc2ff; --quote-bar:#3a3f4b;
+    --code-bg:#1c2029; --table-head:#1b1f29;
+  }
+}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  line-height:1.7; -webkit-text-size-adjust:100%;
+}
+.note{max-width:820px; margin:0 auto; padding:40px 24px 120px; scroll-padding-top:1em;}
+.note h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; border-bottom:2px solid var(--border); padding-bottom:.3em;}
+.note h2{font-size:1.4rem; margin:1.8em 0 .6em; border-bottom:1px solid var(--border); padding-bottom:.25em;}
+.note h3{font-size:1.15rem; margin:1.4em 0 .5em;}
+.note h4{font-size:1.02rem; margin:1.1em 0 .4em; color:var(--muted);}
+.note h2,.note h3,.note h4{scroll-margin-top:1em;}
+.note a{color:var(--accent); text-decoration:none;}
+.note a:hover{text-decoration:underline;}
+.note p{margin:.7em 0;}
+.note ul,.note ol{margin:.5em 0; padding-left:1.5em;}
+.note li{margin:.25em 0;}
+.note li input[type=checkbox]{margin-right:.5em; transform:translateY(1px);}
+.note blockquote{
+  margin:1em 0; padding:.5em 1em; border-left:4px solid var(--quote-bar);
+  background:var(--panel); border-radius:0 6px 6px 0;
+}
+.note blockquote p{margin:.3em 0;}
+.note code{background:var(--code-bg); padding:.12em .4em; border-radius:4px; font-size:.92em;
+  font-family:"Cascadia Code","Consolas","D2Coding",ui-monospace,monospace;}
+.note pre{background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow-x:auto;
+  border:1px solid var(--border); line-height:1.5;}
+.note pre code{background:none; padding:0; font-size:.88rem;}
+.note table{border-collapse:collapse; margin:1.1em 0; font-size:.95rem; display:block; overflow-x:auto;}
+.note th,.note td{border:1px solid var(--border); padding:.5em .7em; text-align:left; vertical-align:top;}
+.note th{background:var(--table-head); font-weight:600;}
+.note tr:nth-child(even) td{background:var(--panel);}
+.note hr{border:none; border-top:1px solid var(--border); margin:2em 0;}
+.note img{max-width:100%;}
+.katex-display{overflow-x:auto; overflow-y:hidden; padding:.3em 0;}
+.note .rh-footer{margin-top:60px; padding-top:16px; border-top:1px solid var(--border);
+  color:var(--muted); font-size:.82rem;}
+</style>
+</head>
+<body>
+<main class="note">
+<h1 id="fourier-transform-properties-정리노트--9주차-1교시">Fourier Transform Properties 정리노트 — 9주차 1교시</h1>
+<blockquote>
+<p><strong>출처</strong>: 9주차 1교시 슬라이드 (<code>../9주차/강의노트/3-3 FT Properties &amp; FT Applications.pdf</code>, p.1~34, p.59~61) + STT 전사본 (<code>../9주차/lecture_stt/2026-1 신호및시스템9주차-1교시.txt</code>) + 워크시트 (<code>../9주차/worksheet/worksheet(9주차-1교시).pdf</code>)
+<strong>선행</strong>: <a href="./8주차_2교시_정리노트.html">8주차 2교시 정리노트</a>
+<strong>포커스</strong>: ★★★ FT의 <strong>6대 핵심 Property</strong>(Linearity → Time-Shift → Time-Scaling → Time-Reversal → Modulation → Convolution)를 정의식 증명 + 시간/주파수 도메인 직관으로 결정적으로 정리. 특히 <strong>Time-Shift = 선형 위상</strong>, <strong>Modulation = 주파수 시프트</strong>, <strong>Convolution ↔ Multiplication (★ The Most Important)</strong> 듀얼리티를 시험·실무 모두에서 결정적 도구로 익힌다.</p>
+</blockquote>
+<hr />
+<h2 id="0-직전-강의8주차-2교시-핵심-복습">0. 직전 강의(8주차 2교시) 핵심 복습</h2>
+<ul>
+<li><strong>Rect ↔ Sinc</strong>: $\Pi(t/T) \;\leftrightarrow\; T\,\text{sinc}(fT)$, 첫 zero-crossing $f = 1/T$. <strong>시간 폭 ↕ ⇄ 주파수 폭 ↕ 역수 관계</strong>.</li>
+<li><strong>Double-sided exponential</strong>: $e^{-a|t|} \;\leftrightarrow\; 2a/(a^2+\omega^2)$, 짝 대칭 → <strong>실수값 스펙트럼</strong> (phase = 0).</li>
+<li><strong>Bandwidth FACT</strong>: 어떤 신호도 timelimited와 bandlimited를 동시에 만족할 수 없다 → 모든 실용 신호는 NOT bandlimited → <strong>Effective Bandwidth</strong> 도입.</li>
+<li><strong>Special FT Pairs</strong>: $\delta(t) \leftrightarrow 1$, $1 \leftrightarrow 2\pi\delta(\omega)$, $e^{j\omega_0 t} \leftrightarrow 2\pi\delta(\omega-\omega_0)$, $\cos(\omega_0 t) \leftrightarrow \pi[\delta(\omega-\omega_0)+\delta(\omega+\omega_0)]$.</li>
+<li><strong>FT Tables (23 entries)</strong> 정리. <strong>주기 신호의 FT</strong> = $\sum 2\pi c_k\,\delta(\omega-k\omega_0)$ — FS 계수가 weight인 임펄스 트레인.</li>
+<li>이번 강의는 이 <strong>FT 자체의 성질(Properties)</strong> 로 넘어가, 시간 영역과 주파수 영역의 <em>상호 관계</em>를 도구화한다.</li>
+</ul>
+<hr />
+<h2 id="1-강의-흐름-개관">1. 강의 흐름 개관</h2>
+<pre><code>[복습] 8주차 FT Examples (rect-sinc, e^-a|t|, BW FACT, FT Table, 주기신호 FT)
+        │
+        ▼
+[Properties 도입] 왜 Property가 중요한가?
+   FT/IFT 계산 도구 + 시간↔주파수 직관 + LTI 시스템 설계의 키
+        │
+        ▼
+[P1] Linearity            ★ Supremely Important   (당연하지만 모든 곳에서 사용)
+        │
+        ▼
+[P2] Time-Shift            ★ Really Important
+   x(t-t₀) ↔ e^(-jωt₀)X(ω)
+   → magnitude 불변, phase는 −ωt₀ 만큼 선형 시프트
+        │
+        ▼
+[P3] Time-Scaling          ★ Important
+   x(at) ↔ (1/|a|)X(ω/a)   ← 시간 폭 / 주파수 폭 역수 (rect-sinc로 재확인)
+        │
+        ▼
+[P4] Time-Reversal
+   x(-t) ↔ X(-ω)            (P3에 a = -1)
+   실수 신호 → Hermitian: |X(-ω)|=|X(ω)|, ∠X(-ω)=-∠X(ω)
+        │
+        ▼
+[P5] Modulation            ★ Super Important   (통신의 핵심)
+   x(t)e^(jω₀t) ↔ X(ω-ω₀)              [한쪽 시프트 — 복소]
+   x(t)cos(ω₀t) ↔ ½[X(ω-ω₀)+X(ω+ω₀)]   [양쪽 시프트 — 실수]
+        │
+        ▼
+[P6] Convolution           ★★★ The Most Important
+   x(t) ∗ y(t) ↔ X(ω)Y(ω)
+   → &quot;frequency-domain approach&quot; — 곱하기는 합성곱보다 비교 불가능하게 쉽다
+   Example 1: sinc * sinc² = ½sinc²(t) + sinc(2t)
+   Example 2: y(t) = x(t-t₀) → H(ω)=e^(-jωt₀), h(t)=δ(t-t₀)
+        │
+        ▼
+[Summary Tables — Property 1~9 / 10~15]
+</code></pre>
+<hr />
+<h2 id="2-property-1--linearity--supremely-important">2. Property 1 — Linearity ★ (Supremely Important)</h2>
+<h3 id="21-정의-슬라이드-p5">2.1 정의 (슬라이드 p.5)</h3>
+<p>$$\boxed{\;\mathcal{F}\{ax(t) + by(t)\} \;=\; aX(\omega) + bY(\omega)\;} \qquad \text{(Superposition)}$$</p>
+<p>여기서 $X(\omega) = \mathcal{F}\{x(t)\}$, $Y(\omega) = \mathcal{F}\{y(t)\}$.</p>
+<h3 id="22-증명">2.2 증명</h3>
+<p>정의식에 직접 대입:</p>
+<p>$$\mathcal{F}\{ax+by\} = \int(ax(t)+by(t))e^{-j\omega t}dt = a\int x e^{-j\omega t}dt + b\int y e^{-j\omega t}dt = aX(\omega)+bY(\omega)$$</p>
+<h3 id="23--왜-supremely-important인가-stt">2.3 ★ "왜 Supremely Important인가" (STT)</h3>
+<blockquote>
+<p><strong>"우리가 숨을 쉬면서 산소를 들이마시고 이산화탄소를 내보내는데, 평소에 그거 의식하지 않는 것처럼, 리니어리티도 우리가 적용하는지 적용하지 않는지 모를 정도로 그렇게 자주, 그렇게 중요한 부분입니다."</strong></p>
+</blockquote>
+<p>★ <strong>모든 후속 Property의 증명·계산이 Linearity를 암묵적으로 가정</strong>한다. 예를 들어 cos·sin의 FT는 Euler 공식 + Linearity, 표에 없는 신호의 FT는 표에 있는 신호의 <em>선형 결합</em>으로 분해 후 Linearity로 합성.</p>
+<h3 id="24-example-의-ft-슬라이드-p6">2.4 Example: $A\cos(\omega_0 t + \theta)$의 FT (슬라이드 p.6)</h3>
+<p>Euler:</p>
+<p>$$A\cos(\omega_0 t + \theta) = \tfrac{A}{2}e^{j(\omega_0 t + \theta)} + \tfrac{A}{2}e^{-j(\omega_0 t + \theta)} = \tfrac{A}{2}e^{j\theta}e^{j\omega_0 t} + \tfrac{A}{2}e^{-j\theta}e^{-j\omega_0 t}$$</p>
+<p>Linearity + Special pair $e^{j\omega_0 t} \leftrightarrow 2\pi\delta(\omega-\omega_0)$:</p>
+<p>$$\boxed{\;\mathcal{F}\{A\cos(\omega_0 t + \theta)\} \;=\; \pi A e^{j\theta}\,\delta(\omega-\omega_0) + \pi A e^{-j\theta}\,\delta(\omega+\omega_0)\;}$$</p>
+<p>★ 위상 $\theta$ 가 $\omega_0$ 임펄스에는 $+\theta$, $-\omega_0$ 임펄스에는 $-\theta$로 들어감 (실수 신호의 Hermitian 대칭).</p>
+<hr />
+<h2 id="3-property-2--time-shift--really-important">3. Property 2 — Time-Shift ★ (Really Important)</h2>
+<h3 id="31-정의-슬라이드-p7">3.1 정의 (슬라이드 p.7)</h3>
+<p>$$\boxed{\;\mathcal{F}\{x(t-t_0)\} \;=\; e^{-j\omega t_0}\,X(\omega)\;}$$</p>
+<h3 id="32-증명">3.2 증명</h3>
+<p>$s = t - t_0$ 치환:</p>
+<p>$$\mathcal{F}\{x(t-t_0)\} = \int x(t-t_0)e^{-j\omega t}dt = \int x(s)e^{-j\omega(s+t_0)}ds = e^{-j\omega t_0}\int x(s)e^{-j\omega s}ds = e^{-j\omega t_0}X(\omega)$$</p>
+<h3 id="33--magnitude--phase-분리-슬라이드-p8">3.3 ★ Magnitude / Phase 분리 (슬라이드 p.8)</h3>
+<p><strong>Magnitude (불변):</strong></p>
+<p>$$\big|e^{-j\omega t_0}X(\omega)\big| = \underbrace{|e^{-j\omega t_0}|}_{=1}\cdot|X(\omega)| = |X(\omega)|$$</p>
+<p>$$\boxed{\;|\mathcal{F}\{x(t-t_0)\}| = |\mathcal{F}\{x(t)\}|\;}$$</p>
+<p><strong>Phase (선형 시프트 추가):</strong></p>
+<p>$$\angle\{e^{-j\omega t_0}X(\omega)\} = \angle\{e^{-j\omega t_0}e^{j\angle X(\omega)}\} = \angle X(\omega) \;{\color{red}-\;\omega t_0}$$</p>
+<p>★ <strong>frequency-dependent linear phase shift term이 추가</strong>된다. $t_0 &gt; 0$ 인 일정한 시간 지연에 대해, 위상은 $\omega$ 에 비례하여 음수로 선형 감소 (slope = $-t_0$).</p>
+<h3 id="34--핵심-직관--shape-그대로-위치만-바뀜--선형-위상">3.4 ★ 핵심 직관 — "shape 그대로, 위치만 바뀜" → "선형 위상"</h3>
+<table>
+<thead>
+<tr>
+<th>시간 영역</th>
+<th>주파수 영역</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>모양·gain·scaling 변화 없음, <strong>시간 위치만 이동</strong></td>
+<td>magnitude 불변</td>
+</tr>
+<tr>
+<td>시간 이동량 $t_0$</td>
+<td><strong>모든 주파수에 동일한 시간</strong> = <strong>주파수에 비례한 위상</strong> $-\omega t_0$</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>"모양이 그대로 유지되기 위해서는 반드시 주파수에 따라서 리니어 페이지(선형 위상)를 가져야 됩니다."</strong> ← Time-Delay Property의 핵심.</p>
+</blockquote>
+<h3 id="35-supplementary-1-1hz-vs-2hz-sin파의-14초-지연-슬라이드-p911">3.5 Supplementary 1: 1Hz vs 2Hz sin파의 1/4초 지연 (슬라이드 p.9~11)</h3>
+<p>$\sin(2\pi t)$ 와 $\sin(2\pi\cdot 2 t)$ 를 동일하게 $1/4$ 초만큼 지연:</p>
+<p>$$\sin(2\pi(t-1/4)) = \sin(2\pi t - 90°)$$</p>
+<p>$$\sin(2\pi\cdot 2(t-1/4)) = \sin(2\pi\cdot 2 t - 180°)$$</p>
+<table>
+<thead>
+<tr>
+<th>$f$</th>
+<th>위상 변화 $\theta = -2\pi f \cdot t_0$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$f_1 = 1$ Hz</td>
+<td>$\theta_1 = -90°$</td>
+</tr>
+<tr>
+<td>$f_2 = 2$ Hz</td>
+<td>$\theta_2 = -180°$ ( = 2배)</td>
+</tr>
+</tbody>
+</table>
+<p>★ <strong>주파수가 두 배 → 같은 시간 지연이 두 배 위상으로 나타난다.</strong> $-\omega t_0$ 의 비례 관계가 정확히 확인된다.</p>
+<h4 id="합쳤을-때-슬라이드-p1011">합쳤을 때 (슬라이드 p.10~11)</h4>
+<ul>
+<li>두 사인을 합한 신호 $\sin(2\pi t)+\sin(2\pi\cdot 2t)$ 를 1/4초 지연 → 정확히 동일한 모양이 1/4초 시프트되어 나옴 (-90°/-180° 조합).</li>
+<li>1Hz는 -90°, 2Hz도 -90° (같은 위상으로 강제) → 모양이 <strong>완전히 다른 신호</strong>가 된다 (선형 위상 아님).</li>
+</ul>
+<blockquote>
+<p><strong>"For no shape change, a linear phase shift with respect to ω is required."</strong> (슬라이드 p.11 결론)</p>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/9_1_time_shift_linear_phase.html">9_1_time_shift_linear_phase.html</a>
+$t_0$ 슬라이더로 1Hz·2Hz 두 사인파를 동시 지연 → 시간 영역 파형 + 위상 카운터를 같이 표시. "동일 $t_0$ ⇒ 위상은 주파수에 비례 ($-2\pi f\cdot t_0$)" 의 결정적 시각화. "위상 비-비례" 모드 토글로 "shape 깨짐" 도 비교 가능.</p>
+</blockquote>
+<h3 id="36-supplementary-2-삼각형-스펙트럼의-위상-그래프-슬라이드-p1213">3.6 Supplementary 2: 삼각형 스펙트럼의 위상 그래프 (슬라이드 p.12~13)</h3>
+<p>$x(t) \to x(t - 1/(16B))$ 시키면 $X(\omega) \to e^{-j\omega/(16B)} X(\omega) \equiv X_S(\omega)$.</p>
+<p><strong>Magnitude는 불변</strong> (삼각형 그대로), <strong>Phase는 0 (원래) → $-\omega/(16B)$ 의 선형 함수로 변화</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>그림</th>
+<th>$\omega = 2\pi B$ 에서 phase</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$X(\omega)$ (원본)</td>
+<td>$0$ (실수)</td>
+</tr>
+<tr>
+<td>$X_S(\omega)$ (1/(16B) 지연)</td>
+<td>$-2\pi B/(16B) = -\pi/8$</td>
+</tr>
+<tr>
+<td>$X_S(\omega)$ (1/(8B) 지연 — Ex.2)</td>
+<td>$-\pi/4$ (두 배)</td>
+</tr>
+</tbody>
+</table>
+<p>★ 시간 지연이 두 배가 되면 동일 주파수에서의 위상도 두 배로 가파라진다 — slope = $-t_0$ 의 직관.</p>
+<hr />
+<h2 id="4-property-3--time-scaling-important">4. Property 3 — Time-Scaling [Important]</h2>
+<h3 id="41-정의-슬라이드-p14">4.1 정의 (슬라이드 p.14)</h3>
+<p>$$\boxed{\;\mathcal{F}\{x(at)\} \;=\; \frac{1}{|a|}\,X\!\left(\frac{\omega}{a}\right)\;}$$</p>
+<h3 id="42-증명">4.2 증명</h3>
+<p>$s = at$, $ds = a\,dt$:</p>
+<p>$$\mathcal{F}\{x(at)\} = \int x(at)e^{-j\omega t}dt = \int x(s)e^{-j\omega(s/a)}\cdot\frac{1}{|a|}ds = \frac{1}{|a|}X\!\left(\frac{\omega}{a}\right)$$</p>
+<p>(절댓값 $|a|$ 는 $a &lt; 0$ 인 경우 적분 한계 뒤집힘 보정.)</p>
+<h3 id="43--remarks--시간주파수-폭-역수-관계-재확인">4.3 ★ Remarks — 시간/주파수 폭 역수 관계 (재확인)</h3>
+<table>
+<thead>
+<tr>
+<th>시간 영역</th>
+<th>주파수 영역</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$a &gt; 1$: duration ↓ ($1/a$ 배)</td>
+<td>bandwidth ↑ ($a$ 배)</td>
+</tr>
+<tr>
+<td>$0 &lt; a &lt; 1$: duration ↑ ($1/a$ 배)</td>
+<td>bandwidth ↓ ($a$ 배)</td>
+</tr>
+</tbody>
+</table>
+<p>★ 8주차 2교시에서 rect-sinc 예제로 발견한 역수 관계가 <strong>모든 신호에 일반적으로 성립</strong>하는 Property로 격상.</p>
+<h3 id="44-supplementary-rect-펄스의-null-to-null-bandwidth-슬라이드-p16">4.4 Supplementary: Rect 펄스의 null-to-null bandwidth (슬라이드 p.16)</h3>
+<p>$x(t) = \Pi(t/\tau) \leftrightarrow A\tau\,\text{sinc}(f\tau)$ 에 $a$ 적용:</p>
+<table>
+<thead>
+<tr>
+<th>$a$</th>
+<th>시간 영역 폭</th>
+<th>주파수 영역 null-to-null BW</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$a = 1/2$ (spread)</td>
+<td>폭 2 ($\tau' = 2$)</td>
+<td>1 Hz</td>
+</tr>
+<tr>
+<td>$a = 1$</td>
+<td>폭 1</td>
+<td>2 Hz</td>
+</tr>
+<tr>
+<td>$a = 2$ (shrunk)</td>
+<td>폭 1/2</td>
+<td>4 Hz</td>
+</tr>
+</tbody>
+</table>
+<p>★ 시간 폭 두 배 ↓ ⇒ BW 두 배 ↑ — 정확히 반비례.</p>
+<hr />
+<h2 id="5-property-4--time-reversal">5. Property 4 — Time-Reversal</h2>
+<h3 id="51-정의-슬라이드-p17">5.1 정의 (슬라이드 p.17)</h3>
+<p>$$\boxed{\;\mathcal{F}\{x(-t)\} \;=\; X(-\omega)\;}$$</p>
+<h3 id="52-증명">5.2 증명</h3>
+<p>Property 3에 $a = -1$ 대입:</p>
+<p>$$\mathcal{F}\{x(-t)\} = \frac{1}{|-1|}X\!\left(\frac{\omega}{-1}\right) = X(-\omega)$$</p>
+<h3 id="53--real-signal--hermitian-symmetry-슬라이드-p18">5.3 ★ Real Signal → Hermitian Symmetry (슬라이드 p.18)</h3>
+<p>$x(t)$ 가 실수일 때:</p>
+<p>$$X(-\omega) = \int x(t)e^{j\omega t}dt = \overline{\int \overline{x(t)}\,e^{-j\omega t}dt} \overset{x \in \mathbb{R}}{=} \overline{\int x(t)e^{-j\omega t}dt} = \overline{X(\omega)} = X^*(\omega)$$</p>
+<p>$$\boxed{\;|X(-\omega)| = |X(\omega)|, \quad \angle X(-\omega) = -\angle X(\omega)\;} \quad \text{(Hermitian Symmetry)}$$</p>
+<p>★ <strong>실수 신호의 magnitude spectrum은 짝, phase spectrum은 홀</strong>. 8주차 1교시 Ex 1 ($e^{-at}u(t)$) 에서 발견한 사실의 일반 증명.</p>
+<h3 id="54-supplementary--vs--슬라이드-p1921">5.4 Supplementary: $e^{-at}u(t)$ vs $e^{+at}u(-t)$ (슬라이드 p.19~21)</h3>
+<p>$x(t) = e^{-at}u(t)$, $a &gt; 0$ → $X(\omega) = 1/(a+j\omega)$.</p>
+<p>$x(-t) = e^{+at}u(-t)$ (시간 뒤집기) → $X(-\omega) = 1/(a + j(-\omega)) = 1/(a - j\omega) = X^*(\omega)$.</p>
+<table>
+<thead>
+<tr>
+<th>양</th>
+<th>$x(t)$</th>
+<th>$x(-t)$</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$\|X\|$</td>
+<td>$1/\sqrt{a^2+\omega^2}$</td>
+<td>$1/\sqrt{a^2+\omega^2}$ — <strong>동일</strong></td>
+</tr>
+<tr>
+<td>$\angle X$</td>
+<td>$-\tan^{-1}(\omega/a)$</td>
+<td>$+\tan^{-1}(\omega/a) = -\angle X(\omega)$ — <strong>부호 반대</strong></td>
+</tr>
+</tbody>
+</table>
+<p>★ "시간 뒤집기는 형태(magnitude) 보존, 위상 부호만 반전" — Time-Reversal의 시각적 결정 사실.</p>
+<hr />
+<h2 id="6-property-5--modulation-by-a-complex-exponential--super-important">6. Property 5 — Modulation by a Complex Exponential ★ (Super Important)</h2>
+<h3 id="61-정의-슬라이드-p22">6.1 정의 (슬라이드 p.22)</h3>
+<p>$$\boxed{\;\mathcal{F}\{x(t)e^{j\omega_0 t}\} \;=\; X(\omega - \omega_0)\;} \quad \text{(Frequency Shift)}$$</p>
+<h3 id="62-증명-슬라이드-p23">6.2 증명 (슬라이드 p.23)</h3>
+<p>$$\mathcal{F}\{x(t)e^{j\omega_0 t}\} = \int x(t)e^{j\omega_0 t}e^{-j\omega t}dt = \int x(t)e^{-j(\omega-\omega_0)t}dt = X(\omega-\omega_0)$$</p>
+<h3 id="63-property-5-1-cosine-modulation-real-signal--bi-directional-shift">6.3 Property 5-1: Cosine Modulation [Real signal — Bi-directional shift]</h3>
+<p>$$\boxed{\;\mathcal{F}\{x(t)\cos\omega_0 t\} \;=\; \tfrac{1}{2}[X(\omega-\omega_0) + X(\omega+\omega_0)]\;}$$</p>
+<p>증명: $\cos\omega_0 t = \tfrac{1}{2}(e^{j\omega_0 t}+e^{-j\omega_0 t})$ + Linearity + P5.</p>
+<h3 id="64-property-5-2-sine-modulation">6.4 Property 5-2: Sine Modulation</h3>
+<p>$$\boxed{\;\mathcal{F}\{x(t)\sin\omega_0 t\} \;=\; \tfrac{1}{2j}[X(\omega-\omega_0) - X(\omega+\omega_0)]\;}$$</p>
+<h3 id="65--핵심-비교-슬라이드-p25">6.5 ★ 핵심 비교 (슬라이드 p.25)</h3>
+<table>
+<thead>
+<tr>
+<th>곱한 캐리어</th>
+<th>스펙트럼 효과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$e^{j\omega_0 t}$ (복소)</td>
+<td><strong>한 방향 시프트</strong> $X(\omega) \to X(\omega-\omega_0)$, magnitude 보존</td>
+</tr>
+<tr>
+<td>$\cos\omega_0 t$ (실수)</td>
+<td><strong>양 방향 시프트 + 절반 크기</strong> $\to \tfrac{1}{2}[X(\omega-\omega_0)+X(\omega+\omega_0)]$</td>
+</tr>
+</tbody>
+</table>
+<p>★ <strong>물리적으로는 항상 실수 신호</strong> — 따라서 실제 통신은 cosine modulation의 <strong>양 방향 카피</strong> 가 발생.</p>
+<h3 id="66--왜-super-important인가-stt">6.6 ★ "왜 Super Important인가" (STT)</h3>
+<blockquote>
+<p><strong>"슈퍼라는 것은 엑셀런트보다 더 잘한다, 상위 10% 이내 정도라고 할 때 쓰는 말입니다. 슈퍼임포턴트한 이유는 이것이 통신 시스템에서 아주 기본이 되는 프로퍼티이기 때문입니다."</strong></p>
+</blockquote>
+<p>→ AM/FM 라디오, 셀룰러 통신: 메시지 신호 $X(\omega)$ 를 할당된 주파수 대역으로 옮기는 것이 modulation의 본질. 90.5 MHz FM은 $\omega_0 = 2\pi \cdot 90.5\text{M}$ 으로 메시지를 시프트한 결과.</p>
+<h3 id="67-supplementary-multiplication-property로-본-p5-슬라이드-p26">6.7 Supplementary: Multiplication Property로 본 P5 (슬라이드 p.26)</h3>
+<p>$e^{j\omega_0 t} = 1 \cdot e^{j\omega_0 t}$.</p>
+<ul>
+<li>$1 \leftrightarrow 2\pi\delta(\omega)$</li>
+<li>$e^{j\omega_0 t} \leftrightarrow 2\pi\delta(\omega-\omega_0)$</li>
+<li>시간 영역 곱은 주파수 영역 합성곱 ÷ $2\pi$ (Property 7, 곧 다룸):</li>
+</ul>
+<p>$$\mathcal{F}\{1\cdot e^{j\omega_0 t}\} = \tfrac{1}{2\pi}[2\pi\delta(\omega) \ast 2\pi\delta(\omega-\omega_0)] = 2\pi\delta(\omega-\omega_0)\;\checkmark$$</p>
+<p>★ Property 5는 <strong>Multiplication Property로 자동 도출</strong>되는 특수 케이스이기도 함.</p>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/9_1_cosine_modulation_spectrum.html">9_1_cosine_modulation_spectrum.html</a>
+$\omega_0$ 슬라이더로 삼각 $X(\omega)$ 가 (i) $e^{j\omega_0 t}$ 곱 → 한쪽 시프트, (ii) $\cos\omega_0 t$ 곱 → 양쪽 시프트 + 절반 크기 — 두 모드를 토글하며 비교. ★ AM 통신의 출발점.</p>
+</blockquote>
+<hr />
+<h2 id="7-property-6--convolution--the-most-important">7. Property 6 — Convolution ★★★ (The Most Important)</h2>
+<h3 id="71-정의-슬라이드-p27">7.1 정의 (슬라이드 p.27)</h3>
+<p>$$\boxed{\;\mathcal{F}\{x(t) \ast y(t)\} \;=\; X(\omega)\,Y(\omega)\;}$$</p>
+<p>여기서 $f(t) \ast g(t) = \int f(t-\tau)g(\tau)d\tau$.</p>
+<h3 id="72-증명-슬라이드-p2829">7.2 증명 (슬라이드 p.28~29)</h3>
+<p>$$\mathcal{F}\{x \ast y\} = \int\!\!\int x(t-\tau)y(\tau)d\tau\,e^{-j\omega t}dt = \int y(\tau)\!\underbrace{\int x(t-\tau)e^{-j\omega t}dt}_{\text{Time-shift P2}}\,d\tau$$</p>
+<p>$$= \int y(\tau)\,X(\omega)e^{-j\omega\tau}d\tau = X(\omega)\int y(\tau)e^{-j\omega\tau}d\tau = X(\omega)Y(\omega)$$</p>
+<p>★ Time-Shift Property가 Convolution Property 증명의 핵심 도구.</p>
+<h3 id="73--왜-the-most-important">7.3 ★★★ 왜 The Most Important?</h3>
+<blockquote>
+<p><strong>"LTI 시스템을 다룰 때 푸리어 트랜스폼을 다루는 목적 중에 한 80%가 이 컨볼루션 프로퍼티를 이용하기 위한 것입니다."</strong> — 강의 STT</p>
+</blockquote>
+<p><strong>Two ways of convolution</strong> (슬라이드 p.30):</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>절차</th>
+<th>평가</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Time-domain</td>
+<td>$\int x(t-\tau)h(\tau)d\tau$ 직접 적분</td>
+<td>"Usually painful" — 식·그림·계산 모두 어려움</td>
+</tr>
+<tr>
+<td>Frequency-domain</td>
+<td>$\mathcal{F}^{-1}[\mathcal{F}\{x\}\cdot\mathcal{F}\{h\}]$</td>
+<td><strong>곱하기는 합성곱과 비교 불가능하게 쉬움</strong></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>"컨볼루션 하면 어떤 결과가 나올지 머릿속으로 생각이 안 됩니다. 곱하기는 그림으로 즉시 보여주고, 결과 예상도 즉시 됩니다."</strong></p>
+</blockquote>
+<p>★ <strong>모든 문제 해결은 주파수 영역에서 일어난다.</strong> 신호의 "현상"은 시간 영역, 그 "원인"은 주파수 영역(스펙트럼) — 원인을 우리가 원하는 대로 다루기 위해 주파수 영역으로 간다.</p>
+<h3 id="74-convolution-example-1--sinc--sinc²-슬라이드-p3133">7.4 Convolution Example 1 — sinc * sinc² (슬라이드 p.31~33)</h3>
+<p><strong>LTI 시스템</strong>: input $x(t) = 2\,\text{sinc}^2(2t)$, impulse response $h(t) = 2\,\text{sinc}(2t)$.</p>
+<p>FT 표:</p>
+<p>$$x(t) = 2\,\text{sinc}^2(2t) \;\leftrightarrow\; X(\omega) = \Delta\!\left(\frac{\omega}{4\pi\cdot 2}\right) = \Delta\!\left(\frac{\omega}{4\pi\cdot 1}\right)\cdot 1 \quad (\text{삼각, } -4\pi \le \omega \le 4\pi)$$</p>
+<blockquote>
+<p>슬라이드 표기 정정: $x(t) = 2\,\text{sinc}^2(2t)$ 의 FT는 $X(\omega) = \Delta(\omega/(4\pi\cdot 1))$ 로 polish. 즉 baseline $-4\pi \sim 4\pi$ 의 삼각, peak 1.</p>
+</blockquote>
+<p>$$h(t) = 2\,\text{sinc}(2t) \;\leftrightarrow\; H(\omega) = \Pi\!\left(\frac{\omega}{2\pi\cdot 2}\right) \quad (\text{rect, } -2\pi \le \omega \le 2\pi, \text{ height } 1)$$</p>
+<p><strong>주파수 영역 곱</strong>:</p>
+<p>$$Y(\omega) = X(\omega)\,H(\omega) \;=\; \underbrace{\text{삼각}\;\Delta(\omega/(4\pi))}_{-4\pi \to 4\pi}\;\cdot\;\underbrace{\text{rect}\;\Pi(\omega/(4\pi))}_{-2\pi \to 2\pi, \text{height }1}$$</p>
+<p>→ rect 바깥은 0이므로 <strong>삼각의 가운데 ($-2\pi \sim 2\pi$) 부분만 살아남는 사다리꼴 모양</strong>:</p>
+<pre><code>Y(ω):
+        ___________
+       /           \
+      /  (사다리꼴)  \
+     /               \
+   ──┴───────────────┴──→ ω
+    -2π             2π
+</code></pre>
+<p>이 사다리꼴은 다시 <strong>삼각 + rect</strong>로 분해 가능:</p>
+<p>$$Y(\omega) = \tfrac{1}{2}\Delta\!\left(\frac{\omega}{4\pi\cdot 1}\right) \;+\; \tfrac{1}{2}\Pi\!\left(\frac{\omega}{2\pi\cdot 2}\right)$$</p>
+<p>(앞의 삼각: peak $1/2$, baseline $-2\pi \sim 2\pi$ → 식 표기는 $4\pi \cdot 1$. 뒤의 rect: height $1/2$, $-2\pi \sim 2\pi$.)</p>
+<p><strong>역 FT</strong> (FT 표 #19, #16 사용):</p>
+<p>$$y(t) = x(t) \ast h(t) = \mathcal{F}^{-1}\{Y(\omega)\} \;=\; \tfrac{1}{2}\cdot 1\,\text{sinc}^2(1\,t) + \tfrac{1}{2}\cdot 2\,\text{sinc}(2\,t)$$</p>
+<p>$$\boxed{\;y(t) = \tfrac{1}{2}\,\text{sinc}^2(t) + \text{sinc}(2t)\;}$$</p>
+<p>(여기서 사용된 표기: $B\,\text{sinc}^2(Bt) \leftrightarrow \Delta(\omega/(4\pi B))$, $B\,\text{sinc}(Bt) \leftrightarrow \Pi(\omega/(2\pi B))$. 삼각 함수 정의: $\Delta(t/\tau) = 1 - 2|t|/\tau$ for $|t| \le \tau/2$.)</p>
+<p>★ <strong>시간 영역에서 직접 sinc² ∗ sinc 적분을 시도하면 거의 불가능</strong>. 주파수 영역으로 옮기면 곱셈 한 번 + 분해 + IFT 조회로 끝남 — Convolution Property의 결정적 가치.</p>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/9_1_convolution_multiplication.html">9_1_convolution_multiplication.html</a>
+시간 영역 sinc²(녹) ∗ sinc(빨) 의 합성곱 결과를 직접 보기는 어렵지만, 주파수 영역 삼각 × rect = 사다리꼴이라는 곱셈 한 번에 즉시 확인. 결과 사다리꼴을 ½삼각 + ½rect로 분해 → IFT로 $y(t) = \tfrac{1}{2}\text{sinc}^2(t)+\text{sinc}(2t)$. ★★★ "Frequency-domain approach"의 결정 사례.</p>
+</blockquote>
+<h3 id="75-convolution-example-2--time-delay-시스템의-임펄스-응답-슬라이드-p34">7.5 Convolution Example 2 — Time-Delay 시스템의 임펄스 응답 (슬라이드 p.34)</h3>
+<p><strong>System</strong>: $y(t) = x(t - t_0)$ — 단순 시간 지연.</p>
+<p>이 시스템의 임펄스 응답 $h(t)$ 와 주파수 응답 $H(\omega)$ 를 구하자.</p>
+<p><strong>Step 1</strong>: 양변에 FT (Time-shift Property):</p>
+<p>$$Y(\omega) = e^{-j\omega t_0}\,X(\omega)$$</p>
+<p><strong>Step 2</strong>: Frequency Response 정의 $H(\omega) \equiv Y(\omega)/X(\omega)$:</p>
+<p>$$\boxed{\;H(\omega) = e^{-j\omega t_0}\;}$$</p>
+<p><strong>Step 3</strong>: IFT로 $h(t)$:</p>
+<p>$$h(t) = \mathcal{F}^{-1}\{e^{-j\omega t_0}\} = \mathcal{F}^{-1}\{e^{-j\omega t_0}\cdot 1\} \overset{\delta(t)\leftrightarrow 1, \text{ Time-shift}}{=} \delta(t - t_0)$$</p>
+<p><strong>검증</strong>: $y(t) = x(t)\ast h(t) = x(t)\ast \delta(t-t_0) = x(t - t_0)\;\checkmark$</p>
+<p>★ <strong>Time-shift Property와 Convolution Property가 정확히 자기일관적</strong>임을 보여주는 결정 예제. 시간 지연 시스템은 magnitude 1, 선형 위상 $-\omega t_0$ 의 all-pass 시스템.</p>
+<hr />
+<h2 id="8-ft-properties-summary-table-슬라이드-p6061">8. FT Properties Summary Table (슬라이드 p.60~61)</h2>
+<h3 id="81-property-19-angular-frequency--컬럼">8.1 Property 1~9 (Angular frequency $\omega$ 컬럼)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Name</th>
+<th>Time-domain</th>
+<th>Frequency-domain ($\omega$)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Linearity</td>
+<td>$ax(t)+by(t)$</td>
+<td>$aX(\omega)+bY(\omega)$</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Time Shift</td>
+<td>$x(t-t_0)$</td>
+<td>$e^{-j\omega t_0}X(\omega)$</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Time Scaling</td>
+<td>$x(at)$</td>
+<td>$\dfrac{1}{\|a\|}X(\omega/a)$</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Time Reversal</td>
+<td>$x(-t)$</td>
+<td>$X(-\omega)$</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Modulation (complex exp)</td>
+<td>$x(t)e^{j\omega_0 t}$</td>
+<td>$X(\omega-\omega_0)$</td>
+</tr>
+<tr>
+<td>5-1</td>
+<td>Modulation (cos)</td>
+<td>$x(t)\cos\omega_0 t$</td>
+<td>$\tfrac{1}{2}[X(\omega-\omega_0)+X(\omega+\omega_0)]$</td>
+</tr>
+<tr>
+<td>5-2</td>
+<td>Modulation (sin)</td>
+<td>$x(t)\sin\omega_0 t$</td>
+<td>$\tfrac{1}{2j}[X(\omega-\omega_0)-X(\omega+\omega_0)]$</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Convolution</td>
+<td>$x(t) \ast y(t)$</td>
+<td>$X(\omega)Y(\omega)$</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Multiplication</td>
+<td>$x(t)y(t)$</td>
+<td>$\tfrac{1}{2\pi}[X(\omega) \ast Y(\omega)]$</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Differentiation</td>
+<td>$\dfrac{d^n x}{dt^n}$</td>
+<td>$(j\omega)^n X(\omega)$</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Integration</td>
+<td>$\int_{-\infty}^t x(\tau)d\tau$</td>
+<td>$\dfrac{1}{j\omega}X(\omega) + \pi X(0)\delta(\omega)$</td>
+</tr>
+</tbody>
+</table>
+<h3 id="82-property-1015-참고">8.2 Property 10~15 (참고)</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Name</th>
+<th>Time</th>
+<th>Freq ($\omega$)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10</td>
+<td>Frequency Derivative</td>
+<td>$t^n x(t)$</td>
+<td>$j^n \dfrac{d^n}{d\omega^n}X(\omega)$</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Inner Product Preservation</td>
+<td>$\int x y^* dt$</td>
+<td>$\tfrac{1}{2\pi}\int X Y^* d\omega$</td>
+</tr>
+<tr>
+<td>11-1</td>
+<td>Parseval</td>
+<td>$\int|x|^2 dt$</td>
+<td>$\tfrac{1}{2\pi}\int|X|^2 d\omega$</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Duality</td>
+<td>$X(t)$</td>
+<td>$2\pi x(-\omega)$</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Conjugation</td>
+<td>$x^*(t)$</td>
+<td>$X^*(-\omega)$</td>
+</tr>
+<tr>
+<td>14-1</td>
+<td>Even</td>
+<td>$x(t)=x(-t)$</td>
+<td>$X(\omega)=X(-\omega)$</td>
+</tr>
+<tr>
+<td>14-2</td>
+<td>Odd</td>
+<td>$x(t)=-x(-t)$</td>
+<td>$X(\omega)=-X(-\omega)$</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Real / Real-Even / Real-Odd / ...</td>
+<td>(대칭 표)</td>
+<td>(대칭 표)</td>
+</tr>
+</tbody>
+</table>
+<p>★ <strong>Property 7~15 는 9주차 2교시·이후에 다루며</strong>, 이번 교시는 P1~P6 까지가 메인.</p>
+<hr />
+<h2 id="w-워크시트-연습-문제">W. 워크시트 연습 문제</h2>
+<blockquote>
+<p><strong>출처</strong>: <code>../9주차/worksheet/worksheet(9주차-1교시).pdf</code>
+모범답안은 본 정리노트에 포함하지 않음 (CLAUDE.md <code>worksheet 모범답안 모음(누적)/</code> 참조 금지). 풀이는 별도 자료에서 확인.</p>
+<p>공통 입력 신호 (모든 문제에 적용):
+- $X(f)$ : 높이 1, $f \in [-20, 20]$ 범위의 <strong>rect</strong> (즉 $X(f) = \Pi(f/40)$)
+- $Y(f)$ : 높이 1, $f \in [-10, 10]$ 범위의 <strong>rect</strong> (즉 $Y(f) = \Pi(f/20)$)</p>
+</blockquote>
+<h3 id="w1-1-on-linearity-and-time-shift-properties">W.1 [1] On "Linearity and Time-Shift Properties"</h3>
+<blockquote>
+<p><strong>(a)</strong> $x_d(t) = x\!\left(t - \dfrac{1}{40}\right)$ 와 $y_d(t) = y\!\left(t - \dfrac{1}{20}\right)$ 각각의 스펙트럼을 수식과 그림(진폭, 위상)으로 나타내세요.</p>
+<p><strong>(b)</strong> $x_d(t) - y_d(t)$ 의 스펙트럼을 수식과 그림(진폭, 위상)으로 나타내세요.</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#3-property-2--time-shift--really-important">§3 Time-Shift Property</a> (frequency-form: $f$ 표기 시 $\mathcal{F}\{x(t-t_0)\} = e^{-j2\pi f t_0}X(f)$), <a href="#2-property-1--linearity--supremely-important">§2 Linearity</a>.</li>
+<li><strong>접근 단서</strong>: 각 신호에 Time-Shift만 적용하면 magnitude는 그대로, phase는 $-2\pi f t_0$ 의 선형 함수. (a)에서 $x_d$ 는 $f \in [-20,20]$ 에서 phase slope $-2\pi/40 = -\pi/20$, $y_d$ 는 $f \in [-10,10]$ 에서 slope $-2\pi/20 = -\pi/10$. (b) Linearity로 두 스펙트럼을 빼고, 겹치는 영역과 비-겹치는 영역의 스펙트럼·위상을 따로 나타낼 것.</li>
+</ul>
+<h3 id="w2-2-on-linearity-and-scaling-properties">W.2 [2] On "Linearity and Scaling Properties"</h3>
+<blockquote>
+<p><strong>(a)</strong> $y_d(t) = y\!\left(t - \dfrac{1}{20}\right)$ 의 스펙트럼을 수식으로 구하고, $y_d(2t)$ 의 스펙트럼을 수식과 그림(진폭, 위상)으로 나타내세요.</p>
+<p><strong>(b)</strong> $x_d(t) = x\!\left(t - \dfrac{1}{40}\right)$ 의 스펙트럼을 수식으로 구하고, $x_d(t) - 4y_d(2t)$ 의 스펙트럼을 수식과 그림(진폭, 위상)으로 나타내세요.</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#3-property-2--time-shift--really-important">§3 Time-Shift</a>, <a href="#4-property-3--time-scaling-important">§4 Time-Scaling</a>, <a href="#2-property-1--linearity--supremely-important">§2 Linearity</a>.</li>
+<li><strong>접근 단서</strong>: Scaling을 <em>시프트된 신호</em> 에 적용 → $y_d(2t)$ 의 FT = $\tfrac{1}{2}Y_d(f/2) = \tfrac{1}{2}e^{-j2\pi(f/2)\cdot(1/20)}Y(f/2)$ (※ 시프트는 원래 $y$ 의 시간 좌표 기준이므로 scaling 적용 후 phase term의 분모가 바뀜). 폭은 두 배 ↑ → $f \in [-20, 20]$ 으로 확장, 높이 ½. (b) Linearity로 $X_d - 4 Y_d^{\text{scaled}}$ 를 도식적으로 합성.</li>
+</ul>
+<h3 id="w3-3-on-modulation-properties">W.3 [3] On "Modulation Properties"</h3>
+<blockquote>
+<p><strong>(a)</strong> $x_d(t) = x\!\left(t - \dfrac{1}{40}\right)$ 의 스펙트럼을 구하고, $x_d(t)\,e^{j40\pi t}$ 의 스펙트럼을 수식과 그림(진폭, 위상)으로 나타내세요.</p>
+<p><strong>(b)</strong> $y_d(t) = y\!\left(t - \dfrac{1}{20}\right)$ 의 스펙트럼을 구하고, $2 y_d(t) \cos(20\pi t)$ 의 스펙트럼을 수식과 그림(진폭, 위상)으로 나타내세요.</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#3-property-2--time-shift--really-important">§3 Time-Shift</a>, <a href="#6-property-5--modulation-by-a-complex-exponential--super-important">§6 Modulation Property</a>.</li>
+<li><strong>접근 단서</strong>: (a) $e^{j40\pi t} = e^{j2\pi(20)t}$ → P5에 의해 $X_d(f) \to X_d(f-20)$ — 한 방향 시프트. 이미 $X_d$ 가 $[-20,20]$ rect였으므로 결과는 $[0, 40]$ rect (phase는 $X_d$ 의 phase가 그대로 새 $f$ 위치로 따라옴). (b) $\cos(20\pi t) = \cos(2\pi\cdot 10\,t)$ → P5-1에 의해 양 방향 ±10 시프트 + 절반 크기. 곱한 계수 2 가 ½ 와 곱해져 결과 크기는 1.</li>
+</ul>
+<h3 id="w4-4-on-convolution-properties">W.4 [4] On "Convolution Properties"</h3>
+<blockquote>
+<p><strong>(a)</strong> $x_d(t) = x\!\left(t - \dfrac{1}{40}\right)$ 와 $y_d(t) = y\!\left(t - \dfrac{1}{20}\right)$ 각각의 스펙트럼을 수식으로 구하고, $x_d(t) \ast y_d(t)$ 의 스펙트럼을 수식과 그림(진폭, 위상)으로 나타내세요.</p>
+<p><strong>(b)</strong> 다음의 신호 $Z(f) = \mathcal{F}\{z(t)\}$ 에 대하여, $y_d(t) \ast z(t)$ 의 스펙트럼을 수식과 그림(진폭, 위상)으로 나타내세요. ($Z(f)$ : 높이 1, baseline $[-20, 20]$ 의 <strong>삼각</strong> $\Delta(f/40)$.)</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#7-property-6--convolution--the-most-important">§7 Convolution Property</a>, <a href="#3-property-2--time-shift--really-important">§3 Time-Shift</a>.</li>
+<li><strong>접근 단서</strong>: (a) Convolution Property: $\mathcal{F}\{x_d \ast y_d\} = X_d(f)\cdot Y_d(f)$. 두 phase는 합쳐짐 ($-2\pi f/40 + (-2\pi f/20) = -3\pi f/20$), magnitude는 두 rect의 곱 → $Y$ 가 더 좁으므로 $f \in [-10, 10]$ rect로 살아남고 외부는 0. (b) $Y_d(f)\cdot Z(f)$ — rect $\Pi(f/20)$ 와 삼각 $\Delta(f/40)$ 의 곱, $f \in [-10,10]$ 영역에서 삼각의 안쪽 절반만 살아남아 height $1 \to 1/2$ 로 떨어지는 작은 삼각 (phase는 $Y_d$ 의 $-2\pi f/20$ 만 포함, $Z$ 는 실수 짝신호이므로 phase 0).</li>
+</ul>
+<hr />
+<h2 id="끝-2-한-페이지-요약">(끝-2). 한 페이지 요약</h2>
+<pre><code>[복습] 8주차 FT examples → FT Tables → 주기 신호 FT
+        │
+        ▼
+[Why Properties?] FT/IFT 계산도구 + 시간↔주파수 직관 + LTI 시스템 키
+        │
+        ▼
+[P1] Linearity ★ Supremely
+  ax+by ↔ aX+bY              ← 모든 후속 Property의 암묵적 도구
+        │
+        ▼
+[P2] Time-Shift ★ Really
+  x(t-t₀) ↔ e^(-jωt₀)X(ω)
+  → magnitude 불변, phase = ∠X − ωt₀  (★ 선형 위상)
+  ★ &quot;Constant time shift = phase proportional to frequency&quot;
+        │
+        ▼
+[P3] Time-Scaling
+  x(at) ↔ (1/|a|)X(ω/a)       ← 시간 폭 ↕ ⇄ 주파수 폭 ↕ 역수
+        │
+        ▼
+[P4] Time-Reversal
+  x(-t) ↔ X(-ω)               (P3 with a=-1)
+  실수신호 → Hermitian: |X(-ω)|=|X(ω)|, ∠X(-ω)=-∠X(ω)
+        │
+        ▼
+[P5] Modulation ★ Super
+  e^(jω₀t)곱 → X(ω-ω₀)           [복소: 한쪽 시프트]
+  cos(ω₀t)곱 → ½[X(ω∓ω₀)]        [실수: 양쪽 시프트 + 절반]
+  ★ 통신(AM/FM)의 출발점
+        │
+        ▼
+[P6] Convolution ★★★ The MOST Important
+  x∗y ↔ X·Y
+  → &quot;FT를 다루는 80%가 이 Property 때문&quot;
+  Frequency-domain approach: 곱하기 ≪ 합성곱 (생각·그림·계산 모두)
+  Ex 1: sinc * sinc² → 삼각×rect = 사다리꼴 → ½sinc² + sinc
+  Ex 2: y(t)=x(t-t₀) → H(ω)=e^(-jωt₀), h(t)=δ(t-t₀)
+        │
+        ▼
+[Summary Table — 9가지 Property + 6가지 더 (P7~15)]
+</code></pre>
+<hr />
+<h2 id="끝-1-시험퀴즈-포인트-체크리스트">(끝-1). 시험·퀴즈 포인트 체크리스트</h2>
+<ul>
+<li><input type="checkbox" disabled> <strong>Linearity</strong>를 정의식 + Superposition 한 줄로 증명할 수 있다.</li>
+<li><input type="checkbox" disabled> $A\cos(\omega_0 t + \theta)$ 의 FT를 Euler + Linearity + Special pair로 유도하여 $\pi A e^{\pm j\theta}\delta(\omega \mp \omega_0)$ 형태로 쓸 수 있다.</li>
+<li><input type="checkbox" disabled> <strong>Time-Shift</strong>: $x(t-t_0) \leftrightarrow e^{-j\omega t_0}X(\omega)$ 의 증명 ($s = t-t_0$ 치환)과 magnitude 불변·phase $-\omega t_0$ 추가를 분리하여 보여줄 수 있다.</li>
+<li><input type="checkbox" disabled> <strong>"Constant time shift ⇔ Linear phase shift in ω"</strong>의 의미를 1Hz/2Hz 사인 1/4초 지연 (-90° / -180°) 예제로 설명할 수 있다.</li>
+<li><input type="checkbox" disabled> <strong>Time-Scaling</strong>: $x(at) \leftrightarrow (1/|a|)X(\omega/a)$ 의 증명과 시간 폭/주파수 폭 역수 관계를 rect-sinc null-to-null BW 표 ($a=1/2,1,2 \to$ 1Hz, 2Hz, 4Hz)로 답할 수 있다.</li>
+<li><input type="checkbox" disabled> <strong>Time-Reversal</strong>: $x(-t) \leftrightarrow X(-\omega)$ 가 P3에 $a = -1$ 대입임을 알고, 실수 신호의 <strong>Hermitian 대칭</strong> ($|X(-\omega)|=|X(\omega)|$, $\angle X(-\omega) = -\angle X(\omega)$) 을 켤레 정의로 증명할 수 있다.</li>
+<li><input type="checkbox" disabled> <strong>Modulation (P5)</strong>: $x(t)e^{j\omega_0 t} \leftrightarrow X(\omega-\omega_0)$ 와 $x(t)\cos\omega_0 t \leftrightarrow \tfrac{1}{2}[X(\omega-\omega_0)+X(\omega+\omega_0)]$ 두 형태의 차이 (한 방향 vs 양 방향 + ½)를 구분하여 그릴 수 있다.</li>
+<li><input type="checkbox" disabled> <strong>AM 모듈레이션의 본질</strong>이 "메시지 신호 $X(\omega)$ 를 캐리어 주파수 $\omega_0$ 로 시프트하는 것"이며 그 수단이 cosine 곱셈임을 설명할 수 있다.</li>
+<li><input type="checkbox" disabled> <strong>Convolution Property</strong>: $x \ast y \leftrightarrow XY$ 를 정의식 + Time-shift Property로 증명할 수 있다.</li>
+<li><input type="checkbox" disabled> "Frequency-domain approach가 왜 painful한 time-domain convolution보다 항상 쉬운가" — 곱셈 vs 적분의 시각·계산·예측 측면에서 답할 수 있다.</li>
+<li><input type="checkbox" disabled> <strong>Convolution Example 1</strong> ($2\,\text{sinc}^2(2t) \ast 2\,\text{sinc}(2t)$) 을 주파수 영역(삼각 × rect = 사다리꼴) 에서 풀고, 사다리꼴을 ½삼각 + ½rect로 분해해 $y(t) = \tfrac{1}{2}\text{sinc}^2(t) + \text{sinc}(2t)$ 를 도출할 수 있다.</li>
+<li><input type="checkbox" disabled> <strong>Convolution Example 2</strong>: 시간 지연 시스템 $y(t) = x(t-t_0)$ 의 frequency response $H(\omega) = e^{-j\omega t_0}$ 와 impulse response $h(t) = \delta(t-t_0)$ 를 도출할 수 있다.</li>
+<li><input type="checkbox" disabled> <strong>W.1</strong>: $X(f)$, $Y(f)$ 가 rect일 때 $x(t-t_0)$ 의 magnitude는 그대로, phase가 $-2\pi f t_0$ 선형 함수로 추가됨을 그림으로 그릴 수 있나? — §3</li>
+<li><input type="checkbox" disabled> <strong>W.2</strong>: Time-Shift + Time-Scaling 결합에서 phase argument의 주파수 변화 (slope 변화)와 magnitude의 주파수 폭 변화를 동시에 정확히 추적할 수 있나? — §3·§4</li>
+<li><input type="checkbox" disabled> <strong>W.3</strong>: $e^{j40\pi t}$ 와 $\cos(20\pi t)$ 곱이 각각 한쪽/양쪽 스펙트럼 시프트라는 차이를 그림으로 구분할 수 있나? — §6</li>
+<li><input type="checkbox" disabled> <strong>W.4</strong>: 시간 영역 합성곱이 주파수 영역 곱이라는 사실을 두 rect의 곱(좁은 쪽이 살아남음)과 rect × triangle 의 곱(둘 다 좁은 쪽 영역에서 살아남음)으로 적용할 수 있나? — §7</li>
+</ul>
+<hr />
+<h2 id="끝-직전-강의8주차-2교시와의-연결-흐름">(끝). 직전 강의(8주차 2교시)와의 연결 흐름</h2>
+<table>
+<thead>
+<tr>
+<th>8주차 2교시에서 다룬 것</th>
+<th>9주차 1교시에서 어떻게 확장·심화되었나</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rect ↔ Sinc, 시간/주파수 폭 역수 관계 (구체적 예제로 발견)</td>
+<td><strong>Time-Scaling Property</strong> $x(at) \leftrightarrow (1/\|a\|)X(\omega/a)$ 로 일반화 — 모든 신호에 자동 적용되는 도구가 됨</td>
+</tr>
+<tr>
+<td>짝 대칭 신호의 FT가 실수임 (Ex 3 $e^{-a\|t\|}$)</td>
+<td><strong>Time-Reversal Property</strong> + <strong>실수 신호의 Hermitian Symmetry</strong> ($\|X(-\omega)\|=\|X(\omega)\|$, $\angle X(-\omega) = -\angle X(\omega)$) 로 일반화 증명</td>
+</tr>
+<tr>
+<td>Special FT Pairs ($\delta\leftrightarrow 1$, $1\leftrightarrow 2\pi\delta$, $e^{j\omega_0 t}\leftrightarrow 2\pi\delta(\omega-\omega_0)$, $\cos\leftrightarrow \pi[\delta\pm]$)</td>
+<td><strong>Modulation Property</strong>의 출발점으로 재사용 — 임의 신호 $x(t)$ 에 캐리어를 곱하면 스펙트럼이 시프트된다는 일반 법칙으로 격상</td>
+</tr>
+<tr>
+<td>FT Tables (23 entries)</td>
+<td>Properties Tables (9 + 6 entries)로 보완 — 이제 표에 없는 신호도 분해 + Property로 합성 가능</td>
+</tr>
+<tr>
+<td>주기 신호 FT = 임펄스 트레인 with $2\pi c_k$ weight</td>
+<td>Convolution Property로 즉시 도출 가능 (FS 합 ↔ 주파수 영역 임펄스 가중합)</td>
+</tr>
+<tr>
+<td>Bandwidth FACT (timelimited ↮ bandlimited)</td>
+<td>Convolution Example 2 (시간 지연 = $H(\omega) = e^{-j\omega t_0}$, all-pass) 와 함께 LTI 시스템의 frequency response 개념으로 이어짐 — 다음 시간에 본격 다룸</td>
+</tr>
+</tbody>
+</table>
+<div class="rh-footer">자동 생성 읽기 뷰 — 정본: <code>9주차_1교시_정리노트.md</code> · KaTeX 수식 렌더 · 다크/라이트 자동</div>
+</main>
+<script defer src="./assets/katex/katex.min.js"></script>
+<script defer src="./assets/katex/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,strict:false});"></script>
+</body>
+</html>

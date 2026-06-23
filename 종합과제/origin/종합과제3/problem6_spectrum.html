@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>6번 – 양측 선 스펙트럼</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f0f2f5;
+      padding: 30px;
+      color: #2c3e50;
+    }
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      background: #fff;
+      padding: 36px 40px;
+      border-radius: 12px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.11);
+    }
+    h1 {
+      font-size: 21px;
+      color: #1a252f;
+      border-bottom: 3px solid #2980b9;
+      padding-bottom: 10px;
+      margin-bottom: 18px;
+    }
+    .formula-box {
+      background: #eaf4fd;
+      border-left: 5px solid #2980b9;
+      padding: 14px 20px;
+      border-radius: 0 8px 8px 0;
+      margin-bottom: 28px;
+      font-size: 14px;
+      line-height: 2;
+    }
+    .formula-box b { color: #1a5276; }
+    .section-title {
+      font-size: 15px;
+      font-weight: bold;
+      color: #2c3e50;
+      margin: 22px 0 8px 0;
+    }
+    canvas {
+      display: block;
+      border: 1px solid #dce3ea;
+      border-radius: 8px;
+      background: #fdfdfd;
+    }
+    .note {
+      background: #fef9e7;
+      border: 1px solid #f39c12;
+      border-radius: 7px;
+      padding: 12px 18px;
+      margin-top: 24px;
+      font-size: 13.5px;
+      color: #7d6608;
+    }
+    .note b { color: #b7770d; }
+    table {
+      border-collapse: collapse;
+      margin: 18px 0 4px 0;
+      font-size: 13px;
+      width: 100%;
+    }
+    th {
+      background: #2980b9;
+      color: #fff;
+      padding: 8px 12px;
+      text-align: center;
+    }
+    td {
+      border: 1px solid #d5dce4;
+      padding: 7px 12px;
+      text-align: center;
+    }
+    tr:nth-child(even) td { background: #f5f8fc; }
+    .zero { color: #aaa; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <h1>[6번] 양측 선 스펙트럼 &nbsp;–&nbsp; x(t)|<sub>τ=T/2</sub></h1>
+
+  <div class="formula-box">
+    <b>3번 결과 활용:</b> &nbsp;z(t) = x(t)|<sub>τ=T/2</sub> 의 FS 계수<br>
+    &nbsp;&nbsp;&nbsp;c<sub>k</sub> &nbsp;=&nbsp;
+    <span style="font-size:15px">{ V·sinc(k/2), &nbsp;홀수 k &nbsp;&nbsp;|&nbsp;&nbsp; 0, &nbsp;짝수 k (k=0 포함) }</span><br>
+    <b>기본 주파수:</b> &nbsp;f<sub>0</sub> = 1/T
+  </div>
+
+  <!-- Coefficient Table -->
+  <div class="section-title">계수 테이블</div>
+  <table id="coeffTable"></table>
+
+  <!-- Amplitude Spectrum -->
+  <div class="section-title">진폭 스펙트럼 (Amplitude Spectrum) &nbsp; |c<sub>k</sub>|</div>
+  <canvas id="ampCanvas" width="900" height="290"></canvas>
+
+  <!-- Phase Spectrum -->
+  <div class="section-title">위상 스펙트럼 (Phase Spectrum) &nbsp; ∠c<sub>k</sub></div>
+  <canvas id="phaseCanvas" width="900" height="270"></canvas>
+
+  <div class="note">
+    <b>Note 1:</b> sinc(3/2) = sin(3π/2)/(3π/2) = −2/(3π) &lt; 0 &nbsp;→&nbsp;
+    진폭은 |c<sub>±3</sub>| = 2V/(3π), 위상 ±π 발생<br>
+    <b>Note 2:</b> 실수 신호의 FS 계수는 켤레 대칭 (c<sub>−k</sub> = c<sub>k</sub>*)&nbsp;→&nbsp;
+    진폭 스펙트럼: <b style="color:#27ae60">우대칭(Even)</b>,
+    위상 스펙트럼: <b style="color:#8e44ad">기대칭(Odd)</b>
+  </div>
+
+</div>
+
+<script>
+/* ── helpers ──────────────────────────────── */
+function sinc(x) {
+  if (Math.abs(x) < 1e-10) return 1;
+  return Math.sin(Math.PI * x) / (Math.PI * x);
+}
+
+const V = 1; // normalized (replace with actual V for scaling)
+const KRANGE = [-5,-4,-3,-2,-1,0,1,2,3,4,5];
+
+/* ── compute coefficients ─────────────────── */
+const coeffs = KRANGE.map(k => {
+  const odd = Math.abs(k) % 2 === 1;
+  if (!odd) return { k, amp: 0, phase: 0, ckReal: 0 };
+  const ck = V * sinc(k / 2);
+  const amp = Math.abs(ck);
+  // odd-symmetry convention: negative ck → phase = sign(k)*(-π) vs +(π)
+  let phase = 0;
+  if (ck < 0) phase = (k > 0) ? -Math.PI : Math.PI;
+  return { k, amp, phase, ckReal: ck };
+});
+
+/* ── coefficient table ────────────────────── */
+(function buildTable() {
+  const tb = document.getElementById('coeffTable');
+  const headers = ['k', '|k|/2', 'sinc(k/2)', '|c_k|', '∠c_k'];
+  const hRow = '<tr>' + headers.map(h => `<th>${h}</th>`).join('') + '</tr>';
+  const rows = coeffs.map(c => {
+    if (c.amp < 1e-10) {
+      return `<tr>
+        <td>${c.k}</td>
+        <td>${(Math.abs(c.k)/2).toFixed(1)}</td>
+        <td class="zero">0</td>
+        <td class="zero">0</td>
+        <td class="zero">0</td>
+      </tr>`;
+    }
+    const sincVal = sinc(c.k / 2).toFixed(4);
+    const ampFrac = (() => {
+      const a = Math.abs(c.k);
+      return a === 1 ? '2V/π' : `2V/(${a}π)`;
+    })();
+    const phaseStr = Math.abs(c.phase) < 1e-10 ? '0'
+                   : c.phase > 0 ? 'π' : '−π';
+    return `<tr>
+      <td><b>${c.k}</b></td>
+      <td>${(Math.abs(c.k)/2).toFixed(1)}</td>
+      <td>${sincVal}</td>
+      <td>${ampFrac}</td>
+      <td>${phaseStr}</td>
+    </tr>`;
+  });
+  tb.innerHTML = hRow + rows.join('');
+})();
+
+/* ── shared drawing helpers ───────────────── */
+function arrow(ctx, x, y, dir) { // dir: 'up' | 'down' | 'right'
+  ctx.beginPath();
+  if (dir === 'up') {
+    ctx.moveTo(x, y); ctx.lineTo(x-5, y+9); ctx.lineTo(x+5, y+9);
+  } else if (dir === 'down') {
+    ctx.moveTo(x, y); ctx.lineTo(x-5, y-9); ctx.lineTo(x+5, y-9);
+  } else {
+    ctx.moveTo(x, y); ctx.lineTo(x-9, y-5); ctx.lineTo(x-9, y+5);
+  }
+  ctx.closePath(); ctx.fill();
+}
+
+/* ── amplitude spectrum ───────────────────── */
+(function drawAmp() {
+  const cv = document.getElementById('ampCanvas');
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const ml=80, mr=30, mt=50, mb=55;
+  const pw = W-ml-mr, ph = H-mt-mb;
+
+  const maxAmp = V * sinc(0.5) * 1.45;
+  const kMin=-5.5, kMax=5.5;
+
+  function xp(k){ return ml + (k-kMin)/(kMax-kMin)*pw; }
+  function yp(a){ return mt + ph - a/maxAmp*ph; }
+  const y0 = yp(0);
+
+  ctx.clearRect(0,0,W,H);
+
+  // light vertical guide lines
+  ctx.strokeStyle='#ececec'; ctx.lineWidth=1;
+  KRANGE.forEach(k=>{
+    ctx.beginPath(); ctx.moveTo(xp(k),mt); ctx.lineTo(xp(k),mt+ph); ctx.stroke();
+  });
+
+  // x-axis
+  ctx.strokeStyle='#333'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(ml,y0); ctx.lineTo(W-mr+10,y0); ctx.stroke();
+  ctx.fillStyle='#333'; arrow(ctx, W-mr+10, y0, 'right');
+
+  // y-axis
+  ctx.beginPath(); ctx.moveTo(ml,mt+ph+5); ctx.lineTo(ml,mt-12); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(ml,mt-12); ctx.lineTo(ml-5,mt-2); ctx.lineTo(ml+5,mt-2);
+  ctx.closePath(); ctx.fill();
+
+  // axis labels
+  ctx.font='italic 14px serif'; ctx.textAlign='center'; ctx.fillStyle='#333';
+  ctx.fillText('|cₖ|', ml-55, mt+ph/2+5);
+  ctx.font='italic 14px serif'; ctx.textAlign='left';
+  ctx.fillText('f', W-mr+14, y0+5);
+
+  // Even Symmetry tag
+  ctx.fillStyle='#27ae60'; ctx.font='bold 13px Arial'; ctx.textAlign='left';
+  ctx.fillText('Even Symmetry', ml+8, mt+18);
+
+  // f₀=1/T box
+  ctx.fillStyle='#e74c3c';
+  ctx.fillRect(W-mr-105, mt+8, 95, 22);
+  ctx.fillStyle='#fff'; ctx.font='bold 12px Arial'; ctx.textAlign='center';
+  ctx.fillText('f₀ = 1/T', W-mr-105+47, mt+23);
+
+  // bars
+  const colors = ['#1a6fa3','#2980b9','#5dade2'];
+  coeffs.forEach(c => {
+    const x = xp(c.k);
+    // x-axis label
+    ctx.fillStyle='#444'; ctx.font='11px Arial'; ctx.textAlign='center';
+    const lbl = c.k===0 ? '0' : `${c.k}f₀`;
+    ctx.fillText(lbl, x, y0+20);
+
+    if (c.amp < 1e-10) return;
+
+    const yt = yp(c.amp);
+    const col = Math.abs(c.k)===1 ? colors[0]
+              : Math.abs(c.k)===3 ? colors[1] : colors[2];
+
+    // bar
+    ctx.strokeStyle=col; ctx.lineWidth=3.5;
+    ctx.beginPath(); ctx.moveTo(x,y0); ctx.lineTo(x,yt); ctx.stroke();
+
+    // arrowhead
+    ctx.fillStyle=col; arrow(ctx, x, yt, 'up');
+
+    // amplitude label
+    const absK = Math.abs(c.k);
+    const lbl2 = absK===1 ? '|Vsinc(½)|'
+               : absK===3 ? '|Vsinc(³⁄₂)|'
+               :             '|Vsinc(⁵⁄₂)|';
+    ctx.fillStyle='#1a3a5c'; ctx.font='11px serif'; ctx.textAlign='center';
+    ctx.fillText(lbl2, x, yt-11);
+  });
+})();
+
+/* ── phase spectrum ───────────────────────── */
+(function drawPhase() {
+  const cv = document.getElementById('phaseCanvas');
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const ml=80, mr=30, mt=40, mb=55;
+  const pw = W-ml-mr, ph = H-mt-mb;
+
+  const pMin=-Math.PI*1.55, pMax=Math.PI*1.55;
+  const kMin=-5.5, kMax=5.5;
+
+  function xp(k){ return ml + (k-kMin)/(kMax-kMin)*pw; }
+  function yp(v){ return mt + ph - (v-pMin)/(pMax-pMin)*ph; }
+  const y0=yp(0), yPi=yp(Math.PI), yNPi=yp(-Math.PI);
+
+  ctx.clearRect(0,0,W,H);
+
+  // dashed lines at ±π
+  ctx.strokeStyle='#c8d6e5'; ctx.lineWidth=1; ctx.setLineDash([5,4]);
+  [Math.PI,-Math.PI].forEach(v=>{
+    ctx.beginPath(); ctx.moveTo(ml,yp(v)); ctx.lineTo(W-mr,yp(v)); ctx.stroke();
+  });
+  ctx.setLineDash([]);
+
+  // light vertical guide lines
+  ctx.strokeStyle='#ececec'; ctx.lineWidth=1;
+  KRANGE.forEach(k=>{
+    ctx.beginPath(); ctx.moveTo(xp(k),mt); ctx.lineTo(xp(k),mt+ph); ctx.stroke();
+  });
+
+  // x-axis
+  ctx.strokeStyle='#333'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(ml,y0); ctx.lineTo(W-mr+10,y0); ctx.stroke();
+  ctx.fillStyle='#333'; arrow(ctx, W-mr+10, y0, 'right');
+
+  // y-axis
+  ctx.beginPath(); ctx.moveTo(ml,mt+ph+5); ctx.lineTo(ml,mt-10); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(ml,mt-10); ctx.lineTo(ml-5,mt); ctx.lineTo(ml+5,mt);
+  ctx.closePath(); ctx.fill();
+
+  // y labels
+  ctx.fillStyle='#333'; ctx.font='12px serif'; ctx.textAlign='right';
+  ctx.fillText('π',  ml-8, yPi+4);
+  ctx.fillText('−π', ml-8, yNPi+4);
+  ctx.fillText('0',  ml-8, y0+4);
+
+  // axis labels
+  ctx.font='italic 14px serif'; ctx.textAlign='center';
+  ctx.fillText('∠cₖ', ml-55, mt+ph/2+5);
+  ctx.font='italic 14px serif'; ctx.textAlign='left';
+  ctx.fillText('f', W-mr+14, y0+5);
+
+  // Odd Symmetry tag
+  ctx.fillStyle='#8e44ad'; ctx.font='bold 13px Arial'; ctx.textAlign='left';
+  ctx.fillText('Odd Symmetry', ml+8, mt+18);
+
+  // f₀=1/T box
+  ctx.fillStyle='#e74c3c';
+  ctx.fillRect(W-mr-105, mt+8, 95, 22);
+  ctx.fillStyle='#fff'; ctx.font='bold 12px Arial'; ctx.textAlign='center';
+  ctx.fillText('f₀ = 1/T', W-mr-105+47, mt+23);
+
+  // bars
+  coeffs.forEach(c => {
+    const x = xp(c.k);
+    ctx.fillStyle='#444'; ctx.font='11px Arial'; ctx.textAlign='center';
+    const lbl = c.k===0 ? '0' : `${c.k}f₀`;
+    ctx.fillText(lbl, x, y0+20);
+
+    if (Math.abs(c.phase) < 1e-10) return;
+
+    const yt = yp(c.phase);
+    const col = '#c0392b';
+
+    ctx.strokeStyle=col; ctx.lineWidth=3.5;
+    ctx.beginPath(); ctx.moveTo(x,y0); ctx.lineTo(x,yt); ctx.stroke();
+
+    ctx.fillStyle=col;
+    if (c.phase > 0) arrow(ctx, x, yt, 'up');
+    else             arrow(ctx, x, yt, 'down');
+
+    const pStr = c.phase > 0 ? 'π' : '−π';
+    const yOff = c.phase > 0 ? -13 : 17;
+    ctx.fillStyle='#7b241c'; ctx.font='12px serif'; ctx.textAlign='center';
+    ctx.fillText(pStr, x, yt+yOff);
+  });
+})();
+</script>
+</body>
+</html>

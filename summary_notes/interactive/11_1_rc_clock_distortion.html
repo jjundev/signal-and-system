@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RC 케이블 클락 전송 — 시간/주파수 동시 시각화</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --border: #e2e2e2;
+    --accent: #0066cc;
+    --input: #cf3a3a;
+    --filter: #009688;
+    --output: #ff8800;
+    --axis: #888;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --border: #2a2e36;
+      --accent: #4cc2ff;
+      --input: #ff6b6b;
+      --filter: #4ddbcc;
+      --output: #ffb547;
+      --axis: #6a7180;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { padding: 24px; max-width: 1280px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 700; }
+  .sub { color: var(--muted); margin-bottom: 18px; font-size: 13px; }
+  .sub code { background: var(--panel); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); }
+  .layout { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px;
+  }
+  .panel h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+  .panel + .panel { margin-top: 12px; }
+  svg { display: block; width: 100%; height: auto; }
+  .control-row {
+    display: flex; align-items: center; gap: 10px;
+    margin: 10px 0; font-size: 13px;
+  }
+  .control-row label { flex: 0 0 110px; color: var(--muted); }
+  .control-row input[type=range] { flex: 1; }
+  .control-row .val {
+    flex: 0 0 80px; text-align: right;
+    font-variant-numeric: tabular-nums; font-weight: 600;
+  }
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 14px;
+    font-size: 12px; color: var(--muted); margin-top: 4px;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .dot { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
+  .formula {
+    font-family: "Consolas", "Menlo", monospace;
+    background: var(--bg); padding: 8px 10px;
+    border-radius: 6px; border: 1px solid var(--border);
+    font-size: 12.5px; margin: 8px 0; line-height: 1.5;
+  }
+  .status-card {
+    margin-top: 12px; padding: 12px;
+    border-radius: 8px; border: 1px solid var(--border);
+    font-size: 13px; line-height: 1.6;
+  }
+  .status-card .row {
+    display: flex; justify-content: space-between;
+    align-items: baseline; margin: 2px 0;
+  }
+  .status-card .row .label { color: var(--muted); }
+  .status-card .row .num {
+    font-variant-numeric: tabular-nums; font-weight: 700;
+  }
+  .status-card .verdict {
+    margin-top: 8px; padding: 6px 8px;
+    border-radius: 5px; text-align: center; font-weight: 700;
+  }
+  .status-card .verdict.ok {
+    background: rgba(0, 150, 136, 0.15); color: var(--filter);
+  }
+  .status-card .verdict.warn {
+    background: rgba(255, 136, 0, 0.15); color: var(--output);
+  }
+  .status-card .verdict.bad {
+    background: rgba(207, 58, 58, 0.15); color: var(--input);
+  }
+  .preset {
+    display: inline-block; padding: 4px 10px;
+    margin: 2px; border-radius: 5px;
+    background: var(--bg); border: 1px solid var(--border);
+    cursor: pointer; font-size: 12px;
+  }
+  .preset:hover { background: var(--accent); color: white; border-color: var(--accent); }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .axis-label { font-size: 11px; fill: var(--muted); }
+  text { fill: var(--text); font-family: inherit; }
+</style>
+</head>
+<body>
+  <h1>RC 케이블 클락 전송 — RC 값에 따른 왜곡</h1>
+  <div class="sub">
+    출처: <code>11주차_1교시_정리노트.md</code> §3 · H(ω) = 1 / (1 + jωRC) · 직사각 클락의 푸리에 컴포넌트별 통과
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="panel">
+        <h2>① 주파수 영역 — 입력 푸리에 계수 |aₖ| × |H(ω)|</h2>
+        <svg id="freqSvg" viewBox="0 0 720 200" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="legend">
+          <span><span class="dot" style="background: var(--input)"></span>입력 |aₖ|</span>
+          <span><span class="dot" style="background: var(--filter); height: 2px; border: 1px dashed var(--filter);"></span>|H(ω)| RC LPF</span>
+          <span><span class="dot" style="background: var(--output)"></span>출력 |bₖ| = |aₖ|·|H(kω₀)|</span>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top: 12px;">
+        <h2>② 시간 영역 — 클락 입력 vs 출력</h2>
+        <svg id="timeSvg" viewBox="0 0 720 230" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="legend">
+          <span><span class="dot" style="background: var(--input)"></span>x(t) 클락 (rect, K개 컴포넌트 합성)</span>
+          <span><span class="dot" style="background: var(--output)"></span>y(t) 출력 (RC LPF 통과)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>제어 &amp; 상태</h2>
+
+      <div class="control-row">
+        <label>RC 값</label>
+        <input id="RC" type="range" min="-3" max="0.3" step="0.05" value="-2">
+        <span class="val" id="RCval"></span>
+      </div>
+
+      <div class="control-row">
+        <label>합성 컴포넌트 K</label>
+        <input id="K" type="range" min="3" max="25" step="2" value="15">
+        <span class="val" id="Kval"></span>
+      </div>
+
+      <div style="margin: 8px 0;">
+        <strong style="font-size: 12px; color: var(--muted);">프리셋:</strong><br>
+        <span class="preset" data-rc="0.001">RC = 0.001 s</span>
+        <span class="preset" data-rc="0.01">RC = 0.01 s</span>
+        <span class="preset" data-rc="0.1">RC = 0.1 s</span>
+        <span class="preset" data-rc="1">RC = 1 s</span>
+      </div>
+
+      <div class="status-card" id="status"></div>
+
+      <div class="formula" id="fmt"></div>
+
+      <div style="margin-top: 12px; font-size: 12.5px; color: var(--muted); line-height: 1.6;">
+        <strong>관찰 포인트</strong><br>
+        ① RC가 작으면 → cutoff 높음 → 모든 컴포넌트 통과 → 출력 거의 원본 rect.<br>
+        ② RC가 크면 → cutoff 낮음 → 고주파 컴포넌트 제거됨 → 출력이 톱니파로 변형.<br>
+        ③ 시간 영역만 봐서는 왜 톱니가 되는지 보이지 않음 → <em>주파수 영역에서 |H(ω)|의 곱셈</em>이 답.
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function() {
+    // ===== Signal setup =====
+    // x(t) = square wave period T_0 = 0.02 s (50 Hz, fundamental)
+    // Fourier coefficients of square wave (duty 50%, ±1 amplitude):
+    // a_k = (2/(kπ)) for k odd, 0 for k even (sin-based)
+    const T0 = 0.02;
+    const omega0 = 2 * Math.PI / T0;  // 100π rad/s
+    const f0 = 1 / T0;                  // 50 Hz
+    function ak(k) {
+      if (k === 0) return 0; // no DC (we use centered square)
+      if (k % 2 === 0) return 0;
+      return 4 / (k * Math.PI);  // amplitude of cos/sin term in sin-series of ±1 square
+    }
+    // Construct x(t) via partial Fourier sum, sin-based square:
+    // x(t) = Σ_{k odd} (4/(kπ)) sin(k ω0 t)
+    function xt(t, K) {
+      let s = 0;
+      for (let k = 1; k <= K; k += 2) {
+        s += (4 / (k * Math.PI)) * Math.sin(k * omega0 * t);
+      }
+      return s;
+    }
+    function yt(t, K, RC) {
+      let s = 0;
+      for (let k = 1; k <= K; k += 2) {
+        const ok = k * omega0;
+        // H(ω) = 1/(1 + jωRC), magnitude and phase
+        const denomR = 1, denomI = ok * RC;
+        const mag = 1 / Math.sqrt(denomR*denomR + denomI*denomI);
+        const ph = -Math.atan2(denomI, denomR);
+        const amp = (4 / (k * Math.PI)) * mag;
+        s += amp * Math.sin(k * omega0 * t + ph);
+      }
+      return s;
+    }
+
+    // ===== Freq plot =====
+    const fSvg = document.getElementById('freqSvg');
+    const fW = 720, fH = 200;
+    const fPadL = 50, fPadR = 20, fPadT = 25, fPadB = 40;
+    const fPlotW = fW - fPadL - fPadR;
+    const fPlotH = fH - fPadT - fPadB;
+    const fxMax = 1500;  // Hz max visible
+
+    function freqToX(f) { return fPadL + f / fxMax * fPlotW; }
+    function ampToY(a) { return fPadT + fPlotH - a * fPlotH * 0.85; }
+
+    // ===== Time plot =====
+    const tSvg = document.getElementById('timeSvg');
+    const tW = 720, tH = 230;
+    const tPadL = 50, tPadR = 20, tPadT = 18, tPadB = 30;
+    const tPlotW = tW - tPadL - tPadR;
+    const tPlotH = tH - tPadT - tPadB;
+    const tMin = 0, tMax = 0.06;  // show 3 periods
+    const yMin = -1.5, yMax = 1.5;
+
+    function tToX(t) { return tPadL + (t - tMin) / (tMax - tMin) * tPlotW; }
+    function yToY(y) { return tPadT + tPlotH - (y - yMin) / (yMax - yMin) * tPlotH; }
+
+    const RCel = document.getElementById('RC');
+    const Kel = document.getElementById('K');
+    const RCval = document.getElementById('RCval');
+    const Kval = document.getElementById('Kval');
+    const status = document.getElementById('status');
+    const fmt = document.getElementById('fmt');
+
+    function render() {
+      // RC slider is log scale: value is log10(RC)
+      const RC = Math.pow(10, parseFloat(RCel.value));
+      const K = parseInt(Kel.value);
+      RCval.textContent = RC < 0.01 ? RC.toFixed(4) + ' s' : (RC < 1 ? RC.toFixed(3) + ' s' : RC.toFixed(2) + ' s');
+      Kval.textContent = K;
+
+      const fc = 1 / (2 * Math.PI * RC);  // cutoff Hz
+
+      // ===== FREQ =====
+      while (fSvg.firstChild) fSvg.removeChild(fSvg.firstChild);
+
+      // axis
+      const fax = document.createElementNS('http://www.w3.org/2000/svg','line');
+      fax.setAttribute('x1', fPadL); fax.setAttribute('x2', fW - fPadR);
+      fax.setAttribute('y1', ampToY(0)); fax.setAttribute('y2', ampToY(0));
+      fax.setAttribute('class', 'axis-line');
+      fSvg.appendChild(fax);
+
+      // X tick labels at 0, 250, 500, 750, 1000, 1250, 1500 Hz
+      for (let f = 0; f <= fxMax; f += 250) {
+        const fx = freqToX(f);
+        const tk = document.createElementNS('http://www.w3.org/2000/svg','line');
+        tk.setAttribute('x1', fx); tk.setAttribute('x2', fx);
+        tk.setAttribute('y1', ampToY(0) - 3); tk.setAttribute('y2', ampToY(0) + 3);
+        tk.setAttribute('class', 'axis-line');
+        fSvg.appendChild(tk);
+        const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+        lbl.setAttribute('x', fx); lbl.setAttribute('y', ampToY(0) + 14);
+        lbl.setAttribute('class', 'axis-label');
+        lbl.setAttribute('text-anchor', 'middle');
+        lbl.textContent = f;
+        fSvg.appendChild(lbl);
+      }
+      const flbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+      flbl.setAttribute('x', fW - fPadR); flbl.setAttribute('y', ampToY(0) + 30);
+      flbl.setAttribute('class', 'axis-label');
+      flbl.setAttribute('text-anchor', 'end');
+      flbl.textContent = 'f (Hz)';
+      fSvg.appendChild(flbl);
+
+      // |H(ω)| smooth curve
+      const Npts = 400;
+      const pts = [];
+      for (let i = 0; i < Npts; i++) {
+        const f = i / (Npts - 1) * fxMax;
+        const w = 2*Math.PI*f;
+        const mag = 1 / Math.sqrt(1 + (w*RC)*(w*RC));
+        pts.push(freqToX(f) + ',' + ampToY(mag));
+      }
+      const h = document.createElementNS('http://www.w3.org/2000/svg','polyline');
+      h.setAttribute('points', pts.join(' '));
+      h.setAttribute('fill', 'none');
+      h.setAttribute('stroke', 'var(--filter)');
+      h.setAttribute('stroke-width', '2');
+      h.setAttribute('stroke-dasharray', '5 3');
+      fSvg.appendChild(h);
+
+      // Cutoff marker
+      if (fc <= fxMax) {
+        const fcx = freqToX(fc);
+        const cl = document.createElementNS('http://www.w3.org/2000/svg','line');
+        cl.setAttribute('x1', fcx); cl.setAttribute('x2', fcx);
+        cl.setAttribute('y1', ampToY(0)); cl.setAttribute('y2', ampToY(0.95));
+        cl.setAttribute('stroke', 'var(--filter)');
+        cl.setAttribute('stroke-width', '1');
+        cl.setAttribute('opacity', '0.5');
+        fSvg.appendChild(cl);
+        const cll = document.createElementNS('http://www.w3.org/2000/svg','text');
+        cll.setAttribute('x', fcx); cll.setAttribute('y', ampToY(0.95) - 4);
+        cll.setAttribute('class', 'axis-label');
+        cll.setAttribute('fill', 'var(--filter)');
+        cll.setAttribute('text-anchor', 'middle');
+        cll.textContent = `fc=${fc < 1000 ? fc.toFixed(1) : (fc/1000).toFixed(1)+'k'}`;
+        fSvg.appendChild(cll);
+      }
+
+      // Input components |a_k| stems (red)  — only odd k
+      for (let k = 1; k <= K; k += 2) {
+        const fk = k * f0;
+        if (fk > fxMax) break;
+        const amp = 4 / (k * Math.PI);
+        const ampScaled = amp / (4/Math.PI);  // normalize so k=1 = 1.0
+        const fx = freqToX(fk);
+        const y0 = ampToY(0), y1 = ampToY(ampScaled);
+        // input stem
+        const st = document.createElementNS('http://www.w3.org/2000/svg','line');
+        st.setAttribute('x1', fx-2); st.setAttribute('x2', fx-2);
+        st.setAttribute('y1', y0); st.setAttribute('y2', y1);
+        st.setAttribute('stroke', 'var(--input)');
+        st.setAttribute('stroke-width', '2.5');
+        st.setAttribute('opacity', '0.85');
+        fSvg.appendChild(st);
+        // output stem
+        const w = 2*Math.PI*fk;
+        const mag = 1 / Math.sqrt(1 + (w*RC)*(w*RC));
+        const y2 = ampToY(ampScaled * mag);
+        const st2 = document.createElementNS('http://www.w3.org/2000/svg','line');
+        st2.setAttribute('x1', fx+2); st2.setAttribute('x2', fx+2);
+        st2.setAttribute('y1', y0); st2.setAttribute('y2', y2);
+        st2.setAttribute('stroke', 'var(--output)');
+        st2.setAttribute('stroke-width', '2.5');
+        fSvg.appendChild(st2);
+      }
+
+      // ===== TIME =====
+      while (tSvg.firstChild) tSvg.removeChild(tSvg.firstChild);
+
+      // axis
+      const tax = document.createElementNS('http://www.w3.org/2000/svg','line');
+      tax.setAttribute('x1', tPadL); tax.setAttribute('x2', tW - tPadR);
+      tax.setAttribute('y1', yToY(0)); tax.setAttribute('y2', yToY(0));
+      tax.setAttribute('class', 'axis-line');
+      tSvg.appendChild(tax);
+      for (let tk = 0; tk <= 0.061; tk += 0.01) {
+        const xv = tToX(tk);
+        const ttk = document.createElementNS('http://www.w3.org/2000/svg','line');
+        ttk.setAttribute('x1', xv); ttk.setAttribute('x2', xv);
+        ttk.setAttribute('y1', yToY(0) - 3); ttk.setAttribute('y2', yToY(0) + 3);
+        ttk.setAttribute('class', 'axis-line');
+        tSvg.appendChild(ttk);
+        const tlb = document.createElementNS('http://www.w3.org/2000/svg','text');
+        tlb.setAttribute('x', xv); tlb.setAttribute('y', yToY(0) + 14);
+        tlb.setAttribute('class', 'axis-label');
+        tlb.setAttribute('text-anchor', 'middle');
+        tlb.textContent = (tk*1000).toFixed(0);
+        tSvg.appendChild(tlb);
+      }
+      const tlbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+      tlbl.setAttribute('x', tW - tPadR); tlbl.setAttribute('y', yToY(0) + 26);
+      tlbl.setAttribute('class', 'axis-label');
+      tlbl.setAttribute('text-anchor', 'end');
+      tlbl.textContent = 't (ms)';
+      tSvg.appendChild(tlbl);
+
+      // Input
+      const Npts2 = 800;
+      const ipts = [], opts = [];
+      for (let i = 0; i < Npts2; i++) {
+        const t = tMin + (tMax - tMin) * i / (Npts2 - 1);
+        ipts.push(tToX(t) + ',' + yToY(xt(t, K)));
+        opts.push(tToX(t) + ',' + yToY(yt(t, K, RC)));
+      }
+      const ip = document.createElementNS('http://www.w3.org/2000/svg','polyline');
+      ip.setAttribute('points', ipts.join(' '));
+      ip.setAttribute('fill', 'none');
+      ip.setAttribute('stroke', 'var(--input)');
+      ip.setAttribute('stroke-width', '1.5');
+      ip.setAttribute('opacity', '0.65');
+      ip.setAttribute('stroke-dasharray', '4 3');
+      tSvg.appendChild(ip);
+      const op = document.createElementNS('http://www.w3.org/2000/svg','polyline');
+      op.setAttribute('points', opts.join(' '));
+      op.setAttribute('fill', 'none');
+      op.setAttribute('stroke', 'var(--output)');
+      op.setAttribute('stroke-width', '2.2');
+      tSvg.appendChild(op);
+
+      // ===== status =====
+      let html = '';
+      html += `<div class="row"><span class="label">RC</span><span class="num">${RC < 0.01 ? RC.toExponential(2) : RC.toFixed(3)} s</span></div>`;
+      html += `<div class="row"><span class="label">컷오프 fc = 1/(2πRC)</span><span class="num">${fc < 1000 ? fc.toFixed(1)+' Hz' : (fc/1000).toFixed(2)+' kHz'}</span></div>`;
+      html += `<div class="row"><span class="label">클락 펀더멘털 f₀</span><span class="num">${f0} Hz</span></div>`;
+      html += `<div class="row"><span class="label">fc / f₀</span><span class="num">${(fc/f0).toFixed(2)}</span></div>`;
+      // verdict
+      const ratio = fc / f0;
+      let v = '';
+      if (ratio > 10) v = '<div class="verdict ok">✓ 거의 원본 rect — 클락 OK</div>';
+      else if (ratio > 3) v = '<div class="verdict warn">△ 약간 둥근 rect — 경계</div>';
+      else v = '<div class="verdict bad">✗ 톱니파로 왜곡 — 클락 불가</div>';
+      html += v;
+      status.innerHTML = html;
+
+      fmt.innerHTML =
+        `H(ω) = 1 / (1 + jωRC)<br>` +
+        `|H(kω₀)| = 1 / √(1 + (kω₀RC)²)<br>` +
+        `y(t) = Σ aₖ·|H(kω₀)|·sin(kω₀t + ∠H)`;
+    }
+
+    RCel.addEventListener('input', render);
+    Kel.addEventListener('input', render);
+    document.querySelectorAll('.preset').forEach(btn => {
+      btn.addEventListener('click', e => {
+        const rc = parseFloat(e.currentTarget.getAttribute('data-rc'));
+        RCel.value = Math.log10(rc);
+        render();
+      });
+    });
+    render();
+  })();
+  </script>
+</body>
+</html>

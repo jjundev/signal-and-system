@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>특수 FT 쌍 4종 — 듀얼리티 비교</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --border: #e2e2e2;
+    --accent: #0066cc;
+    --time: #cf3a3a;
+    --freq: #2a6fdb;
+    --pos: #009688;
+    --neg: #9c27b0;
+    --axis: #888;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --border: #2a2e36;
+      --accent: #4cc2ff;
+      --time: #ff6b6b;
+      --freq: #6fb1ff;
+      --pos: #4ddbcc;
+      --neg: #d09cf5;
+      --axis: #6a7180;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { padding: 24px; max-width: 1280px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 700; }
+  .sub { color: var(--muted); margin-bottom: 18px; font-size: 13px; }
+  .sub code { background: var(--panel); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); }
+  .layout { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px;
+  }
+  .panel h2 {
+    margin: 0 0 8px; font-size: 14px; font-weight: 600;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .panel h2 .badge {
+    font-size: 11px; padding: 1px 6px; border-radius: 3px;
+    background: var(--time); color: white;
+  }
+  .panel h2 .badge.f { background: var(--freq); }
+  svg { display: block; width: 100%; height: auto; }
+  .control-row {
+    display: flex; align-items: center; gap: 10px;
+    margin: 10px 0; font-size: 13px;
+  }
+  .control-row label { flex: 0 0 110px; color: var(--muted); }
+  .control-row input[type=range] { flex: 1; }
+  .control-row .val {
+    flex: 0 0 80px; text-align: right;
+    font-variant-numeric: tabular-nums; font-weight: 600;
+  }
+  .control-row select {
+    flex: 1; padding: 6px 10px; border-radius: 5px;
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); font: inherit;
+  }
+  .formula {
+    font-family: "Consolas", "Menlo", monospace;
+    background: var(--bg); padding: 10px 12px;
+    border-radius: 6px; border: 1px solid var(--border);
+    font-size: 13px; margin: 8px 0; line-height: 1.6;
+  }
+  .status-card {
+    margin-top: 12px; padding: 12px;
+    border-radius: 8px; border: 1px solid var(--border);
+    font-size: 13px; line-height: 1.6;
+  }
+  .status-card .row {
+    display: flex; justify-content: space-between;
+    align-items: baseline; margin: 2px 0;
+  }
+  .status-card .row .label { color: var(--muted); }
+  .status-card .row .num {
+    font-variant-numeric: tabular-nums; font-weight: 700;
+  }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .axis-label { font-size: 11px; fill: var(--muted); }
+  text { fill: var(--text); font-family: inherit; }
+</style>
+</head>
+<body>
+  <h1>특수 FT 쌍 4종 — 듀얼리티 한눈에 비교</h1>
+  <div class="sub">
+    출처: <code>8주차_2교시_정리노트.md</code> §5 · 슬라이드 p.37~39 · 시간↔주파수 듀얼리티
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="panel" style="margin-bottom: 12px;">
+        <h2><span class="badge">시간 영역</span> x(t)</h2>
+        <svg id="tSvg" viewBox="0 0 720 200" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <div class="panel">
+        <h2><span class="badge f">주파수 영역</span> X(ω)</h2>
+        <svg id="fSvg" viewBox="0 0 720 200" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>제어 &amp; 상태</h2>
+
+      <div class="control-row">
+        <label>FT 쌍 선택</label>
+        <select id="pair">
+          <option value="impulse">① δ(t) ↔ 1</option>
+          <option value="const">② 1 ↔ 2πδ(ω)</option>
+          <option value="cexp">③ e^(jω₀t) ↔ 2πδ(ω−ω₀)</option>
+          <option value="cos">④ cos(ω₀t) ↔ π[δ(ω−ω₀) + δ(ω+ω₀)]</option>
+        </select>
+      </div>
+
+      <div class="control-row" id="w0row">
+        <label>주파수 ω₀</label>
+        <input id="w0" type="range" min="1" max="10" step="0.5" value="4">
+        <span class="val" id="w0val"></span>
+      </div>
+
+      <div class="formula" id="formula"></div>
+
+      <div class="status-card" id="status"></div>
+
+      <div style="margin-top: 12px; font-size: 12.5px; color: var(--muted); line-height: 1.6;">
+        <strong>듀얼리티 관찰</strong><br>
+        ① ↔ ② : 시간 임펄스 ↔ 주파수 임펄스 (시간/주파수 역할 정확히 바뀜)<br>
+        ③ : 복소지수 하나 → 주파수 임펄스 하나 (modulation의 기초)<br>
+        ④ : 코사인 = 두 복소지수 → 주파수 임펄스 두 개 (대칭)<br>
+        ω₀ 슬라이더로 임펄스 위치 이동을 관찰하세요.
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function() {
+    const tSvg = document.getElementById('tSvg');
+    const fSvg = document.getElementById('fSvg');
+    const pairEl = document.getElementById('pair');
+    const w0el = document.getElementById('w0');
+    const w0val = document.getElementById('w0val');
+    const w0row = document.getElementById('w0row');
+    const formula = document.getElementById('formula');
+    const status = document.getElementById('status');
+
+    const W = 720;
+    const padL = 50, padR = 20, padT = 20, padB = 35;
+    const H = 200;
+    const plotH = H - padT - padB;
+
+    const tMin = -4, tMax = 4;
+    const wMin = -12, wMax = 12;
+
+    function tToX(t) { return padL + (t - tMin) / (tMax - tMin) * (W - padL - padR); }
+    function wToX(w) { return padL + (w - wMin) / (wMax - wMin) * (W - padL - padR); }
+    function yToY(y, ymax) {
+      const y0 = padT + plotH * 0.7;
+      return y0 - y / ymax * plotH * 0.6;
+    }
+
+    function setupAxis(svg, isFreq) {
+      const y0 = yToY(0, 1);
+      const ax = document.createElementNS('http://www.w3.org/2000/svg','line');
+      ax.setAttribute('x1', padL); ax.setAttribute('x2', W - padR);
+      ax.setAttribute('y1', y0); ax.setAttribute('y2', y0);
+      ax.setAttribute('class', 'axis-line');
+      svg.appendChild(ax);
+      if (isFreq) {
+        for (let w = -12; w <= 12; w += 2) {
+          const xv = wToX(w);
+          const tk = document.createElementNS('http://www.w3.org/2000/svg','line');
+          tk.setAttribute('x1', xv); tk.setAttribute('x2', xv);
+          tk.setAttribute('y1', y0 - 3); tk.setAttribute('y2', y0 + 3);
+          tk.setAttribute('class', 'axis-line');
+          svg.appendChild(tk);
+          if (w !== 0 && Math.abs(w) % 4 === 0) {
+            const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+            lbl.setAttribute('x', xv); lbl.setAttribute('y', y0 + 14);
+            lbl.setAttribute('class', 'axis-label');
+            lbl.setAttribute('text-anchor', 'middle');
+            lbl.textContent = w;
+            svg.appendChild(lbl);
+          }
+        }
+        const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+        lbl.setAttribute('x', W - padR); lbl.setAttribute('y', y0 + 26);
+        lbl.setAttribute('class', 'axis-label');
+        lbl.setAttribute('text-anchor', 'end');
+        lbl.textContent = 'ω';
+        svg.appendChild(lbl);
+      } else {
+        for (let t = -4; t <= 4; t += 1) {
+          const xv = tToX(t);
+          const tk = document.createElementNS('http://www.w3.org/2000/svg','line');
+          tk.setAttribute('x1', xv); tk.setAttribute('x2', xv);
+          tk.setAttribute('y1', y0 - 3); tk.setAttribute('y2', y0 + 3);
+          tk.setAttribute('class', 'axis-line');
+          svg.appendChild(tk);
+          if (t !== 0) {
+            const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+            lbl.setAttribute('x', xv); lbl.setAttribute('y', y0 + 14);
+            lbl.setAttribute('class', 'axis-label');
+            lbl.setAttribute('text-anchor', 'middle');
+            lbl.textContent = t;
+            svg.appendChild(lbl);
+          }
+        }
+        const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+        lbl.setAttribute('x', W - padR); lbl.setAttribute('y', y0 + 26);
+        lbl.setAttribute('class', 'axis-label');
+        lbl.setAttribute('text-anchor', 'end');
+        lbl.textContent = 't';
+        svg.appendChild(lbl);
+      }
+    }
+
+    function drawImpulse(svg, x, height, ymax, color, label) {
+      const y0 = yToY(0, ymax);
+      const y1 = yToY(height, ymax);
+      const stem = document.createElementNS('http://www.w3.org/2000/svg','line');
+      stem.setAttribute('x1', x); stem.setAttribute('x2', x);
+      stem.setAttribute('y1', y0); stem.setAttribute('y2', y1);
+      stem.setAttribute('stroke', color);
+      stem.setAttribute('stroke-width', '3');
+      svg.appendChild(stem);
+      const tri = document.createElementNS('http://www.w3.org/2000/svg','polygon');
+      tri.setAttribute('points', `${x-5},${y1+6} ${x+5},${y1+6} ${x},${y1-1}`);
+      tri.setAttribute('fill', color);
+      svg.appendChild(tri);
+      if (label) {
+        const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+        txt.setAttribute('x', x); txt.setAttribute('y', y1 - 6);
+        txt.setAttribute('class', 'axis-label');
+        txt.setAttribute('fill', color);
+        txt.setAttribute('font-weight', '700');
+        txt.setAttribute('text-anchor', 'middle');
+        txt.textContent = label;
+        svg.appendChild(txt);
+      }
+    }
+
+    function drawConstant(svg, value, ymax, color, label, isFreq) {
+      const y = yToY(value, ymax);
+      const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+      line.setAttribute('x1', padL); line.setAttribute('x2', W - padR);
+      line.setAttribute('y1', y); line.setAttribute('y2', y);
+      line.setAttribute('stroke', color);
+      line.setAttribute('stroke-width', '2.5');
+      svg.appendChild(line);
+      if (label) {
+        const midX = isFreq ? wToX(0) : tToX(0);
+        const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+        txt.setAttribute('x', midX); txt.setAttribute('y', y - 6);
+        txt.setAttribute('class', 'axis-label');
+        txt.setAttribute('fill', color);
+        txt.setAttribute('font-weight', '700');
+        txt.setAttribute('text-anchor', 'middle');
+        txt.textContent = label;
+        svg.appendChild(txt);
+      }
+    }
+
+    function drawCosine(svg, w0, ymax, color) {
+      const N = 600;
+      const pts = [];
+      for (let i = 0; i < N; i++) {
+        const t = tMin + (tMax - tMin) * i / (N - 1);
+        const y = Math.cos(w0 * t);
+        pts.push(tToX(t) + ',' + yToY(y, ymax));
+      }
+      const p = document.createElementNS('http://www.w3.org/2000/svg','polyline');
+      p.setAttribute('points', pts.join(' '));
+      p.setAttribute('fill', 'none');
+      p.setAttribute('stroke', color);
+      p.setAttribute('stroke-width', '2.2');
+      svg.appendChild(p);
+    }
+
+    function drawComplexExp(svg, w0, ymax) {
+      // Show real and imaginary parts
+      const N = 600;
+      const rePts = [], imPts = [];
+      for (let i = 0; i < N; i++) {
+        const t = tMin + (tMax - tMin) * i / (N - 1);
+        rePts.push(tToX(t) + ',' + yToY(Math.cos(w0 * t), ymax));
+        imPts.push(tToX(t) + ',' + yToY(Math.sin(w0 * t), ymax));
+      }
+      const rp = document.createElementNS('http://www.w3.org/2000/svg','polyline');
+      rp.setAttribute('points', rePts.join(' '));
+      rp.setAttribute('fill', 'none');
+      rp.setAttribute('stroke', 'var(--pos)');
+      rp.setAttribute('stroke-width', '2');
+      svg.appendChild(rp);
+      const ip = document.createElementNS('http://www.w3.org/2000/svg','polyline');
+      ip.setAttribute('points', imPts.join(' '));
+      ip.setAttribute('fill', 'none');
+      ip.setAttribute('stroke', 'var(--neg)');
+      ip.setAttribute('stroke-width', '2');
+      ip.setAttribute('stroke-dasharray', '4 3');
+      svg.appendChild(ip);
+      // Legend
+      const lblR = document.createElementNS('http://www.w3.org/2000/svg','text');
+      lblR.setAttribute('x', padL + 8); lblR.setAttribute('y', padT + 14);
+      lblR.setAttribute('class', 'axis-label');
+      lblR.setAttribute('fill', 'var(--pos)');
+      lblR.textContent = 'Re = cos(ω₀t)';
+      svg.appendChild(lblR);
+      const lblI = document.createElementNS('http://www.w3.org/2000/svg','text');
+      lblI.setAttribute('x', padL + 8); lblI.setAttribute('y', padT + 28);
+      lblI.setAttribute('class', 'axis-label');
+      lblI.setAttribute('fill', 'var(--neg)');
+      lblI.textContent = 'Im = sin(ω₀t)';
+      svg.appendChild(lblI);
+    }
+
+    function render() {
+      const pair = pairEl.value;
+      const w0 = parseFloat(w0el.value);
+      w0val.textContent = w0.toFixed(1);
+
+      // Show/hide w0 slider for impulse/const
+      w0row.style.display = (pair === 'impulse' || pair === 'const') ? 'none' : '';
+
+      while (tSvg.firstChild) tSvg.removeChild(tSvg.firstChild);
+      while (fSvg.firstChild) fSvg.removeChild(fSvg.firstChild);
+      setupAxis(tSvg, false);
+      setupAxis(fSvg, true);
+
+      let f = '', s = '';
+      if (pair === 'impulse') {
+        // δ(t) ↔ 1
+        drawImpulse(tSvg, tToX(0), 1, 1.3, 'var(--time)', 'δ(t)');
+        drawConstant(fSvg, 1, 1.3, 'var(--freq)', 'X(ω) = 1', true);
+        f = `δ(t)  ↔  1<br><br>` +
+            `시간 영역: 폭 0, 높이 ∞ (면적 1)<br>` +
+            `주파수 영역: 모든 ω에서 1 (평탄)`;
+        s = `<div class="row"><span class="label">시간 폭</span><span class="num">0</span></div>` +
+            `<div class="row"><span class="label">주파수 폭</span><span class="num">∞</span></div>` +
+            `<div class="row" style="margin-top: 6px;"><span class="label">★ sifting property</span><span class="num">증명</span></div>`;
+      } else if (pair === 'const') {
+        // 1 ↔ 2πδ(ω)
+        drawConstant(tSvg, 1, 1.3, 'var(--time)', 'x(t) = 1', false);
+        drawImpulse(fSvg, wToX(0), 1, 1.3, 'var(--freq)', '2πδ(ω)');
+        f = `1  ↔  2πδ(ω)<br><br>` +
+            `시간 영역: 모든 t에서 1 (DC)<br>` +
+            `주파수 영역: ω=0에 임펄스 (strength 2π)`;
+        s = `<div class="row"><span class="label">시간 폭</span><span class="num">∞</span></div>` +
+            `<div class="row"><span class="label">주파수 폭</span><span class="num">0</span></div>` +
+            `<div class="row" style="margin-top: 6px;"><span class="label">★ 듀얼리티 of ①</span><span class="num">증명</span></div>`;
+      } else if (pair === 'cexp') {
+        // e^(jω₀t) ↔ 2πδ(ω−ω₀)
+        drawComplexExp(tSvg, w0, 1.3);
+        const fx = wToX(w0);
+        if (fx >= padL && fx <= W - padR) {
+          drawImpulse(fSvg, fx, 1, 1.3, 'var(--freq)', `2πδ(ω−${w0.toFixed(1)})`);
+        }
+        f = `e^(jω₀t)  ↔  2πδ(ω − ω₀)<br><br>` +
+            `시간 영역: 단일 주파수 ω₀의 복소지수<br>` +
+            `주파수 영역: ω₀ 위치 임펄스 한 개`;
+        s = `<div class="row"><span class="label">ω₀</span><span class="num">${w0.toFixed(2)}</span></div>` +
+            `<div class="row"><span class="label">임펄스 위치</span><span class="num">+${w0.toFixed(2)}</span></div>` +
+            `<div class="row" style="margin-top: 6px;"><span class="label">★ Modulation 기초</span><span class="num">―</span></div>`;
+      } else if (pair === 'cos') {
+        // cos(ω₀t) ↔ π[δ(ω−ω₀)+δ(ω+ω₀)]
+        drawCosine(tSvg, w0, 1.3, 'var(--time)');
+        const fxp = wToX(w0);
+        const fxn = wToX(-w0);
+        if (fxp >= padL && fxp <= W - padR)
+          drawImpulse(fSvg, fxp, 0.5, 1.3, 'var(--freq)', `π`);
+        if (fxn >= padL && fxn <= W - padR)
+          drawImpulse(fSvg, fxn, 0.5, 1.3, 'var(--freq)', `π`);
+        // labels at ±ω₀
+        const tlp = document.createElementNS('http://www.w3.org/2000/svg','text');
+        tlp.setAttribute('x', fxp); tlp.setAttribute('y', yToY(0, 1.3) + 28);
+        tlp.setAttribute('class', 'axis-label');
+        tlp.setAttribute('fill', 'var(--freq)');
+        tlp.setAttribute('text-anchor', 'middle');
+        tlp.textContent = `+ω₀`;
+        fSvg.appendChild(tlp);
+        const tln = document.createElementNS('http://www.w3.org/2000/svg','text');
+        tln.setAttribute('x', fxn); tln.setAttribute('y', yToY(0, 1.3) + 28);
+        tln.setAttribute('class', 'axis-label');
+        tln.setAttribute('fill', 'var(--freq)');
+        tln.setAttribute('text-anchor', 'middle');
+        tln.textContent = `−ω₀`;
+        fSvg.appendChild(tln);
+        f = `cos(ω₀t)  ↔  π[δ(ω−ω₀) + δ(ω+ω₀)]<br><br>` +
+            `오일러: cos = (e^(jω₀t) + e^(−jω₀t))/2<br>` +
+            `각 복소지수 → 각 임펄스 (크기 절반)`;
+        s = `<div class="row"><span class="label">ω₀</span><span class="num">${w0.toFixed(2)}</span></div>` +
+            `<div class="row"><span class="label">임펄스 위치</span><span class="num">±${w0.toFixed(2)}</span></div>` +
+            `<div class="row"><span class="label">각 strength</span><span class="num">π</span></div>` +
+            `<div class="row" style="margin-top: 6px;"><span class="label">★ 짝 대칭 → 실수 FT</span><span class="num">―</span></div>`;
+      }
+      formula.innerHTML = f;
+      status.innerHTML = s;
+    }
+
+    pairEl.addEventListener('change', render);
+    w0el.addEventListener('input', render);
+    render();
+  })();
+  </script>
+</body>
+</html>

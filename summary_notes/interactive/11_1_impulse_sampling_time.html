@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>임펄스 샘플링 — 시간 영역 변환</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --border: #e2e2e2;
+    --accent: #0066cc;
+    --signal: #cf3a3a;
+    --impulse: #2a6fdb;
+    --sampled: #ff8800;
+    --axis: #888;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --border: #2a2e36;
+      --accent: #4cc2ff;
+      --signal: #ff6b6b;
+      --impulse: #6fb1ff;
+      --sampled: #ffb547;
+      --axis: #6a7180;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { padding: 24px; max-width: 1280px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 700; }
+  .sub { color: var(--muted); margin-bottom: 18px; font-size: 13px; }
+  .sub code { background: var(--panel); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); }
+  .layout { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px;
+  }
+  .panel h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+  .panel + .panel { margin-top: 0; }
+  svg { display: block; width: 100%; height: auto; }
+  .control-row {
+    display: flex; align-items: center; gap: 10px;
+    margin: 10px 0; font-size: 13px;
+  }
+  .control-row label { flex: 0 0 110px; color: var(--muted); }
+  .control-row input[type=range] { flex: 1; }
+  .control-row .val {
+    flex: 0 0 80px; text-align: right;
+    font-variant-numeric: tabular-nums; font-weight: 600;
+  }
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 14px;
+    font-size: 12px; color: var(--muted); margin-top: 4px;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .dot { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
+  .formula {
+    font-family: "Consolas", "Menlo", monospace;
+    background: var(--bg); padding: 8px 10px;
+    border-radius: 6px; border: 1px solid var(--border);
+    font-size: 12.5px; margin: 8px 0; line-height: 1.5;
+  }
+  .status-card {
+    margin-top: 12px; padding: 12px;
+    border-radius: 8px; border: 1px solid var(--border);
+    font-size: 13px; line-height: 1.6;
+  }
+  .status-card .row {
+    display: flex; justify-content: space-between;
+    align-items: baseline; margin: 2px 0;
+  }
+  .status-card .row .label { color: var(--muted); }
+  .status-card .row .num {
+    font-variant-numeric: tabular-nums; font-weight: 700;
+  }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .axis-label { font-size: 11px; fill: var(--muted); }
+  text { fill: var(--text); font-family: inherit; }
+</style>
+</head>
+<body>
+  <h1>임펄스 샘플링 — 시간 영역에서 곱셈으로 본 변환</h1>
+  <div class="sub">
+    출처: <code>11주차_1교시_정리노트.md</code> §9 · x̃(t) = x(t) · δ_T(t) = Σ x(nT)·δ(t − nT)
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="panel" style="margin-bottom: 12px;">
+        <h2>① 원본 신호 x(t)</h2>
+        <svg id="svg1" viewBox="0 0 720 130" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+      <div class="panel" style="margin-bottom: 12px;">
+        <h2>② 임펄스 트레인 δ_T(t) = Σ δ(t − nT)</h2>
+        <svg id="svg2" viewBox="0 0 720 130" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+      <div class="panel">
+        <h2>③ 임펄스 샘플드 신호 x̃(t) = x(t) · δ_T(t)</h2>
+        <svg id="svg3" viewBox="0 0 720 160" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="legend">
+          <span><span class="dot" style="background: var(--signal)"></span>x(t) (참고)</span>
+          <span><span class="dot" style="background: var(--sampled)"></span>샘플 값 x(nT) 임펄스</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>제어 &amp; 상태</h2>
+
+      <div class="control-row">
+        <label>샘플링 간격 T</label>
+        <input id="T" type="range" min="0.05" max="0.5" step="0.01" value="0.1">
+        <span class="val" id="Tval"></span>
+      </div>
+
+      <div class="control-row">
+        <label>샘플링 Fₛ</label>
+        <input id="Fs" type="range" min="2" max="20" step="0.2" value="10" disabled style="opacity: 0.5;">
+        <span class="val" id="Fsval"></span>
+      </div>
+
+      <div class="status-card" id="status"></div>
+
+      <div class="formula">
+        x̃(t) = x(t)·Σ δ(t − nT)<br>
+        &nbsp;&nbsp;&nbsp;= Σ x(nT)·δ(t − nT)  ← sifting property<br>
+        샘플 수 (관측 0~1s): <span id="cnt" style="font-weight:700">−</span>
+      </div>
+
+      <div style="margin-top: 14px; font-size: 12.5px; color: var(--muted); line-height: 1.6;">
+        <strong>관찰 포인트</strong><br>
+        ① T를 크게 → 임펄스가 듬성 → 샘플 값 사이의 정보가 많이 손실됨.<br>
+        ② T를 작게 → 임펄스가 촘촘 → 곡선이 임펄스로 잘 포착됨.<br>
+        ③ ③번 그래프의 각 임펄스 높이는 <em>해당 시점 x(t) 값</em>과 정확히 같음.<br>
+        ④ 빈 곳 = x(t)가 임펄스와 곱해지지 않은 곳 = 정보 손실.
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function() {
+    const W = 720;
+    const padL = 50, padR = 20, padT = 18, padB = 30;
+    const tMin = 0, tMax = 1;
+    const yMin = -1.2, yMax = 1.5;
+
+    function xt(t) {
+      return 0.8 * Math.cos(2*Math.PI*1.2*t + 0.3) + 0.4 * Math.cos(2*Math.PI*3.0*t);
+    }
+
+    function tToX(t, w) { return padL + (t - tMin) / (tMax - tMin) * (w - padL - padR); }
+    function yToY(y, panelH, ymin, ymax) {
+      const plotH = panelH - padT - padB;
+      return padT + plotH - (y - ymin) / (ymax - ymin) * plotH;
+    }
+
+    function setupAxis(svg, panelH, label) {
+      const ax = document.createElementNS('http://www.w3.org/2000/svg','line');
+      ax.setAttribute('x1', padL); ax.setAttribute('x2', W - padR);
+      const y0 = yToY(0, panelH, yMin, yMax);
+      ax.setAttribute('y1', y0); ax.setAttribute('y2', y0);
+      ax.setAttribute('class', 'axis-line');
+      svg.appendChild(ax);
+      for (let tk = 0; tk <= 1.01; tk += 0.2) {
+        const xv = tToX(tk, W);
+        const tk2 = document.createElementNS('http://www.w3.org/2000/svg','line');
+        tk2.setAttribute('x1', xv); tk2.setAttribute('x2', xv);
+        tk2.setAttribute('y1', y0 - 3); tk2.setAttribute('y2', y0 + 3);
+        tk2.setAttribute('class', 'axis-line');
+        svg.appendChild(tk2);
+        const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+        lbl.setAttribute('x', xv); lbl.setAttribute('y', y0 + 14);
+        lbl.setAttribute('class', 'axis-label');
+        lbl.setAttribute('text-anchor', 'middle');
+        lbl.textContent = tk.toFixed(1);
+        svg.appendChild(lbl);
+      }
+      if (label) {
+        const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+        txt.setAttribute('x', W - padR);
+        txt.setAttribute('y', y0 + 24);
+        txt.setAttribute('class', 'axis-label');
+        txt.setAttribute('text-anchor', 'end');
+        txt.textContent = label;
+        svg.appendChild(txt);
+      }
+    }
+
+    function drawSignal(svg, panelH) {
+      const N = 600;
+      const pts = [];
+      for (let i = 0; i < N; i++) {
+        const t = tMin + (tMax - tMin) * i / (N - 1);
+        pts.push(tToX(t, W) + ',' + yToY(xt(t), panelH, yMin, yMax));
+      }
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      p.setAttribute('points', pts.join(' '));
+      p.setAttribute('fill', 'none');
+      p.setAttribute('stroke', 'var(--signal)');
+      p.setAttribute('stroke-width', '2');
+      svg.appendChild(p);
+    }
+
+    function drawImpulses(svg, panelH, T, withSignalMul, refSignalLight) {
+      // optionally draw faint signal as reference
+      if (refSignalLight) {
+        const N = 600;
+        const pts = [];
+        for (let i = 0; i < N; i++) {
+          const t = tMin + (tMax - tMin) * i / (N - 1);
+          pts.push(tToX(t, W) + ',' + yToY(xt(t), panelH, yMin, yMax));
+        }
+        const p = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+        p.setAttribute('points', pts.join(' '));
+        p.setAttribute('fill', 'none');
+        p.setAttribute('stroke', 'var(--signal)');
+        p.setAttribute('stroke-width', '1.5');
+        p.setAttribute('stroke-dasharray', '3 3');
+        p.setAttribute('opacity', '0.4');
+        svg.appendChild(p);
+      }
+      let count = 0;
+      const y0 = yToY(0, panelH, yMin, yMax);
+      for (let n = 0; ; n++) {
+        const tn = n * T;
+        if (tn > tMax) break;
+        count++;
+        const xv = tToX(tn, W);
+        const v = withSignalMul ? xt(tn) : 1;
+        if (Math.abs(v) < 1e-3) continue;
+        const yv = yToY(v, panelH, yMin, yMax);
+        // arrow line
+        const stem = document.createElementNS('http://www.w3.org/2000/svg','line');
+        stem.setAttribute('x1', xv); stem.setAttribute('x2', xv);
+        stem.setAttribute('y1', y0); stem.setAttribute('y2', yv);
+        stem.setAttribute('stroke', withSignalMul ? 'var(--sampled)' : 'var(--impulse)');
+        stem.setAttribute('stroke-width', '2');
+        svg.appendChild(stem);
+        // arrow head
+        const dir = v > 0 ? -1 : 1;
+        const tri = document.createElementNS('http://www.w3.org/2000/svg','polygon');
+        tri.setAttribute('points',
+          `${xv-4},${yv+5*dir} ${xv+4},${yv+5*dir} ${xv},${yv}`);
+        tri.setAttribute('fill', withSignalMul ? 'var(--sampled)' : 'var(--impulse)');
+        svg.appendChild(tri);
+        // dot
+        const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+        c.setAttribute('cx', xv); c.setAttribute('cy', yv);
+        c.setAttribute('r', '3.5');
+        c.setAttribute('fill', withSignalMul ? 'var(--sampled)' : 'var(--impulse)');
+        svg.appendChild(c);
+      }
+      return count;
+    }
+
+    const svg1 = document.getElementById('svg1');
+    const svg2 = document.getElementById('svg2');
+    const svg3 = document.getElementById('svg3');
+    const Tel = document.getElementById('T');
+    const Tval = document.getElementById('Tval');
+    const Fsval = document.getElementById('Fsval');
+    const status = document.getElementById('status');
+    const cnt = document.getElementById('cnt');
+
+    function render() {
+      const T = parseFloat(Tel.value);
+      const Fs = 1 / T;
+      Tval.textContent = T.toFixed(3) + ' s';
+      Fsval.textContent = Fs.toFixed(2) + ' Hz';
+
+      while (svg1.firstChild) svg1.removeChild(svg1.firstChild);
+      while (svg2.firstChild) svg2.removeChild(svg2.firstChild);
+      while (svg3.firstChild) svg3.removeChild(svg3.firstChild);
+
+      setupAxis(svg1, 130, 't (s)');
+      setupAxis(svg2, 130, 't (s)');
+      setupAxis(svg3, 160, 't (s)');
+
+      drawSignal(svg1, 130);
+      drawImpulses(svg2, 130, T, false, false);
+      const c = drawImpulses(svg3, 160, T, true, true);
+
+      cnt.textContent = c;
+      let h = '';
+      h += `<div class="row"><span class="label">T (간격)</span><span class="num">${T.toFixed(3)} s</span></div>`;
+      h += `<div class="row"><span class="label">Fₛ = 1/T</span><span class="num">${Fs.toFixed(2)} Hz</span></div>`;
+      h += `<div class="row"><span class="label">샘플 개수 (0~1 s)</span><span class="num">${c}</span></div>`;
+      h += `<div style="margin-top: 6px; color: var(--muted); font-size: 12px;">
+        ★ sifting property: x(t)·δ(t−nT) = x(nT)·δ(t−nT)
+      </div>`;
+      status.innerHTML = h;
+    }
+
+    Tel.addEventListener('input', render);
+    render();
+  })();
+  </script>
+</body>
+</html>

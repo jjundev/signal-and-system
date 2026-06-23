@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>샘플링 정리 시각화</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:#0d1117;color:#c9d1d9;
+  font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;
+  padding:22px;max-width:880px;margin:0 auto;line-height:1.6;
+}
+h1{font-size:1.4rem;color:#58a6ff;margin-bottom:5px}
+.subtitle{font-size:.85rem;color:#8b949e;margin-bottom:18px}
+
+.panel{
+  background:#161b22;border:1px solid #30363d;
+  border-radius:8px;padding:14px 16px;margin-bottom:13px;
+}
+.panel-title{font-size:.9rem;color:#79c0ff;font-weight:bold;margin-bottom:10px}
+
+.controls{
+  background:#1c2128;border:1px solid #30363d;
+  border-radius:8px;padding:14px 16px;margin-bottom:13px;
+}
+.slider-label{font-size:.9rem;margin-bottom:8px}
+.slider-label strong{color:#e6edf3;font-size:1rem}
+input[type=range]{
+  width:100%;accent-color:#58a6ff;
+  height:6px;cursor:pointer;
+}
+.tick-row{
+  display:flex;justify-content:space-between;
+  font-size:.72rem;color:#8b949e;margin-top:5px;
+}
+.nyquist-tick{color:#f0883e;font-weight:bold}
+
+.status{
+  display:inline-block;padding:7px 16px;
+  border-radius:6px;font-size:.85rem;font-weight:bold;
+  margin-top:10px;
+}
+.ok {background:#0f291e;border:1px solid #2ea043;color:#56d364}
+.bad{background:#2d1317;border:1px solid #da3633;color:#ff7b72}
+
+canvas{display:block;width:100%;border-radius:3px}
+
+.legend{
+  display:flex;gap:14px;flex-wrap:wrap;
+  margin-top:8px;font-size:.78rem;color:#8b949e;
+}
+.legend-item{display:flex;align-items:center;gap:5px}
+.swatch{
+  width:18px;height:10px;border-radius:2px;flex-shrink:0;
+}
+
+.info{
+  margin-top:10px;padding:10px 14px;
+  border-radius:5px;font-size:.85rem;line-height:1.75;
+}
+.info.ok {background:#0f291e;border-left:3px solid #2ea043}
+.info.bad{background:#2d1317;border-left:3px solid #da3633}
+
+.step-eq{
+  font-family:'Courier New',monospace;
+  background:#0d1117;padding:2px 7px;
+  border-radius:3px;font-size:.82rem;color:#cae8ff;
+}
+</style>
+</head>
+<body>
+
+<h1>샘플링 정리 (Sampling Theorem) — 주파수 영역 시각화</h1>
+<p class="subtitle">슬라이더로 fs를 조절하며 스펙트럼 복제와 에일리어싱을 확인하세요</p>
+
+<!-- ① 원본 -->
+<div class="panel">
+  <div class="panel-title">① 원본 스펙트럼 X(f) — 대역폭 B로 제한된 신호 (고정)</div>
+  <canvas id="c-orig" height="110"></canvas>
+</div>
+
+<!-- 컨트롤 -->
+<div class="controls">
+  <div class="slider-label">
+    샘플링 주파수 &nbsp;<strong>fs = <span id="fs-val">3.0</span>B</strong>
+    &nbsp;&nbsp;|&nbsp;&nbsp;
+    나이퀴스트 경계 = <strong style="color:#f0883e">2B</strong>
+  </div>
+  <input type="range" id="fs-slider" min="60" max="400" value="300" step="5">
+  <div class="tick-row">
+    <span>0.6B</span>
+    <span>1B</span>
+    <span>1.5B</span>
+    <span class="nyquist-tick">◀ 2B (나이퀴스트)</span>
+    <span>3B</span>
+    <span>4B</span>
+  </div>
+  <div id="status-box" class="status ok">✓ 나이퀴스트 조건 만족 — 복원 가능</div>
+</div>
+
+<!-- ② 샘플된 스펙트럼 -->
+<div class="panel">
+  <div class="panel-title">
+    ② 샘플된 스펙트럼 X̃(f)
+    &nbsp;<span class="step-eq">= fs · Σ X(f − k·fs)</span>
+    &nbsp;— 원본이 fs 간격으로 무한 복제됨
+  </div>
+  <canvas id="c-samp" height="200"></canvas>
+  <div class="legend">
+    <div class="legend-item">
+      <div class="swatch" style="background:#4a9eff55;border:2px solid #4a9eff"></div>원본 X(f), k=0
+    </div>
+    <div class="legend-item">
+      <div class="swatch" style="background:#f0883e33;border:1px solid #f0883e88"></div>복사본 k≠0
+    </div>
+    <div class="legend-item">
+      <div class="swatch" style="background:rgba(255,68,68,.35);border:1px solid #ff4444"></div>에일리어싱 구간 (겹침)
+    </div>
+    <div class="legend-item">
+      <div class="swatch" style="background:transparent;border:2px dashed #3fb950"></div>LPF 윈도우 (차단주파수 B)
+    </div>
+  </div>
+</div>
+
+<!-- ③ 복원 결과 -->
+<div class="panel">
+  <div class="panel-title">③ 로패스 필터(LPF) 통과 후 — 복원된 스펙트럼</div>
+  <canvas id="c-recv" height="110"></canvas>
+  <div id="info-box" class="info ok"></div>
+</div>
+
+<script>
+'use strict';
+// ─── 상수 ────────────────────────────────────────────────
+const B = 100; // 대역폭 (추상 단위, 픽셀 기준)
+
+// ─── 유틸 ────────────────────────────────────────────────
+const tri = (f, c) => Math.max(0, 1 - Math.abs(f - c) / B);
+
+function initCanvas(id) {
+  const canvas = document.getElementById(id);
+  canvas.width = canvas.offsetWidth || 800;
+  return { canvas, ctx: canvas.getContext('2d'), W: canvas.width, H: canvas.height };
+}
+
+function coords(W, H, range, mb) {
+  const yA = H - mb;
+  const amp = yA - 18;
+  return {
+    toX: f => (f + range) / (2 * range) * W,
+    toY: a => yA - a * amp,
+    yA, amp
+  };
+}
+
+function clearBg(ctx, W, H) {
+  ctx.fillStyle = '#0d1117';
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawAxis(ctx, W, yA) {
+  ctx.strokeStyle = '#484f58';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(0, yA); ctx.lineTo(W, yA); ctx.stroke();
+}
+
+function drawMarkers(ctx, markers, toX, yA) {
+  ctx.font = '10.5px Malgun Gothic';
+  ctx.textAlign = 'center';
+  const W = ctx.canvas.width;
+  markers.forEach(([f, label, col]) => {
+    const x = toX(f);
+    if (x < 8 || x > W - 8) return;
+    ctx.strokeStyle = '#2d333b';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, yA); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = col || '#8b949e';
+    ctx.fillText(label, x, yA + 14);
+  });
+}
+
+function drawTri(ctx, toX, toY, yA, cx, fillCol, strokeCol, lw) {
+  const x0 = toX(cx - B), xM = toX(cx), x1 = toX(cx + B);
+  ctx.beginPath();
+  ctx.moveTo(x0, yA); ctx.lineTo(xM, toY(1)); ctx.lineTo(x1, yA);
+  ctx.closePath();
+  ctx.fillStyle = fillCol;   ctx.fill();
+  ctx.strokeStyle = strokeCol; ctx.lineWidth = lw; ctx.stroke();
+}
+
+// ─── ① 원본 스펙트럼 ──────────────────────────────────────
+function drawOriginal() {
+  const { canvas, ctx, W, H } = initCanvas('c-orig');
+  clearBg(ctx, W, H);
+  const range = 3 * B;
+  const { toX, toY, yA } = coords(W, H, range, 24);
+
+  drawTri(ctx, toX, toY, yA, 0, '#4a9eff33', '#4a9eff', 2);
+
+  // 대역폭 브래킷
+  ctx.strokeStyle = '#4a9eff66';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 3]);
+  [-B, B].forEach(f => {
+    const x = toX(f);
+    ctx.beginPath(); ctx.moveTo(x, yA); ctx.lineTo(x, toY(0.55)); ctx.stroke();
+  });
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = '#58a6ff';
+  ctx.font = 'bold 12px Malgun Gothic';
+  ctx.textAlign = 'center';
+  ctx.fillText('X(f)', toX(0), toY(1) - 7);
+  ctx.font = '11px Malgun Gothic';
+  ctx.fillStyle = '#79c0ff88';
+  ctx.fillText('← 대역폭 B →', toX(0), toY(0.42));
+
+  drawAxis(ctx, W, yA);
+  drawMarkers(ctx,
+    [[-3*B,'-3B'],[-2*B,'-2B'],[-B,'-B','#4a9eff'],[0,'0'],[B,'B','#4a9eff'],[2*B,'2B'],[3*B,'3B']],
+    toX, yA
+  );
+}
+
+// ─── ② 샘플된 스펙트럼 ───────────────────────────────────
+function drawSampled(fs) {
+  const { canvas, ctx, W, H } = initCanvas('c-samp');
+  clearBg(ctx, W, H);
+
+  const range = Math.max(3.2 * B, 1.9 * fs + B);
+  const { toX, toY, yA } = coords(W, H, range, 26);
+  const numK = Math.ceil((range + B) / Math.max(fs, 1)) + 1;
+
+  // 복사본 (k≠0) 먼저
+  for (let k = -numK; k <= numK; k++) {
+    if (k === 0) continue;
+    const cx = k * fs;
+    if (toX(cx) < -B*0.6 || toX(cx) > W + B*0.6) continue;
+    drawTri(ctx, toX, toY, yA, cx, '#f0883e28', '#f0883e77', 1);
+  }
+
+  // 원본 (k=0)
+  drawTri(ctx, toX, toY, yA, 0, '#4a9eff44', '#4a9eff', 2.5);
+
+  // 에일리어싱 겹침 구간
+  if (fs < 2 * B) {
+    const maxOK = Math.ceil(2 * B / Math.max(fs, 1)) + 1;
+    for (let k = -maxOK; k <= maxOK; k++) {
+      if (k === 0) continue;
+      const os = Math.max(-B, k * fs - B);
+      const oe = Math.min( B, k * fs + B);
+      if (os >= oe) continue;
+      const x0 = toX(os), x1 = toX(oe);
+      ctx.fillStyle = 'rgba(255,68,68,.28)';
+      ctx.fillRect(x0, 0, x1 - x0, yA);
+      ctx.strokeStyle = '#ff4444';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([]);
+      ctx.strokeRect(x0 + .5, .5, x1 - x0 - 1, yA - 1);
+    }
+  }
+
+  // LPF 윈도우
+  {
+    const lx0 = toX(-B), lx1 = toX(B);
+    ctx.strokeStyle = '#3fb950';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 4]);
+    ctx.strokeRect(lx0, 5, lx1 - lx0, yA - 5);
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#3fb950cc';
+    ctx.font = 'bold 11px Malgun Gothic';
+    ctx.textAlign = 'center';
+    ctx.fillText('LPF 윈도우', (lx0 + lx1) / 2, 17);
+  }
+
+  // fs 간격 화살표
+  if (fs < range * 0.85) {
+    const xa = toX(0), xb = toX(fs);
+    if (xb > xa + 20 && xb < W - 5) {
+      const ay = yA + 4;
+      ctx.strokeStyle = '#f0883ecc';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(xa + 4, ay); ctx.lineTo(xb - 4, ay); ctx.stroke();
+      // 화살촉
+      [[xa+4,-1],[xb-4,1]].forEach(([x, d]) => {
+        ctx.beginPath();
+        ctx.moveTo(x, ay);
+        ctx.lineTo(x + d*6, ay-3);
+        ctx.lineTo(x + d*6, ay+3);
+        ctx.closePath();
+        ctx.fillStyle = '#f0883ecc'; ctx.fill();
+      });
+      ctx.fillStyle = '#f0883e';
+      ctx.font = '10px Malgun Gothic';
+      ctx.textAlign = 'center';
+      ctx.fillText('← fs →', (xa+xb)/2, ay - 4);
+    }
+  }
+
+  // 축 & 마커
+  drawAxis(ctx, W, yA);
+  const markers = [
+    [-B, '-B', '#4a9eff'], [0, '0', '#8b949e'], [B, 'B', '#4a9eff']
+  ];
+  for (let k = -numK; k <= numK; k++) {
+    if (k === 0) continue;
+    const f = k * fs;
+    const x = toX(f);
+    if (x < 12 || x > W - 12) continue;
+    const lbl = k===1?'fs': k===-1?'-fs': k===2?'2fs': k===-2?'-2fs': `${k}fs`;
+    markers.push([f, lbl, '#f0883e']);
+  }
+  drawMarkers(ctx, markers.sort((a,b) => a[0]-b[0]), toX, yA);
+}
+
+// ─── ③ 복원 스펙트럼 ─────────────────────────────────────
+function drawRecovered(fs) {
+  const { canvas, ctx, W, H } = initCanvas('c-recv');
+  clearBg(ctx, W, H);
+
+  const range = 3 * B;
+  const { toX, toY, yA, amp } = coords(W, H, range, 24);
+  const ok = fs >= 2 * B;
+
+  if (ok) {
+    drawTri(ctx, toX, toY, yA, 0, '#2ea04333', '#2ea043', 2.5);
+    ctx.fillStyle = '#56d364';
+    ctx.font = 'bold 13px Malgun Gothic';
+    ctx.textAlign = 'center';
+    ctx.fillText('✓  X(f) 완벽 복원 — 원본과 동일', W/2, toY(1) - 7);
+  } else {
+    // 픽셀별 왜곡 스펙트럼
+    const maxK = Math.ceil(2 * B / Math.max(fs, 1)) + 1;
+    const steps = W * 2;
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i <= steps; i++) {
+      const f = -range + 2 * range * i / steps;
+      if (Math.abs(f) > B) { started = false; continue; }
+      let sum = 0;
+      for (let k = -maxK; k <= maxK; k++) sum += tri(f, k * fs);
+      const x = toX(f);
+      const y = Math.max(5, yA - sum * amp);
+      if (!started) { ctx.moveTo(x, yA); ctx.lineTo(x, y); started = true; }
+      else ctx.lineTo(x, y);
+    }
+    ctx.lineTo(toX(B), yA);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255,100,100,.28)'; ctx.fill();
+    ctx.strokeStyle = '#f85149'; ctx.lineWidth = 2; ctx.stroke();
+
+    // 원본 윤곽 (점선으로 비교)
+    ctx.strokeStyle = '#4a9eff55';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
+    const x0=toX(-B), xM=toX(0), x1=toX(B);
+    ctx.beginPath(); ctx.moveTo(x0,yA); ctx.lineTo(xM,toY(1)); ctx.lineTo(x1,yA); ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#ff7b72';
+    ctx.font = 'bold 13px Malgun Gothic';
+    ctx.textAlign = 'center';
+    ctx.fillText('✗  왜곡된 복원 (에일리어싱)', W/2, 18);
+
+    // 원본 점선 범례
+    ctx.fillStyle = '#4a9eff77';
+    ctx.font = '10px Malgun Gothic';
+    ctx.fillText('-- 원본 X(f) (참고)', W/2, 30);
+  }
+
+  drawAxis(ctx, W, yA);
+  drawMarkers(ctx, [[-B,'-B'],[0,'0'],[B,'B']], toX, yA);
+}
+
+// ─── 업데이트 ─────────────────────────────────────────────
+function update() {
+  const fs    = parseInt(document.getElementById('fs-slider').value);
+  const ratio = (fs / B).toFixed(1);
+  const ok    = fs >= 2 * B;
+
+  document.getElementById('fs-val').textContent = ratio;
+
+  const sb = document.getElementById('status-box');
+  const ib = document.getElementById('info-box');
+
+  if (ok) {
+    sb.textContent = `✓  나이퀴스트 조건 만족  —  fs = ${ratio}B  ≥  2B`;
+    sb.className = 'status ok';
+    ib.className = 'info ok';
+    ib.innerHTML = `
+      <strong style="color:#56d364">복원 성공</strong>
+      &nbsp;|&nbsp; fs = ${ratio}B &nbsp;≥&nbsp; 2B<br>
+      복사본 간격 <strong>fs = ${ratio}B</strong>이고 각 복사본의 너비는 <strong>2B</strong>이므로
+      복사본들이 서로 겹치지 않습니다.<br>
+      → LPF로 k=0 성분(원본)만 깔끔하게 잘라낼 수 있어 <strong>x(t)를 완벽하게 복원</strong>합니다.
+    `;
+  } else {
+    const ov = (2 - fs/B).toFixed(1);
+    sb.textContent = `✗  언더샘플링  —  fs = ${ratio}B  <  2B  →  에일리어싱 발생`;
+    sb.className = 'status bad';
+    ib.className = 'info bad';
+    ib.innerHTML = `
+      <strong style="color:#ff7b72">복원 실패 — 에일리어싱 (Spectral Aliasing)</strong>
+      &nbsp;|&nbsp; fs = ${ratio}B &nbsp;&lt;&nbsp; 2B<br>
+      복사본 간격 <strong>fs = ${ratio}B</strong>인데 각 복사본의 너비는 <strong>2B</strong>입니다.<br>
+      → 인접 복사본(k=±1)이 원본 영역과 <strong>${ov}B</strong>만큼 겹쳐서
+      LPF를 씌워도 원본과 복사본을 분리할 수 없습니다.
+      복원된 스펙트럼(빨간색)은 원본(파란 점선)과 다릅니다.
+    `;
+  }
+
+  drawSampled(fs);
+  drawRecovered(fs);
+}
+
+// ─── 초기화 ───────────────────────────────────────────────
+window.addEventListener('load', () => {
+  setTimeout(() => { drawOriginal(); update(); }, 0);
+});
+window.addEventListener('resize', () => { drawOriginal(); update(); });
+document.getElementById('fs-slider').addEventListener('input', update);
+</script>
+</body>
+</html>

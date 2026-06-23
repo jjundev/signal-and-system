@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2차 시스템 Damping Explorer — Interactive (13주차 1교시)</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --panel-border: #e2e4e8;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --accent: #0066cc;
+    --grid: #d8d8d8;
+    --axis: #333;
+    --pole: #cc3344;
+    --conj: rgba(170, 170, 170, 0.5);
+    --lhp: rgba(0, 153, 102, 0.10);
+    --rhp: rgba(204, 51, 68, 0.10);
+    --jomega: #ff8800;
+    --resp: #0066cc;
+    --target: #888;
+    --ok: #009966;
+    --bad: #cc3344;
+    --warn: #cc8800;
+    --case-under: #9c5cff;
+    --case-crit: #009966;
+    --case-over: #cc8800;
+    --case-un: #ff8800;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --panel-border: #2a2d35;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --accent: #4cc2ff;
+      --grid: #2c3038;
+      --axis: #c0c0c0;
+      --pole: #ff6b7a;
+      --conj: rgba(140, 140, 140, 0.5);
+      --lhp: rgba(43, 217, 154, 0.10);
+      --rhp: rgba(255, 107, 122, 0.10);
+      --jomega: #ffb14e;
+      --resp: #4cc2ff;
+      --target: #6a6f7a;
+      --ok: #2bd99a;
+      --bad: #ff6b7a;
+      --warn: #ffb14e;
+      --case-under: #c89bff;
+      --case-crit: #2bd99a;
+      --case-over: #ffb14e;
+      --case-un: #ffb14e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  h1 { font-size: 22px; margin: 0 0 6px 0; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .sub code { background: var(--panel); padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+  .controls {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 28px;
+  }
+  @media (max-width: 720px) {
+    .controls { grid-template-columns: 1fr; }
+  }
+  .ctrl label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .ctrl label span.val { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ctrl input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .panel h2 {
+    font-size: 14px;
+    margin: 0 0 12px 0;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  .axis-line { stroke: var(--axis); stroke-width: 1.5; }
+  .grid-line { stroke: var(--grid); stroke-width: 0.8; }
+  .axis-label { fill: var(--muted); font-size: 11px; font-family: inherit; }
+  .axis-num { fill: var(--muted); font-size: 10px; font-family: inherit; }
+  .pole-mark { stroke: var(--pole); stroke-width: 2.5; fill: none; }
+  .conj-arc { stroke: var(--conj); stroke-width: 1; fill: none; stroke-dasharray: 3,3; }
+  .resp-line { stroke: var(--resp); stroke-width: 2; fill: none; }
+  .target-line { stroke: var(--target); stroke-width: 1; stroke-dasharray: 4,4; fill: none; }
+  .info-card {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--bg);
+    border: 1px solid var(--panel-border);
+    font-size: 13px;
+  }
+  .info-card .row { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .info-card .row span:first-child { color: var(--muted); }
+  .info-card .row span:last-child { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .case-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 8px;
+  }
+  .case-under { background: var(--case-under); }
+  .case-crit  { background: var(--case-crit); }
+  .case-over  { background: var(--case-over); }
+  .case-un    { background: var(--case-un); }
+  .formula {
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 12px;
+    background: var(--bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-top: 6px;
+    color: var(--text);
+    white-space: pre;
+    overflow-x: auto;
+  }
+  .legend {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 8px;
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend .sw {
+    width: 14px; height: 2px; display: inline-block;
+  }
+  .legend .swp { width: 10px; height: 10px; border-radius: 50%; background: var(--pole); display: inline-block; }
+</style>
+</head>
+<body>
+  <h1>2차 시스템 Damping Explorer</h1>
+  <div class="sub">
+    출처: <code>13주차_1교시_정리노트.md</code> §4 (2nd-Order System / 특성방정식 4 케이스)
+    · 특성방정식: <code>s² + 2ξω_n s + ω_n² = 0</code>
+    · Step input <code>x(t) = u(t)</code> 에 대한 zero-state response
+  </div>
+
+  <div class="controls">
+    <div class="ctrl">
+      <label>ξ (damping ratio) <span class="val" id="xi-val">0.20</span></label>
+      <input type="range" id="xi" min="0" max="2" step="0.01" value="0.2">
+    </div>
+    <div class="ctrl">
+      <label>ω<sub>n</sub> (natural frequency, rad/s) <span class="val" id="wn-val">5.00</span></label>
+      <input type="range" id="wn" min="0.5" max="10" step="0.1" value="5">
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>s-Plane — Characteristic Roots</h2>
+      <svg id="splane" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="legend">
+        <span><span class="swp"></span> 특성방정식의 근</span>
+        <span><span class="sw" style="background:var(--jomega)"></span> jω 축</span>
+        <span style="color:var(--ok)">LHP (감쇠)</span>
+        <span style="color:var(--bad)">RHP (발산)</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Step Response (Zero-State, DC gain = 1)</h2>
+      <svg id="resp" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="info-card">
+        <div id="case-label"></div>
+        <div class="row"><span>ξ</span><span id="xi-show">0.20</span></div>
+        <div class="row"><span>ω<sub>n</sub></span><span id="wn-show">5.00</span></div>
+        <div class="row"><span>근 s<sub>1,2</sub></span><span id="roots-show">-1 ± j 4.90</span></div>
+        <div class="row"><span>damped freq ω<sub>d</sub></span><span id="wd-show">4.90</span></div>
+        <div class="row"><span>settling (2%) ≈</span><span id="ts-show">4.00 s</span></div>
+        <div class="formula" id="time-formula"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const xiInput = document.getElementById('xi');
+    const wnInput = document.getElementById('wn');
+    const xiVal = document.getElementById('xi-val');
+    const wnVal = document.getElementById('wn-val');
+    const xiShow = document.getElementById('xi-show');
+    const wnShow = document.getElementById('wn-show');
+    const rootsShow = document.getElementById('roots-show');
+    const wdShow = document.getElementById('wd-show');
+    const tsShow = document.getElementById('ts-show');
+    const caseLabel = document.getElementById('case-label');
+    const timeFormula = document.getElementById('time-formula');
+    const splane = document.getElementById('splane');
+    const respSvg = document.getElementById('resp');
+
+    // s-plane viewport: σ ∈ [-12, 4], jω ∈ [-12, 12]
+    const SP_W = 400, SP_H = 400, SP_PAD = 30;
+    const SIGMA_MIN = -12, SIGMA_MAX = 4;
+    const OMEGA_MIN = -12, OMEGA_MAX = 12;
+    const sxToPx = (s) => SP_PAD + ((s - SIGMA_MIN) / (SIGMA_MAX - SIGMA_MIN)) * (SP_W - 2 * SP_PAD);
+    const oyToPx = (o) => SP_H - SP_PAD - ((o - OMEGA_MIN) / (OMEGA_MAX - OMEGA_MIN)) * (SP_H - 2 * SP_PAD);
+
+    function drawSPlane(roots) {
+      let svg = '';
+      // LHP / RHP shading
+      const xZero = sxToPx(0);
+      svg += `<rect x="${SP_PAD}" y="${SP_PAD}" width="${xZero - SP_PAD}" height="${SP_H - 2 * SP_PAD}" fill="var(--lhp)" />`;
+      svg += `<rect x="${xZero}" y="${SP_PAD}" width="${SP_W - SP_PAD - xZero}" height="${SP_H - 2 * SP_PAD}" fill="var(--rhp)" />`;
+
+      // Grid
+      for (let s = -10; s <= 0; s += 2) {
+        const x = sxToPx(s);
+        svg += `<line x1="${x}" y1="${SP_PAD}" x2="${x}" y2="${SP_H - SP_PAD}" class="grid-line" />`;
+      }
+      for (let o = -10; o <= 10; o += 2) {
+        if (o === 0) continue;
+        const y = oyToPx(o);
+        svg += `<line x1="${SP_PAD}" y1="${y}" x2="${SP_W - SP_PAD}" y2="${y}" class="grid-line" />`;
+      }
+      // Axes
+      svg += `<line x1="${SP_PAD}" y1="${oyToPx(0)}" x2="${SP_W - SP_PAD}" y2="${oyToPx(0)}" class="axis-line" />`;
+      svg += `<line x1="${xZero}" y1="${SP_PAD}" x2="${xZero}" y2="${SP_H - SP_PAD}" stroke="var(--jomega)" stroke-width="1.8" />`;
+      // axis labels
+      svg += `<text x="${SP_W - SP_PAD + 4}" y="${oyToPx(0) + 4}" class="axis-label">σ</text>`;
+      svg += `<text x="${xZero + 6}" y="${SP_PAD - 4}" class="axis-label" fill="var(--jomega)">jω</text>`;
+      // tick numbers
+      for (let s = -10; s <= 0; s += 2) {
+        const x = sxToPx(s);
+        svg += `<text x="${x}" y="${oyToPx(0) + 14}" class="axis-num" text-anchor="middle">${s}</text>`;
+      }
+      for (let o = -10; o <= 10; o += 2) {
+        if (o === 0) continue;
+        const y = oyToPx(o);
+        svg += `<text x="${xZero - 6}" y="${y + 3}" class="axis-num" text-anchor="end">${o}</text>`;
+      }
+
+      // Conjugate connection (dashed) for complex roots
+      if (roots.length === 2 && roots[0].im !== 0) {
+        const x1 = sxToPx(roots[0].re), y1 = oyToPx(roots[0].im);
+        const x2 = sxToPx(roots[1].re), y2 = oyToPx(roots[1].im);
+        svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="conj-arc" />`;
+      }
+
+      // Roots — X marks
+      for (const r of roots) {
+        const x = sxToPx(r.re), y = oyToPx(r.im);
+        svg += `<line x1="${x - 7}" y1="${y - 7}" x2="${x + 7}" y2="${y + 7}" class="pole-mark" />`;
+        svg += `<line x1="${x - 7}" y1="${y + 7}" x2="${x + 7}" y2="${y - 7}" class="pole-mark" />`;
+      }
+
+      splane.innerHTML = svg;
+    }
+
+    // Time response viewport
+    const RP_W = 400, RP_H = 300, RP_PAD_L = 36, RP_PAD = 24;
+    function drawResp(samples, tMax) {
+      const yMin = -0.5, yMax = 2.5;
+      const tToPx = (t) => RP_PAD_L + (t / tMax) * (RP_W - RP_PAD_L - RP_PAD);
+      const yToPx = (y) => RP_H - RP_PAD - ((y - yMin) / (yMax - yMin)) * (RP_H - 2 * RP_PAD);
+
+      let svg = '';
+      // grid + axes
+      for (let y = 0; y <= 2; y += 0.5) {
+        const py = yToPx(y);
+        svg += `<line x1="${RP_PAD_L}" y1="${py}" x2="${RP_W - RP_PAD}" y2="${py}" class="grid-line" />`;
+        svg += `<text x="${RP_PAD_L - 4}" y="${py + 3}" class="axis-num" text-anchor="end">${y.toFixed(1)}</text>`;
+      }
+      // target line at y=1
+      svg += `<line x1="${RP_PAD_L}" y1="${yToPx(1)}" x2="${RP_W - RP_PAD}" y2="${yToPx(1)}" class="target-line" />`;
+      // t-axis
+      const yZero = yToPx(0);
+      svg += `<line x1="${RP_PAD_L}" y1="${yZero}" x2="${RP_W - RP_PAD}" y2="${yZero}" class="axis-line" />`;
+      svg += `<line x1="${RP_PAD_L}" y1="${RP_PAD}" x2="${RP_PAD_L}" y2="${RP_H - RP_PAD}" class="axis-line" />`;
+      // t labels
+      const nTicks = 5;
+      for (let i = 0; i <= nTicks; i++) {
+        const tv = (tMax * i) / nTicks;
+        const px = tToPx(tv);
+        svg += `<line x1="${px}" y1="${yZero - 3}" x2="${px}" y2="${yZero + 3}" class="axis-line" />`;
+        svg += `<text x="${px}" y="${yZero + 14}" class="axis-num" text-anchor="middle">${tv.toFixed(1)}</text>`;
+      }
+      svg += `<text x="${RP_W - RP_PAD}" y="${yZero + 22}" class="axis-label" text-anchor="end">t (sec)</text>`;
+      svg += `<text x="${RP_PAD_L - 24}" y="${RP_PAD + 4}" class="axis-label">y(t)</text>`;
+
+      // response polyline
+      let d = '';
+      for (let i = 0; i < samples.length; i++) {
+        const [t, y] = samples[i];
+        const yClipped = Math.max(yMin, Math.min(yMax, y));
+        const px = tToPx(t);
+        const py = yToPx(yClipped);
+        d += (i === 0 ? 'M' : 'L') + px.toFixed(1) + ',' + py.toFixed(1) + ' ';
+      }
+      svg += `<path d="${d}" class="resp-line" />`;
+
+      respSvg.innerHTML = svg;
+    }
+
+    // Simulate y'' + 2ξω_n y' + ω_n² y = ω_n² · u(t), y(0)=0, y'(0)=0
+    // RK4 integration
+    function simulate(xi, wn, tMax, dt) {
+      const samples = [];
+      let y = 0, v = 0;
+      const f = (y, v) => -2 * xi * wn * v - wn * wn * y + wn * wn;  // y'' = -2ξωy' - ω²y + ω²
+      let t = 0;
+      samples.push([t, y]);
+      while (t < tMax) {
+        const k1y = v;
+        const k1v = f(y, v);
+        const k2y = v + 0.5 * dt * k1v;
+        const k2v = f(y + 0.5 * dt * k1y, v + 0.5 * dt * k1v);
+        const k3y = v + 0.5 * dt * k2v;
+        const k3v = f(y + 0.5 * dt * k2y, v + 0.5 * dt * k2v);
+        const k4y = v + dt * k3v;
+        const k4v = f(y + dt * k3y, v + dt * k3v);
+        y += (dt / 6) * (k1y + 2 * k2y + 2 * k3y + k4y);
+        v += (dt / 6) * (k1v + 2 * k2v + 2 * k3v + k4v);
+        t += dt;
+        samples.push([t, y]);
+      }
+      return samples;
+    }
+
+    function classify(xi) {
+      const eps = 1e-3;
+      if (Math.abs(xi) < eps) return { kind: 'undamped', label: 'ξ = 0 — Undamped (j축 폴, 영구 진동)', css: 'case-un' };
+      if (xi < 1 - eps)        return { kind: 'under',    label: '0 < ξ < 1 — Underdamped (복소 공역, 감쇠 진동)', css: 'case-under' };
+      if (xi <= 1 + eps)       return { kind: 'crit',     label: 'ξ = 1 — Critically damped (실수 중근)', css: 'case-crit' };
+      return                          { kind: 'over',     label: 'ξ > 1 — Overdamped (두 실수 폴)', css: 'case-over' };
+    }
+
+    function getRoots(xi, wn) {
+      if (Math.abs(xi) < 1e-3) {
+        return [{ re: 0, im: wn }, { re: 0, im: -wn }];
+      }
+      if (xi < 1) {
+        const re = -xi * wn;
+        const im = wn * Math.sqrt(1 - xi * xi);
+        return [{ re, im }, { re, im: -im }];
+      }
+      if (Math.abs(xi - 1) < 1e-3) {
+        return [{ re: -wn, im: 0 }, { re: -wn + 0.001, im: 0 }]; // visually offset for repeated
+      }
+      const d = wn * Math.sqrt(xi * xi - 1);
+      return [{ re: -xi * wn + d, im: 0 }, { re: -xi * wn - d, im: 0 }];
+    }
+
+    function update() {
+      const xi = parseFloat(xiInput.value);
+      const wn = parseFloat(wnInput.value);
+      xiVal.textContent = xi.toFixed(2);
+      wnVal.textContent = wn.toFixed(2);
+      xiShow.textContent = xi.toFixed(2);
+      wnShow.textContent = wn.toFixed(2);
+
+      const roots = getRoots(xi, wn);
+      drawSPlane(roots);
+
+      const c = classify(xi);
+      caseLabel.innerHTML = `<span class="case-badge ${c.css}">${c.label}</span>`;
+
+      // Roots display
+      if (roots[0].im !== 0 || (xi < 1e-3)) {
+        rootsShow.textContent = `${roots[0].re.toFixed(2)} ± j ${Math.abs(roots[0].im).toFixed(2)}`;
+      } else if (Math.abs(xi - 1) < 1e-3) {
+        rootsShow.textContent = `${(-wn).toFixed(2)} (중근)`;
+      } else {
+        rootsShow.textContent = `${roots[0].re.toFixed(2)}, ${roots[1].re.toFixed(2)}`;
+      }
+
+      // damped frequency
+      const wd = wn * Math.sqrt(Math.max(0, 1 - xi * xi));
+      wdShow.textContent = wd.toFixed(2);
+
+      // settling time (rough, 4/(ξω_n) for ξ>0)
+      if (xi > 1e-3) {
+        const ts = 4 / (xi * wn);
+        tsShow.textContent = ts.toFixed(2) + ' s';
+      } else {
+        tsShow.textContent = '∞ (undamped)';
+      }
+
+      // Simulation horizon
+      let tMax;
+      if (xi < 1e-3) tMax = (2 * Math.PI / wn) * 4;
+      else           tMax = Math.min(20, Math.max(3, 6 / (xi * wn)));
+      const dt = tMax / 600;
+      const samples = simulate(xi, wn, tMax, dt);
+      drawResp(samples, tMax);
+
+      // Formula
+      let f = '';
+      if (c.kind === 'undamped') {
+        f = `H(s) = ω_n² / (s² + ω_n²)\ny(t) = 1 - cos(ω_n · t)`;
+      } else if (c.kind === 'under') {
+        f = `H(s) = ω_n² / (s² + 2ξω_n s + ω_n²)\ny(t) = 1 - (e^(-ξω_n t) / √(1-ξ²))\n         × sin(ω_d · t + arccos(ξ))\nω_d = ω_n √(1-ξ²) = ${wd.toFixed(2)}`;
+      } else if (c.kind === 'crit') {
+        f = `H(s) = ω_n² / (s + ω_n)²\ny(t) = 1 - (1 + ω_n t) e^(-ω_n t)`;
+      } else {
+        f = `H(s) = ω_n² / [(s - s₁)(s - s₂)]\ns₁,₂ = -ξω_n ± ω_n √(ξ²-1)\ny(t) = 1 - exp decays (서로 다른 두 시정수)`;
+      }
+      timeFormula.textContent = f;
+    }
+
+    xiInput.addEventListener('input', update);
+    wnInput.addEventListener('input', update);
+    update();
+  </script>
+</body>
+</html>

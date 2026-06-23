@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사각 펄스 ↔ Sinc — 시간/주파수 폭 역수 관계</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --border: #e2e2e2;
+    --accent: #0066cc;
+    --rect: #cf3a3a;
+    --sinc: #2a6fdb;
+    --width: #ff8800;
+    --zero: #4caf50;
+    --axis: #888;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --border: #2a2e36;
+      --accent: #4cc2ff;
+      --rect: #ff6b6b;
+      --sinc: #6fb1ff;
+      --width: #ffb547;
+      --zero: #69d97a;
+      --axis: #6a7180;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { padding: 24px; max-width: 1280px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 700; }
+  .sub { color: var(--muted); margin-bottom: 18px; font-size: 13px; }
+  .sub code { background: var(--panel); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); }
+  .layout { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px;
+  }
+  .panel h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+  svg { display: block; width: 100%; height: auto; }
+  .control-row {
+    display: flex; align-items: center; gap: 10px;
+    margin: 10px 0; font-size: 13px;
+  }
+  .control-row label { flex: 0 0 110px; color: var(--muted); }
+  .control-row input[type=range] { flex: 1; }
+  .control-row .val {
+    flex: 0 0 80px; text-align: right;
+    font-variant-numeric: tabular-nums; font-weight: 600;
+  }
+  .formula {
+    font-family: "Consolas", "Menlo", monospace;
+    background: var(--bg); padding: 8px 10px;
+    border-radius: 6px; border: 1px solid var(--border);
+    font-size: 12.5px; margin: 8px 0; line-height: 1.5;
+  }
+  .status-card {
+    margin-top: 12px; padding: 12px;
+    border-radius: 8px; border: 1px solid var(--border);
+    font-size: 13px; line-height: 1.6;
+  }
+  .status-card .row {
+    display: flex; justify-content: space-between;
+    align-items: baseline; margin: 2px 0;
+  }
+  .status-card .row .label { color: var(--muted); }
+  .status-card .row .num {
+    font-variant-numeric: tabular-nums; font-weight: 700;
+  }
+  .status-card .row .num.t { color: var(--rect); }
+  .status-card .row .num.f { color: var(--sinc); }
+  .status-card .row .num.w { color: var(--width); }
+  .preset {
+    display: inline-block; padding: 4px 10px;
+    margin: 2px; border-radius: 5px;
+    background: var(--bg); border: 1px solid var(--border);
+    cursor: pointer; font-size: 12px;
+  }
+  .preset:hover { background: var(--accent); color: white; border-color: var(--accent); }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .axis-label { font-size: 11px; fill: var(--muted); }
+  text { fill: var(--text); font-family: inherit; }
+</style>
+</head>
+<body>
+  <h1>사각 펄스 ↔ Sinc — 시간/주파수 폭 역수 관계</h1>
+  <div class="sub">
+    출처: <code>8주차_2교시_정리노트.md</code> §2 · 슬라이드 p.24~28 · Π(t/T) ↔ T·sinc(fT)
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="panel" style="margin-bottom: 12px;">
+        <h2>① 시간 영역 — x(t) = Π(t/T), 폭 T</h2>
+        <svg id="timeSvg" viewBox="0 0 720 180" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <div class="panel">
+        <h2>② 주파수 영역 — X(f) = T·sinc(fT), 첫 zero @ f = ±1/T</h2>
+        <svg id="freqSvg" viewBox="0 0 720 220" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>제어 &amp; 상태</h2>
+
+      <div class="control-row">
+        <label>펄스폭 T</label>
+        <input id="T" type="range" min="0.3" max="3" step="0.05" value="1">
+        <span class="val" id="Tval"></span>
+      </div>
+
+      <div style="margin: 8px 0;">
+        <strong style="font-size: 12px; color: var(--muted);">슬라이드 프리셋:</strong><br>
+        <span class="preset" data-t="0.5">T = 0.5</span>
+        <span class="preset" data-t="1">T = 1</span>
+        <span class="preset" data-t="2">T = 2</span>
+        <span class="preset" data-t="3">T = 3</span>
+      </div>
+
+      <div class="status-card" id="status"></div>
+
+      <div class="formula">
+        x(t) = Π(t/T) = 1 for |t| ≤ T/2<br>
+        X(f) = ∫ x(t)e^(−j2πft)dt = T·sinc(fT)<br><br>
+        <strong>★ 역수 관계</strong><br>
+        시간 폭 = T (피크)<br>
+        주파수 첫 zero = 1/T<br>
+        시간 폭 × 첫 zero 위치 = 1 (불변)
+      </div>
+
+      <div style="margin-top: 12px; font-size: 12.5px; color: var(--muted); line-height: 1.6;">
+        <strong>관찰 포인트</strong><br>
+        ① T가 작아지면 펄스가 좁아지지만 sinc의 메인 lobe는 넓어짐.<br>
+        ② 정수 위치 (1/T, 2/T, …)에서 sinc는 항상 0.<br>
+        ③ sinc 피크 값 = T (펄스 면적).<br>
+        ④ T → 0이면 임펄스에 가까워지고 sinc는 평탄에 가까워짐 (특수 쌍).
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function() {
+    const tSvg = document.getElementById('timeSvg');
+    const fSvg = document.getElementById('freqSvg');
+    const Tel = document.getElementById('T');
+    const Tval = document.getElementById('Tval');
+    const status = document.getElementById('status');
+
+    const W = 720;
+    const padL = 50, padR = 20, padT = 20, padB = 35;
+
+    // Time
+    const tH = 180;
+    const tPlotH = tH - padT - padB;
+    const tMin = -3, tMax = 3;
+    const tYMax = 1.3;
+    function tToX(t) { return padL + (t - tMin) / (tMax - tMin) * (W - padL - padR); }
+    function tYToY(y) { return padT + tPlotH - y / tYMax * tPlotH * 0.85; }
+
+    // Freq
+    const fH = 220;
+    const fPlotH = fH - padT - padB;
+    const fMin = -5, fMax = 5;
+    function fToX(f) { return padL + (f - fMin) / (fMax - fMin) * (W - padL - padR); }
+    // y0 at middle for sinc (which goes negative)
+    function fYToY(y, fYMax) {
+      const y0 = padT + fPlotH * 0.55;  // origin slightly above center
+      return y0 - y / fYMax * fPlotH * 0.42;
+    }
+
+    function sinc(x) {
+      if (Math.abs(x) < 1e-9) return 1;
+      const a = Math.PI * x;
+      return Math.sin(a) / a;
+    }
+
+    function setupTimeAxis(svg) {
+      const y0 = tYToY(0);
+      const ax = document.createElementNS('http://www.w3.org/2000/svg','line');
+      ax.setAttribute('x1', padL); ax.setAttribute('x2', W - padR);
+      ax.setAttribute('y1', y0); ax.setAttribute('y2', y0);
+      ax.setAttribute('class', 'axis-line');
+      svg.appendChild(ax);
+      for (let t = -3; t <= 3; t += 1) {
+        const xv = tToX(t);
+        const tk = document.createElementNS('http://www.w3.org/2000/svg','line');
+        tk.setAttribute('x1', xv); tk.setAttribute('x2', xv);
+        tk.setAttribute('y1', y0 - 3); tk.setAttribute('y2', y0 + 3);
+        tk.setAttribute('class', 'axis-line');
+        svg.appendChild(tk);
+        if (t !== 0) {
+          const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+          lbl.setAttribute('x', xv); lbl.setAttribute('y', y0 + 14);
+          lbl.setAttribute('class', 'axis-label');
+          lbl.setAttribute('text-anchor', 'middle');
+          lbl.textContent = t;
+          svg.appendChild(lbl);
+        }
+      }
+      const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+      lbl.setAttribute('x', W - padR); lbl.setAttribute('y', y0 + 26);
+      lbl.setAttribute('class', 'axis-label');
+      lbl.setAttribute('text-anchor', 'end');
+      lbl.textContent = 't';
+      svg.appendChild(lbl);
+    }
+
+    function setupFreqAxis(svg, fYMax) {
+      const y0 = fYToY(0, fYMax);
+      const ax = document.createElementNS('http://www.w3.org/2000/svg','line');
+      ax.setAttribute('x1', padL); ax.setAttribute('x2', W - padR);
+      ax.setAttribute('y1', y0); ax.setAttribute('y2', y0);
+      ax.setAttribute('class', 'axis-line');
+      svg.appendChild(ax);
+      for (let f = -5; f <= 5; f += 1) {
+        const xv = fToX(f);
+        const tk = document.createElementNS('http://www.w3.org/2000/svg','line');
+        tk.setAttribute('x1', xv); tk.setAttribute('x2', xv);
+        tk.setAttribute('y1', y0 - 3); tk.setAttribute('y2', y0 + 3);
+        tk.setAttribute('class', 'axis-line');
+        svg.appendChild(tk);
+        if (f !== 0) {
+          const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+          lbl.setAttribute('x', xv); lbl.setAttribute('y', y0 + 14);
+          lbl.setAttribute('class', 'axis-label');
+          lbl.setAttribute('text-anchor', 'middle');
+          lbl.textContent = f;
+          svg.appendChild(lbl);
+        }
+      }
+      const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+      lbl.setAttribute('x', W - padR); lbl.setAttribute('y', y0 + 26);
+      lbl.setAttribute('class', 'axis-label');
+      lbl.setAttribute('text-anchor', 'end');
+      lbl.textContent = 'f';
+      svg.appendChild(lbl);
+    }
+
+    function render() {
+      const T = parseFloat(Tel.value);
+      Tval.textContent = T.toFixed(2);
+
+      // ===== TIME =====
+      while (tSvg.firstChild) tSvg.removeChild(tSvg.firstChild);
+      setupTimeAxis(tSvg);
+      // Rect pulse: |t| <= T/2 → 1
+      const x1 = tToX(-T/2), x2 = tToX(T/2);
+      const y0 = tYToY(0), y1 = tYToY(1);
+      const rect = document.createElementNS('http://www.w3.org/2000/svg','path');
+      rect.setAttribute('d', `M ${tToX(tMin)} ${y0} L ${x1} ${y0} L ${x1} ${y1} L ${x2} ${y1} L ${x2} ${y0} L ${tToX(tMax)} ${y0}`);
+      rect.setAttribute('fill', 'none');
+      rect.setAttribute('stroke', 'var(--rect)');
+      rect.setAttribute('stroke-width', '2.5');
+      tSvg.appendChild(rect);
+      // Width marker
+      const yArr = tYToY(1.15);
+      const arrow = document.createElementNS('http://www.w3.org/2000/svg','line');
+      arrow.setAttribute('x1', x1); arrow.setAttribute('x2', x2);
+      arrow.setAttribute('y1', yArr); arrow.setAttribute('y2', yArr);
+      arrow.setAttribute('stroke', 'var(--width)');
+      arrow.setAttribute('stroke-width', '1.5');
+      tSvg.appendChild(arrow);
+      const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+      txt.setAttribute('x', (x1+x2)/2); txt.setAttribute('y', yArr - 4);
+      txt.setAttribute('class', 'axis-label');
+      txt.setAttribute('fill', 'var(--width)');
+      txt.setAttribute('text-anchor', 'middle');
+      txt.textContent = `폭 T = ${T.toFixed(2)}`;
+      tSvg.appendChild(txt);
+
+      // ===== FREQ =====
+      while (fSvg.firstChild) fSvg.removeChild(fSvg.firstChild);
+      const fYMax = Math.max(T, 1) * 1.15;
+      setupFreqAxis(fSvg, fYMax);
+      // Sinc curve
+      const N = 800;
+      const pts = [];
+      for (let i = 0; i < N; i++) {
+        const f = fMin + (fMax - fMin) * i / (N - 1);
+        const v = T * sinc(f * T);
+        pts.push(fToX(f) + ',' + fYToY(v, fYMax));
+      }
+      const sincPath = document.createElementNS('http://www.w3.org/2000/svg','polyline');
+      sincPath.setAttribute('points', pts.join(' '));
+      sincPath.setAttribute('fill', 'none');
+      sincPath.setAttribute('stroke', 'var(--sinc)');
+      sincPath.setAttribute('stroke-width', '2.2');
+      fSvg.appendChild(sincPath);
+      // Zero crossings markers at ±1/T, ±2/T, ±3/T
+      for (let n = 1; n <= 5; n++) {
+        const fz = n / T;
+        if (fz > fMax) break;
+        [fz, -fz].forEach(fv => {
+          const cx = fToX(fv);
+          const cy = fYToY(0, fYMax);
+          const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+          c.setAttribute('cx', cx); c.setAttribute('cy', cy);
+          c.setAttribute('r', '3');
+          c.setAttribute('fill', 'var(--zero)');
+          fSvg.appendChild(c);
+        });
+      }
+      // Mark first zero with label
+      const firstZeroPos = 1/T;
+      if (firstZeroPos <= fMax) {
+        const xa = fToX(0), xb = fToX(firstZeroPos);
+        const yArrF = fYToY(0, fYMax) + 18;
+        const arrowF = document.createElementNS('http://www.w3.org/2000/svg','line');
+        arrowF.setAttribute('x1', xa); arrowF.setAttribute('x2', xb);
+        arrowF.setAttribute('y1', yArrF); arrowF.setAttribute('y2', yArrF);
+        arrowF.setAttribute('stroke', 'var(--width)');
+        arrowF.setAttribute('stroke-width', '1.5');
+        fSvg.appendChild(arrowF);
+        const lblF = document.createElementNS('http://www.w3.org/2000/svg','text');
+        lblF.setAttribute('x', (xa+xb)/2); lblF.setAttribute('y', yArrF + 12);
+        lblF.setAttribute('class', 'axis-label');
+        lblF.setAttribute('fill', 'var(--width)');
+        lblF.setAttribute('text-anchor', 'middle');
+        lblF.textContent = `1/T = ${firstZeroPos.toFixed(3)}`;
+        fSvg.appendChild(lblF);
+      }
+      // Peak value label
+      const peakX = fToX(0), peakY = fYToY(T, fYMax);
+      const ptxt = document.createElementNS('http://www.w3.org/2000/svg','text');
+      ptxt.setAttribute('x', peakX + 5); ptxt.setAttribute('y', peakY - 4);
+      ptxt.setAttribute('class', 'axis-label');
+      ptxt.setAttribute('fill', 'var(--sinc)');
+      ptxt.setAttribute('font-weight', '700');
+      ptxt.textContent = `피크 = T = ${T.toFixed(2)}`;
+      fSvg.appendChild(ptxt);
+
+      // ===== STATUS =====
+      let h = '';
+      h += `<div class="row"><span class="label">펄스폭 T</span><span class="num t">${T.toFixed(3)}</span></div>`;
+      h += `<div class="row"><span class="label">sinc 피크 값</span><span class="num f">${T.toFixed(3)}</span></div>`;
+      h += `<div class="row"><span class="label">첫 zero 위치 ±1/T</span><span class="num w">${(1/T).toFixed(3)}</span></div>`;
+      h += `<div class="row"><span class="label">메인 lobe 폭 (2/T)</span><span class="num">${(2/T).toFixed(3)}</span></div>`;
+      h += `<div class="row" style="margin-top: 6px;"><span class="label">T × (1/T) 검증</span><span class="num">${(T * 1/T).toFixed(3)} (= 1)</span></div>`;
+      status.innerHTML = h;
+    }
+
+    Tel.addEventListener('input', render);
+    document.querySelectorAll('.preset').forEach(btn => {
+      btn.addEventListener('click', e => {
+        Tel.value = e.currentTarget.getAttribute('data-t');
+        render();
+      });
+    });
+    render();
+  })();
+  </script>
+</body>
+</html>

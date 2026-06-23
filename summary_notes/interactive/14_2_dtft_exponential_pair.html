@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DTFT 변환쌍 — 지수 시퀀스 aⁿu[n] — Interactive</title>
+<style>
+  :root {
+    --bg:#fafafa; --panel:#ffffff; --text:#1a1a1a; --muted:#6a6a6a;
+    --accent:#0066cc; --border:#e2e2e2; --axis:#888888;
+    --curve:#0066cc; --stem:#cc6600; --grid:#dddddd; --hi:#128a5b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#0f1115; --panel:#181b22; --text:#e6e6e6; --muted:#9aa0a6;
+      --accent:#4cc2ff; --border:#2a2f3a; --axis:#6b7280;
+      --curve:#4cc2ff; --stem:#ffa94d; --grid:#262b35; --hi:#5bd6a0;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px;background:var(--bg);color:var(--text);
+    font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo",sans-serif;line-height:1.55;}
+  h1{font-size:1.35rem;margin:0 0 4px;}
+  .sub{color:var(--muted);font-size:.86rem;margin-bottom:18px;}
+  .sub code{background:var(--border);padding:1px 6px;border-radius:4px;}
+  .layout{display:grid;grid-template-columns:1.35fr 1fr;gap:18px;align-items:start;}
+  @media (max-width:880px){.layout{grid-template-columns:1fr;}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px 18px;}
+  .panel h2{font-size:.95rem;margin:0 0 10px;}
+  svg{width:100%;height:auto;display:block;}
+  .ctl{margin:14px 0 4px;}
+  .ctl label{display:flex;justify-content:space-between;font-size:.85rem;margin-bottom:6px;}
+  .ctl .val{color:var(--accent);font-variant-numeric:tabular-nums;font-weight:600;}
+  input[type=range]{width:100%;accent-color:var(--accent);}
+  .card{font-size:.88rem;}
+  .card .row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--border);}
+  .card .row:last-child{border-bottom:none;}
+  .card .k{color:var(--muted);} .card .v{font-variant-numeric:tabular-nums;font-weight:600;}
+  .tag{margin-top:12px;padding:10px 12px;border-radius:8px;font-size:.88rem;font-weight:600;
+    background:color-mix(in srgb,var(--hi) 16%,transparent);color:var(--hi);}
+  .note{font-size:.8rem;color:var(--muted);margin-top:12px;}
+  .axisline{stroke:var(--axis);stroke-width:1.2;} .grid{stroke:var(--grid);stroke-width:1;}
+  .tick{stroke:var(--axis);stroke-width:1;} .ticktxt{fill:var(--muted);font-size:11px;}
+  .plabel{fill:var(--text);font-size:12px;font-weight:600;}
+  .curve{fill:none;stroke:var(--curve);stroke-width:2.2;}
+  .stem{stroke:var(--stem);stroke-width:2;} .stemdot{fill:var(--stem);}
+</style>
+</head>
+<body>
+  <h1>DTFT 변환쌍 — 지수 시퀀스 aⁿu[n]</h1>
+  <div class="sub">출처: <code>14주차_2교시_정리노트.md</code> §3.1 &nbsp;|&nbsp; 워크시트 W.1 &nbsp;|&nbsp; X(Ω) = 1 / (1 − a·e<sup>−jΩ</sup>)</div>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>시간 영역 x[n] = aⁿu[n] &nbsp;→&nbsp; |X(Ω)| (2π 주기)</h2>
+      <svg id="stemPlot" viewBox="0 0 560 130" role="img" aria-label="시간 영역 시퀀스"></svg>
+      <svg id="magPlot" viewBox="0 0 560 230" role="img" aria-label="DTFT 크기"></svg>
+      <div class="note">파랑 곡선 = |X(Ω)| = 1/√(1 − 2a·cosΩ + a²). Ω축은 −2π~2π (2π 주기 확인). 주황 = 시간 영역 샘플.</div>
+    </div>
+    <div class="panel">
+      <h2>제어 & 상태</h2>
+      <div class="ctl">
+        <label><span>밑 a (감쇠율)</span><span class="val" id="aval">0.70</span></label>
+        <input id="a" type="range" min="-0.95" max="0.95" step="0.01" value="0.7">
+      </div>
+      <div class="card" style="margin-top:8px">
+        <div class="row"><span class="k">수렴 조건</span><span class="v" id="conv">|a| &lt; 1 ✓</span></div>
+        <div class="row"><span class="k">|X(0)| = 1/(1−a)</span><span class="v" id="x0">3.33</span></div>
+        <div class="row"><span class="k">|X(π)| = 1/(1+a)</span><span class="v" id="xpi">0.59</span></div>
+        <div class="row"><span class="k">피크 위치</span><span class="v" id="peak">Ω = 0</span></div>
+        <div class="row"><span class="k">필터 성격</span><span class="v" id="filt">저역통과(LPF)형</span></div>
+      </div>
+      <div class="tag" id="tag">a &gt; 0 : DC(Ω=0) 강조 → 저역통과형. 시퀀스는 단조 감쇠.</div>
+      <div class="note">a를 음수로 내리면 피크가 Ω=π로 옮겨가며(고역통과형), 시간 영역 샘플이 부호를 번갈아 갖는다. |a|를 1에 가깝게 하면 피크가 날카로워진다(극이 단위원에 접근).</div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const NS="http://www.w3.org/2000/svg";
+  const a=document.getElementById('a');
+  const magPlot=document.getElementById('magPlot');
+  const stemPlot=document.getElementById('stemPlot');
+  const PI=Math.PI;
+  function el(t,at,tx){const e=document.createElementNS(NS,t);for(const k in at)e.setAttribute(k,at[k]);if(tx!=null)e.textContent=tx;return e;}
+  function mag(av,Om){return 1/Math.sqrt(1-2*av*Math.cos(Om)+av*av);}
+
+  const W=560, PADL=40, PADR=14;
+  const plotW=W-PADL-PADR;
+
+  function renderMag(av){
+    while(magPlot.firstChild)magPlot.removeChild(magPlot.firstChild);
+    const H=230, top=14, baseY=H-30, plotH=baseY-top;
+    const Omin=-2*PI, Omax=2*PI;
+    const xOf=Om=>PADL+(Om-Omin)/(Omax-Omin)*plotW;
+    const ymax=1/(1-Math.abs(av))*1.08;
+    const yOf=v=>baseY-(v/ymax)*plotH;
+    // grid horizontal
+    for(let g=0;g<=Math.ceil(ymax);g++){
+      magPlot.appendChild(el('line',{x1:PADL,y1:yOf(g),x2:W-PADR,y2:yOf(g),class:'grid'}));
+      magPlot.appendChild(el('text',{x:PADL-6,y:yOf(g)+3,class:'ticktxt','text-anchor':'end'},g));
+    }
+    // axis
+    magPlot.appendChild(el('line',{x1:PADL,y1:baseY,x2:W-PADR,y2:baseY,class:'axisline'}));
+    // pi ticks
+    for(let m=-2;m<=2;m++){const Om=m*PI;magPlot.appendChild(el('line',{x1:xOf(Om),y1:baseY-3,x2:xOf(Om),y2:baseY+3,class:'tick'}));
+      magPlot.appendChild(el('text',{x:xOf(Om),y:baseY+15,class:'ticktxt','text-anchor':'middle'}, m===0?'0':(m===1?'π':m===-1?'−π':(m>0?m+'π':'−'+(-m)+'π'))));}
+    magPlot.appendChild(el('text',{x:W-PADR,y:baseY+15,class:'ticktxt','text-anchor':'end'},'Ω'));
+    magPlot.appendChild(el('text',{x:PADL,y:top-1,class:'plabel'},'|X(Ω)|'));
+    // curve
+    let d='';
+    const Npts=480;
+    for(let i=0;i<=Npts;i++){const Om=Omin+(Omax-Omin)*i/Npts;const v=mag(av,Om);d+=(i===0?'M':'L')+xOf(Om).toFixed(1)+' '+yOf(v).toFixed(1)+' ';}
+    magPlot.appendChild(el('path',{d:d,class:'curve'}));
+  }
+
+  function renderStem(av){
+    while(stemPlot.firstChild)stemPlot.removeChild(stemPlot.firstChild);
+    const H=130, baseY=H-26, top=12;
+    const nmax=14;
+    const xOf=n=>PADL+ n/(nmax)*plotW;
+    const ymax=1.1, plotH=baseY-top;
+    const yOf=v=>baseY-(v/ymax)*plotH*0.5 - 0; // values can be negative
+    const zero=baseY-plotH*0.5;
+    stemPlot.appendChild(el('line',{x1:PADL,y1:zero,x2:W-PADR,y2:zero,class:'axisline'}));
+    stemPlot.appendChild(el('text',{x:PADL,y:top,class:'plabel'},'x[n] = aⁿ, n≥0'));
+    for(let n=0;n<=nmax;n++){
+      const v=Math.pow(av,n);
+      const x=xOf(n), y=zero-(v)/ymax*plotH*0.5;
+      stemPlot.appendChild(el('line',{x1:x,y1:zero,x2:x,y2:y,class:'stem'}));
+      stemPlot.appendChild(el('circle',{cx:x,cy:y,r:2.6,class:'stemdot'}));
+    }
+    stemPlot.appendChild(el('text',{x:W-PADR,y:zero+14,class:'ticktxt','text-anchor':'end'},'n'));
+  }
+
+  function render(){
+    const av=parseFloat(a.value);
+    renderMag(av); renderStem(av);
+    document.getElementById('aval').textContent=av.toFixed(2);
+    document.getElementById('conv').textContent='|a| < 1 ✓';
+    document.getElementById('x0').textContent=(1/(1-av)).toFixed(2);
+    document.getElementById('xpi').textContent=(1/(1+av)).toFixed(2);
+    const pos=av>=0;
+    document.getElementById('peak').textContent= pos?'Ω = 0':'Ω = π';
+    document.getElementById('filt').textContent= pos?'저역통과(LPF)형':'고역통과(HPF)형';
+    const tag=document.getElementById('tag');
+    if(pos){tag.textContent='a > 0 : DC(Ω=0) 강조 → 저역통과형. 시퀀스는 단조 감쇠.';}
+    else{tag.textContent='a < 0 : Ω=π 강조 → 고역통과형. 시퀀스는 부호 교대 감쇠.';}
+  }
+  a.addEventListener('input',render);
+  render();
+})();
+</script>
+</body>
+</html>

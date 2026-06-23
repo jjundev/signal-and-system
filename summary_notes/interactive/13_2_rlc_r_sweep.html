@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RLC 회로 — R 변화에 따른 4 케이스</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --border: #e0e0e0;
+    --accent: #0066cc;
+    --pole: #d22030;
+    --axis: #888;
+    --grid: #ececec;
+    --curve-h: #0066cc;
+    --curve-H: #c83fbf;
+    --case-marginal: #d8a000;
+    --case-under: #2680c8;
+    --case-critical: #8b5cf6;
+    --case-over: #2aa14f;
+    --shadow: rgba(0,0,0,0.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --border: #2a2f3a;
+      --accent: #4cc2ff;
+      --pole: #ff5566;
+      --axis: #7a7a7a;
+      --grid: #232830;
+      --curve-h: #4cc2ff;
+      --curve-H: #e07be0;
+      --case-marginal: #ffcc44;
+      --case-under: #62b8ff;
+      --case-critical: #b388ff;
+      --case-over: #5dd676;
+      --shadow: rgba(0,0,0,0.4);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.5;
+  }
+  h1 { margin: 0 0 4px 0; font-size: 22px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+  .sub code { background: var(--panel); padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    max-width: 1400px;
+  }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    box-shadow: 0 1px 3px var(--shadow);
+  }
+  .panel h2 { margin: 0 0 8px 0; font-size: 15px; font-weight: 600; color: var(--accent); }
+  .hint { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  svg { display: block; width: 100%; height: auto; }
+  .controls {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin: 10px 0;
+  }
+  .slider-row { display: flex; align-items: center; gap: 12px; }
+  .slider-row label { min-width: 70px; font-size: 13px; }
+  .slider-row input[type=range] { flex: 1; }
+  .slider-row .value {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    min-width: 60px;
+    text-align: right;
+    font-size: 13px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .case-card {
+    border-left: 4px solid var(--accent);
+    padding: 8px 12px;
+    background: var(--bg);
+    border-radius: 4px;
+    margin-top: 10px;
+    font-size: 13px;
+  }
+  .case-card.marginal { border-left-color: var(--case-marginal); }
+  .case-card.under { border-left-color: var(--case-under); }
+  .case-card.critical { border-left-color: var(--case-critical); }
+  .case-card.over { border-left-color: var(--case-over); }
+  .case-title { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  .case-title.marginal { color: var(--case-marginal); }
+  .case-title.under { color: var(--case-under); }
+  .case-title.critical { color: var(--case-critical); }
+  .case-title.over { color: var(--case-over); }
+  .case-formula {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size: 12px;
+    margin-top: 4px;
+    color: var(--muted);
+  }
+  .stack { display: flex; flex-direction: column; gap: 4px; }
+</style>
+</head>
+<body>
+<h1>RLC 회로 — R 변화에 따른 4 케이스</h1>
+<div class="sub">
+  출처: <code>13주차_2교시_정리노트.md</code> §9~10 · 슬라이드 15~28
+  &nbsp;|&nbsp; <code>L=1, C=1</code> 고정 (1/√LC = 1, 임계 R = 2L/√LC = 2). R 슬라이더로 4 케이스 경계를 가로질러 보세요.
+</div>
+
+<div class="layout">
+  <div class="panel">
+    <h2>① s-plane — Pole 위치</h2>
+    <div class="hint">×: pole (R 변화에 따라 이동). 점선: R 변화 궤적.</div>
+    <svg id="splane" viewBox="0 0 400 400"></svg>
+    <div class="controls">
+      <div class="slider-row">
+        <label>R =</label>
+        <input id="r-slider" type="range" min="0" max="6" step="0.05" value="0.5">
+        <span class="value" id="r-val">0.50</span>
+      </div>
+    </div>
+    <div class="case-card" id="case-card">
+      <div class="case-title" id="case-title">…</div>
+      <div id="case-desc">…</div>
+      <div class="case-formula" id="case-formula">…</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>② 임펄스 응답 h(t)</h2>
+    <svg id="hplot" viewBox="0 0 400 200"></svg>
+
+    <h2 style="margin-top:14px">③ 주파수 응답 |H(ω)|</h2>
+    <svg id="Hplot" viewBox="0 0 400 200"></svg>
+  </div>
+</div>
+
+<script>
+(function() {
+  const svgNS = "http://www.w3.org/2000/svg";
+  const L = 1, C = 1;
+  const wn = 1 / Math.sqrt(L*C); // = 1
+  const Rcrit = 2 * Math.sqrt(L/C); // = 2
+
+  let R = 0.5;
+  const rSlider = document.getElementById("r-slider");
+  const rVal = document.getElementById("r-val");
+
+  function computePoles(R) {
+    // s^2 + (R/L) s + 1/(LC) = 0
+    const a = R/L, b = 1/(L*C);
+    const disc = a*a/4 - b;
+    if (Math.abs(disc) < 1e-6) {
+      // critically damped (repeated real)
+      return { type: "critical", p1: -a/2, p2: -a/2, omega: 0 };
+    } else if (disc < 0) {
+      const om = Math.sqrt(-disc);
+      if (Math.abs(a) < 1e-6) {
+        return { type: "marginal", p1: 0, p2: 0, omega: om };
+      } else {
+        return { type: "under", sigma: -a/2, omega: om };
+      }
+    } else {
+      const s = Math.sqrt(disc);
+      return { type: "over", p1: -a/2 + s, p2: -a/2 - s, omega: 0 };
+    }
+  }
+
+  // s-plane
+  const splane = document.getElementById("splane");
+  const SP_SIZE = 400, SP_CENTER = 200;
+  const SP_SCALE = 80; // px per unit (σ range ~ -2.5 to 2.5)
+  function sp_x(s) { return SP_CENTER + s * SP_SCALE; }
+  function sp_y(o) { return SP_CENTER - o * SP_SCALE; }
+
+  function drawSplane(poles) {
+    splane.innerHTML = "";
+    // grid
+    for (let i = -2; i <= 2; i++) {
+      if (i === 0) continue;
+      const v = document.createElementNS(svgNS, "line");
+      v.setAttribute("x1", sp_x(i)); v.setAttribute("y1", 0);
+      v.setAttribute("x2", sp_x(i)); v.setAttribute("y2", SP_SIZE);
+      v.setAttribute("stroke", "var(--grid)"); v.setAttribute("stroke-width", "1");
+      splane.appendChild(v);
+      const h = document.createElementNS(svgNS, "line");
+      h.setAttribute("x1", 0); h.setAttribute("y1", sp_y(i));
+      h.setAttribute("x2", SP_SIZE); h.setAttribute("y2", sp_y(i));
+      h.setAttribute("stroke", "var(--grid)"); h.setAttribute("stroke-width", "1");
+      splane.appendChild(h);
+    }
+    // axes
+    const xa = document.createElementNS(svgNS, "line");
+    xa.setAttribute("x1", 0); xa.setAttribute("y1", SP_CENTER);
+    xa.setAttribute("x2", SP_SIZE); xa.setAttribute("y2", SP_CENTER);
+    xa.setAttribute("stroke", "var(--axis)"); xa.setAttribute("stroke-width", "1.5");
+    splane.appendChild(xa);
+    const ya = document.createElementNS(svgNS, "line");
+    ya.setAttribute("x1", SP_CENTER); ya.setAttribute("y1", 0);
+    ya.setAttribute("x2", SP_CENTER); ya.setAttribute("y2", SP_SIZE);
+    ya.setAttribute("stroke", "var(--axis)"); ya.setAttribute("stroke-width", "1.5");
+    splane.appendChild(ya);
+
+    // R-trajectory (curve poles trace as R varies from 0 to ~3*Rcrit)
+    const trajPts = [];
+    const N = 60;
+    for (let i = 0; i <= N; i++) {
+      const Rt = i * 3 * Rcrit / N;
+      const p = computePoles(Rt);
+      if (p.type === "under" || p.type === "marginal") {
+        let s, o;
+        if (p.type === "marginal") { s = 0; o = p.omega; }
+        else { s = p.sigma; o = p.omega; }
+        trajPts.push({x: sp_x(s), y: sp_y(o), x2: sp_x(s), y2: sp_y(-o)});
+      } else {
+        trajPts.push({x: sp_x(p.p1), y: SP_CENTER, x2: sp_x(p.p2), y2: SP_CENTER});
+      }
+    }
+    // upper trajectory
+    let path1 = "";
+    trajPts.forEach((p, i) => { path1 += (i===0?"M":"L") + p.x + "," + p.y + " "; });
+    const traj1 = document.createElementNS(svgNS, "path");
+    traj1.setAttribute("d", path1);
+    traj1.setAttribute("fill", "none");
+    traj1.setAttribute("stroke", "var(--muted)");
+    traj1.setAttribute("stroke-width", "1");
+    traj1.setAttribute("stroke-dasharray", "3,3");
+    traj1.setAttribute("opacity", "0.4");
+    splane.appendChild(traj1);
+    let path2 = "";
+    trajPts.forEach((p, i) => { path2 += (i===0?"M":"L") + p.x2 + "," + p.y2 + " "; });
+    const traj2 = document.createElementNS(svgNS, "path");
+    traj2.setAttribute("d", path2);
+    traj2.setAttribute("fill", "none");
+    traj2.setAttribute("stroke", "var(--muted)");
+    traj2.setAttribute("stroke-width", "1");
+    traj2.setAttribute("stroke-dasharray", "3,3");
+    traj2.setAttribute("opacity", "0.4");
+    splane.appendChild(traj2);
+
+    // labels
+    const labels = [
+      ["σ", SP_SIZE - 12, SP_CENTER - 6],
+      ["jω", SP_CENTER + 8, 12],
+    ];
+    labels.forEach(([t, x, y]) => {
+      const l = document.createElementNS(svgNS, "text");
+      l.setAttribute("x", x); l.setAttribute("y", y);
+      l.setAttribute("fill", "var(--muted)"); l.setAttribute("font-size", "12");
+      l.textContent = t;
+      splane.appendChild(l);
+    });
+    // unit ticks
+    [-2, -1, 1, 2].forEach(v => {
+      const txt = document.createElementNS(svgNS, "text");
+      txt.setAttribute("x", sp_x(v)); txt.setAttribute("y", SP_CENTER + 14);
+      txt.setAttribute("fill", "var(--muted)"); txt.setAttribute("font-size", "10");
+      txt.setAttribute("text-anchor", "middle");
+      txt.textContent = v;
+      splane.appendChild(txt);
+    });
+
+    // Current poles (drawn larger)
+    let polePts;
+    if (poles.type === "marginal") {
+      polePts = [{x: 0, y: poles.omega}, {x: 0, y: -poles.omega}];
+    } else if (poles.type === "under") {
+      polePts = [{x: poles.sigma, y: poles.omega}, {x: poles.sigma, y: -poles.omega}];
+    } else if (poles.type === "critical") {
+      polePts = [{x: poles.p1, y: 0}]; // single point with multiplicity 2
+    } else {
+      polePts = [{x: poles.p1, y: 0}, {x: poles.p2, y: 0}];
+    }
+    polePts.forEach((p, idx) => {
+      const cx = sp_x(p.x), cy = sp_y(p.y);
+      const s = 10;
+      const l1 = document.createElementNS(svgNS, "line");
+      l1.setAttribute("x1", cx-s); l1.setAttribute("y1", cy-s);
+      l1.setAttribute("x2", cx+s); l1.setAttribute("y2", cy+s);
+      l1.setAttribute("stroke", "var(--pole)"); l1.setAttribute("stroke-width", "3.5");
+      l1.setAttribute("stroke-linecap", "round");
+      splane.appendChild(l1);
+      const l2 = document.createElementNS(svgNS, "line");
+      l2.setAttribute("x1", cx-s); l2.setAttribute("y1", cy+s);
+      l2.setAttribute("x2", cx+s); l2.setAttribute("y2", cy-s);
+      l2.setAttribute("stroke", "var(--pole)"); l2.setAttribute("stroke-width", "3.5");
+      l2.setAttribute("stroke-linecap", "round");
+      splane.appendChild(l2);
+      if (poles.type === "critical") {
+        // Mark as repeated (draw second X slightly offset)
+        const off = 4;
+        const l3 = document.createElementNS(svgNS, "line");
+        l3.setAttribute("x1", cx-s+off); l3.setAttribute("y1", cy-s+off);
+        l3.setAttribute("x2", cx+s+off); l3.setAttribute("y2", cy+s+off);
+        l3.setAttribute("stroke", "var(--pole)"); l3.setAttribute("stroke-width", "3.5");
+        l3.setAttribute("stroke-linecap", "round"); l3.setAttribute("opacity", "0.6");
+        splane.appendChild(l3);
+        const l4 = document.createElementNS(svgNS, "line");
+        l4.setAttribute("x1", cx-s+off); l4.setAttribute("y1", cy+s+off);
+        l4.setAttribute("x2", cx+s+off); l4.setAttribute("y2", cy-s+off);
+        l4.setAttribute("stroke", "var(--pole)"); l4.setAttribute("stroke-width", "3.5");
+        l4.setAttribute("stroke-linecap", "round"); l4.setAttribute("opacity", "0.6");
+        splane.appendChild(l4);
+      }
+    });
+  }
+
+  // h(t) plot
+  const hplot = document.getElementById("hplot");
+  function computeH_t(poles, t) {
+    // For H(s) = (1/LC) / (s² + (R/L)s + 1/(LC))
+    // h(t) by case:
+    if (poles.type === "marginal") {
+      // h(t) = (1/sqrt(LC)) sin(t/sqrt(LC))
+      return wn * Math.sin(poles.omega * t);
+    } else if (poles.type === "under") {
+      // h(t) = (1/omega) e^(sigma t) sin(omega t)  (where coefficient = 1/LC / omega)
+      const sigma = poles.sigma, om = poles.omega;
+      return (1/(L*C*om)) * Math.exp(sigma * t) * Math.sin(om * t);
+    } else if (poles.type === "critical") {
+      // h(t) = (1/LC) t e^(-(R/2L) t)
+      return (1/(L*C)) * t * Math.exp(poles.p1 * t);
+    } else {
+      // overdamped: h(t) = (1/LC) (e^(p1 t) - e^(p2 t))/(p1 - p2)
+      return (1/(L*C)) * (Math.exp(poles.p1 * t) - Math.exp(poles.p2 * t)) / (poles.p1 - poles.p2);
+    }
+  }
+
+  function drawHt(poles) {
+    hplot.innerHTML = "";
+    const W = 400, H = 200, padL = 36, padR = 10, padT = 14, padB = 28;
+    const tMax = 16;
+    function px(t) { return padL + (t / tMax) * (W - padL - padR); }
+    const N = 401;
+    const points = [];
+    let maxV = 0.01, minV = 0;
+    for (let i = 0; i < N; i++) {
+      const t = i * tMax / (N-1);
+      const v = computeH_t(poles, t);
+      points.push({t, v});
+      if (v > maxV) maxV = v;
+      if (v < minV) minV = v;
+    }
+    const range = maxV - minV;
+    function py(v) { return H - padB - ((v - minV) / range) * (H - padT - padB); }
+    // zero line
+    const zline = document.createElementNS(svgNS, "line");
+    zline.setAttribute("x1", padL); zline.setAttribute("y1", py(0));
+    zline.setAttribute("x2", W - padR); zline.setAttribute("y2", py(0));
+    zline.setAttribute("stroke", "var(--axis)"); zline.setAttribute("stroke-width", "1");
+    zline.setAttribute("opacity", "0.5");
+    hplot.appendChild(zline);
+    // x axis
+    const xa = document.createElementNS(svgNS, "line");
+    xa.setAttribute("x1", padL); xa.setAttribute("y1", H - padB);
+    xa.setAttribute("x2", W - padR); xa.setAttribute("y2", H - padB);
+    xa.setAttribute("stroke", "var(--axis)"); xa.setAttribute("stroke-width", "1.5");
+    hplot.appendChild(xa);
+    const ya = document.createElementNS(svgNS, "line");
+    ya.setAttribute("x1", padL); ya.setAttribute("y1", padT);
+    ya.setAttribute("x2", padL); ya.setAttribute("y2", H - padB);
+    ya.setAttribute("stroke", "var(--axis)"); ya.setAttribute("stroke-width", "1.5");
+    hplot.appendChild(ya);
+    // x labels
+    [0, 4, 8, 12, 16].forEach(t => {
+      const txt = document.createElementNS(svgNS, "text");
+      txt.setAttribute("x", px(t)); txt.setAttribute("y", H - 8);
+      txt.setAttribute("fill", "var(--muted)"); txt.setAttribute("font-size", "11");
+      txt.setAttribute("text-anchor", "middle");
+      txt.textContent = t;
+      hplot.appendChild(txt);
+    });
+    const xlab = document.createElementNS(svgNS, "text");
+    xlab.setAttribute("x", W - 4); xlab.setAttribute("y", H - padB - 6);
+    xlab.setAttribute("fill", "var(--muted)"); xlab.setAttribute("font-size", "11");
+    xlab.setAttribute("text-anchor", "end");
+    xlab.textContent = "t";
+    hplot.appendChild(xlab);
+    const ylab = document.createElementNS(svgNS, "text");
+    ylab.setAttribute("x", padL - 6); ylab.setAttribute("y", padT + 10);
+    ylab.setAttribute("fill", "var(--muted)"); ylab.setAttribute("font-size", "11");
+    ylab.setAttribute("text-anchor", "end");
+    ylab.textContent = "h(t)";
+    hplot.appendChild(ylab);
+    // curve
+    const curve = document.createElementNS(svgNS, "polyline");
+    curve.setAttribute("points", points.map(p => `${px(p.t).toFixed(1)},${py(p.v).toFixed(1)}`).join(" "));
+    curve.setAttribute("fill", "none");
+    curve.setAttribute("stroke", "var(--curve-h)");
+    curve.setAttribute("stroke-width", "2.2");
+    hplot.appendChild(curve);
+  }
+
+  // |H(omega)| plot
+  const Hplot = document.getElementById("Hplot");
+  function computeH_w(omega) {
+    // H(jω) = (1/LC) / [(jω)² + (R/L)(jω) + 1/(LC)]
+    //       = (1/LC) / [(1/LC - ω²) + j(R/L)ω]
+    const real = 1/(L*C) - omega*omega;
+    const imag = (R/L) * omega;
+    return (1/(L*C)) / Math.sqrt(real*real + imag*imag);
+  }
+  function drawHw() {
+    Hplot.innerHTML = "";
+    const W = 400, H = 200, padL = 36, padR = 10, padT = 14, padB = 28;
+    const omMax = 3;
+    function px(om) { return padL + (om + omMax) / (2*omMax) * (W - padL - padR); }
+    const N = 401;
+    const points = [];
+    let maxV = 0.01;
+    for (let i = 0; i < N; i++) {
+      const om = -omMax + 2*omMax * i / (N-1);
+      const v = Math.min(computeH_w(om), 50); // cap for marginal case
+      points.push({om, v});
+      if (v > maxV) maxV = v;
+    }
+    function py(v) { return H - padB - (v / maxV) * (H - padT - padB); }
+    // axes
+    const xa = document.createElementNS(svgNS, "line");
+    xa.setAttribute("x1", padL); xa.setAttribute("y1", H - padB);
+    xa.setAttribute("x2", W - padR); xa.setAttribute("y2", H - padB);
+    xa.setAttribute("stroke", "var(--axis)"); xa.setAttribute("stroke-width", "1.5");
+    Hplot.appendChild(xa);
+    const ya = document.createElementNS(svgNS, "line");
+    ya.setAttribute("x1", padL); ya.setAttribute("y1", padT);
+    ya.setAttribute("x2", padL); ya.setAttribute("y2", H - padB);
+    ya.setAttribute("stroke", "var(--axis)"); ya.setAttribute("stroke-width", "1.5");
+    Hplot.appendChild(ya);
+    // x labels
+    [-3, -2, -1, 0, 1, 2, 3].forEach(t => {
+      const txt = document.createElementNS(svgNS, "text");
+      txt.setAttribute("x", px(t)); txt.setAttribute("y", H - 8);
+      txt.setAttribute("fill", "var(--muted)"); txt.setAttribute("font-size", "11");
+      txt.setAttribute("text-anchor", "middle");
+      txt.textContent = t;
+      Hplot.appendChild(txt);
+    });
+    const xlab = document.createElementNS(svgNS, "text");
+    xlab.setAttribute("x", W - 4); xlab.setAttribute("y", H - padB - 6);
+    xlab.setAttribute("fill", "var(--muted)"); xlab.setAttribute("font-size", "11");
+    xlab.setAttribute("text-anchor", "end");
+    xlab.textContent = "ω";
+    Hplot.appendChild(xlab);
+    const ylab = document.createElementNS(svgNS, "text");
+    ylab.setAttribute("x", padL - 6); ylab.setAttribute("y", padT + 10);
+    ylab.setAttribute("fill", "var(--muted)"); ylab.setAttribute("font-size", "11");
+    ylab.setAttribute("text-anchor", "end");
+    ylab.textContent = "|H(ω)|";
+    Hplot.appendChild(ylab);
+    // curve
+    const curve = document.createElementNS(svgNS, "polyline");
+    curve.setAttribute("points", points.map(p => `${px(p.om).toFixed(1)},${py(p.v).toFixed(1)}`).join(" "));
+    curve.setAttribute("fill", "none");
+    curve.setAttribute("stroke", "var(--curve-H)");
+    curve.setAttribute("stroke-width", "2.2");
+    Hplot.appendChild(curve);
+  }
+
+  function update() {
+    const poles = computePoles(R);
+    drawSplane(poles);
+    drawHt(poles);
+    drawHw();
+    rVal.textContent = R.toFixed(2);
+    const card = document.getElementById("case-card");
+    const title = document.getElementById("case-title");
+    const desc = document.getElementById("case-desc");
+    const formula = document.getElementById("case-formula");
+    card.className = "case-card " + poles.type;
+    title.className = "case-title " + poles.type;
+    if (poles.type === "marginal") {
+      title.textContent = "Case 1: R = 0 — Marginally Stable";
+      desc.textContent = "pole이 jω축 위 (±j/√LC). h(t)는 영구 정현파. 같은 주파수 입력 시 resonance로 발산.";
+      formula.textContent = `Poles: ±j${poles.omega.toFixed(3)}, h(t) = ${wn.toFixed(2)} sin(${poles.omega.toFixed(2)} t)`;
+    } else if (poles.type === "under") {
+      title.textContent = `Case 2: 0 < R < ${Rcrit.toFixed(2)} — Underdamped (감쇠 진동)`;
+      desc.textContent = "복소 켤레 pole, LHP. h(t)는 감쇠 진동 (e^(σt) cos/sin).";
+      formula.textContent = `Poles: ${poles.sigma.toFixed(2)} ± j${poles.omega.toFixed(2)} (σ₀=${(-poles.sigma).toFixed(2)}, ω₀=${poles.omega.toFixed(2)})`;
+    } else if (poles.type === "critical") {
+      title.textContent = `Case 4: R = ${Rcrit.toFixed(2)} — Critically Damped`;
+      desc.textContent = "중근(repeated real). h(t) = c·t·e^(p t) — 처음 올라갔다가 디케이.";
+      formula.textContent = `Pole: ${poles.p1.toFixed(2)} (중근), h(t) = t·e^(${poles.p1.toFixed(2)} t)`;
+    } else {
+      title.textContent = `Case 3: R > ${Rcrit.toFixed(2)} — Overdamped (단조 디케이)`;
+      desc.textContent = "두 개 distinct real pole, LHP. h(t)는 진동 없이 두 지수의 차로 디케이.";
+      formula.textContent = `Poles: ${poles.p1.toFixed(3)}, ${poles.p2.toFixed(3)}`;
+    }
+  }
+
+  rSlider.addEventListener("input", () => {
+    R = parseFloat(rSlider.value);
+    update();
+  });
+
+  update();
+})();
+</script>
+</body>
+</html>

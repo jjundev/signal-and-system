@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "worksheet-preview",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8765", "--directory", "정리노트"],
+      "port": 8765
+    },
+    {
+      "name": "9th-week-worksheet",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8766", "--directory", "9주차/worksheet"],
+      "port": 8766
+    },
+    {
+      "name": "notes-html",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8753", "--directory", "lecture_notes"],
+      "port": 8753
+    }
+  ]
+}

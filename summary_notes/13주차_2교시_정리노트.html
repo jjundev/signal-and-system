@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transfer Function &amp; System Stability 정리노트 — 13주차 2교시</title>
+<link rel="stylesheet" href="./assets/katex/katex.min.css">
+<style>
+:root{
+  --bg:#f7f7f8; --panel:#ffffff; --text:#1a1a1a; --muted:#5f6368;
+  --border:#e3e3e6; --accent:#0b66c3; --quote-bar:#c9ccd1;
+  --code-bg:#f0f1f3; --table-head:#f0f2f5;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1115; --panel:#161922; --text:#e6e6e6; --muted:#9aa0a6;
+    --border:#2a2e38; --accent:#4cc2ff; --quote-bar:#3a3f4b;
+    --code-bg:#1c2029; --table-head:#1b1f29;
+  }
+}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  line-height:1.7; -webkit-text-size-adjust:100%;
+}
+.note{max-width:820px; margin:0 auto; padding:40px 24px 120px; scroll-padding-top:1em;}
+.note h1{font-size:1.9rem; line-height:1.3; margin:.2em 0 .6em; border-bottom:2px solid var(--border); padding-bottom:.3em;}
+.note h2{font-size:1.4rem; margin:1.8em 0 .6em; border-bottom:1px solid var(--border); padding-bottom:.25em;}
+.note h3{font-size:1.15rem; margin:1.4em 0 .5em;}
+.note h4{font-size:1.02rem; margin:1.1em 0 .4em; color:var(--muted);}
+.note h2,.note h3,.note h4{scroll-margin-top:1em;}
+.note a{color:var(--accent); text-decoration:none;}
+.note a:hover{text-decoration:underline;}
+.note p{margin:.7em 0;}
+.note ul,.note ol{margin:.5em 0; padding-left:1.5em;}
+.note li{margin:.25em 0;}
+.note li input[type=checkbox]{margin-right:.5em; transform:translateY(1px);}
+.note blockquote{
+  margin:1em 0; padding:.5em 1em; border-left:4px solid var(--quote-bar);
+  background:var(--panel); border-radius:0 6px 6px 0;
+}
+.note blockquote p{margin:.3em 0;}
+.note code{background:var(--code-bg); padding:.12em .4em; border-radius:4px; font-size:.92em;
+  font-family:"Cascadia Code","Consolas","D2Coding",ui-monospace,monospace;}
+.note pre{background:var(--code-bg); padding:14px 16px; border-radius:8px; overflow-x:auto;
+  border:1px solid var(--border); line-height:1.5;}
+.note pre code{background:none; padding:0; font-size:.88rem;}
+.note table{border-collapse:collapse; margin:1.1em 0; font-size:.95rem; display:block; overflow-x:auto;}
+.note th,.note td{border:1px solid var(--border); padding:.5em .7em; text-align:left; vertical-align:top;}
+.note th{background:var(--table-head); font-weight:600;}
+.note tr:nth-child(even) td{background:var(--panel);}
+.note hr{border:none; border-top:1px solid var(--border); margin:2em 0;}
+.note img{max-width:100%;}
+.katex-display{overflow-x:auto; overflow-y:hidden; padding:.3em 0;}
+.note .rh-footer{margin-top:60px; padding-top:16px; border-top:1px solid var(--border);
+  color:var(--muted); font-size:.82rem;}
+</style>
+</head>
+<body>
+<main class="note">
+<h1 id="transfer-function--system-stability-정리노트--13주차-2교시">Transfer Function &amp; System Stability 정리노트 — 13주차 2교시</h1>
+<blockquote>
+<p><strong>출처</strong>: 13주차 2교시 슬라이드 (<code>../13주차/lecture_notes/6-3 Transfer Function.pdf</code> p.7~16 + <code>../13주차/lecture_notes/6-4 System Stability and System Response.pdf</code> 전체 34p) + STT 전사본 (<code>../13주차/lecture_stt/2026-1 신호및시스템13주차-2교시.txt</code>) + 워크시트 (<code>../13주차/worksheet/worksheet(13주차-2교시).pdf</code>)
+<strong>선행</strong>: <a href="./13주차_1교시_정리노트.html">13주차 1교시 정리노트</a>
+<strong>포커스</strong>: 1교시에서 정의한 <strong>Transfer Function $H(s) = B(s)/A(s)$</strong> 를 다음 3축으로 확장 — (i) <strong>RLC 회로로부터의 도출</strong> (s-variable impedance + Voltage Divider + 표준형), (ii) <strong>Pole-Zero 그림</strong> 으로 $|H(s)|$ 표면도와 <strong>Frequency Response $H(\omega) = H(s)|_{s=j\omega}$</strong> 직관, (iii) <strong>BIBO Stability</strong> = "모든 pole이 OLH(open left-half)에 위치" + RLC 4 케이스 ($R$ 변화) → Marginally / Underdamped / Critically damped / Overdamped → 마지막에 <strong>사인 입력에 대한 응답</strong> = transient ($y_t$, $A(s)$ 폴) + <strong>steady-state</strong> ($y_{ss}$, $A|H(j\omega_0)|\cos(\omega_0 t + \angle H(j\omega_0))$) 로 매듭.</p>
+</blockquote>
+<hr />
+<h2 id="0-직전-강의13주차-1교시-핵심-복습">0. 직전 강의(13주차 1교시) 핵심 복습</h2>
+<ul>
+<li><strong>Transfer Function 정의</strong>: $H(s) \triangleq B(s)/A(s) = Y(s)/X(s)\big|_{\text{zero-state}} = \mathcal{L}\{h(t)\}$ — 두 가지 도출 경로(미방 inspection / 임펄스 응답의 LT)는 동등.</li>
+<li><strong>Characteristic Polynomial $A(s)$</strong>: 미방의 출력측 다항식 = $H(s)$ 분모. <strong>그 근 = 시스템의 특성</strong>을 결정.</li>
+<li><strong>세 가지 응답 컴포넌트</strong>: Zero-Input ($IC/A$) + Zero-State Transient ($E/A$) + Zero-State Steady-State ($F/D_X$) — $A(s)$ 근이 LHP면 앞 두 항 디케이, 입력 폴은 살아남음.</li>
+<li><strong>2차 시스템 4 케이스 ($\xi$값)</strong>: $0&lt;\xi&lt;1$ underdamped / $\xi=0$ undamped / $\xi=1$ critically damped / $\xi&gt;1$ overdamped — s-plane 근 분포 형태로 시각화.</li>
+</ul>
+<blockquote>
+<p><strong>"라프라스 트랜스폼은 푸리에 트랜스폼을 일반화시킨 것."</strong> — 1교시 결론. 오늘은 그 일반화의 <strong>두 가지 결실</strong> — pole-zero plot의 기하학적 직관 + 안정성 판정 — 을 거둔다.</p>
+</blockquote>
+<hr />
+<h2 id="1-강의-흐름-개관">1. 강의 흐름 개관</h2>
+<pre><code>[§2] RLC 회로 → H(s)
+   ├─ s-variable impedance: Z_C(s) = 1/(Cs), Z_L(s) = Ls
+   ├─ Voltage Divider (앞에서 했던 페이저법의 일반화)
+   └─ 표준형 (standard form): 분모 최고차항 계수 = 1
+   │
+   ▼
+[§3] LTI 시스템의 Pole and Zero
+   ├─ H(s) = B(s)/A(s) → 인수분해 → b_M·∏(s-z_i)/∏(s-p_j)
+   ├─ Pole: |H(s)| → ∞ (A(s) 근)
+   ├─ Zero: |H(s)| = 0 (B(s) 근)
+   ├─ Proper rational: N &gt; M (M &lt; N) → causal &amp; realizable
+   ├─ No common roots (분자/분모 공통 인수 상쇄)
+   └─ Pole-Zero plot 예제 (3차 ODE) → ○ × s-plane 그림
+   │
+   ▼
+[§4] Pole-Zero Plot → |H(s)| 표면도 → Frequency Response
+   ├─ |H(s)|: pole에서 무한대 봉우리, zero에서 0 골짜기 ★★★
+   ├─ ROC = &quot;가장 오른쪽 pole의 오른쪽&quot; (j-axis 포함 ⇔ Stable)
+   ├─ H(ω) = H(s)|_{s=jω}: |H(s)| 표면의 jω축 따라 자른 단면
+   └─ Pole이 jω축에 가까울수록 → sharper, taller peak
+   │
+   ▼
+[§5] CT System Relationships (Big Picture)
+   ├─ Time vs Freq: DE ↔ TF ↔ h(t) ↔ H(ω) ↔ Pole-Zero ↔ Circuit
+   └─ 6 sources 표 — 각각으로부터 다른 것들 변환 가능 여부
+   │
+   ▼
+[§6~7] BIBO Stability
+   ├─ Bounded Input → Bounded Output
+   ├─ 두 check: ∫|h(t)|dt &lt; ∞  ⇔  모든 pole Re{p_i} &lt; 0
+   ├─ Open Left-Half (OLH) — jω축은 빠지고 LHP만
+   └─ PFE → h_i(t) 4 형태 (real/complex × distinct/repeated) 모두 decay 증명
+   │
+   ▼
+[§8] Marginally Stable: jω축 distinct pole ✓, repeated ✗
+   └─ 좋은 시스템은 아니다 (Resonance로 인한 발산 가능)
+   │
+   ▼
+[§9~10] RLC 회로 안정성 4 케이스 ($R$ 값에 따라)
+   ├─ R=0: Marginally Stable (LC 발진기)
+   ├─ 0&lt;R&lt;2L/√LC: Stable underdamped (감쇠 진동)
+   ├─ R=2L/√LC: Stable critically damped (repeated real pole)
+   ├─ R&gt;2L/√LC: Stable overdamped (두 실수 pole)
+   └─ σ₀, ω₀ 효과 분리 시각화
+   │
+   ▼
+[§11] LTI Response to Sinusoid (causal!)
+   ├─ x(t) = A cos(ω₀t) u(t) (causal — LT 사용)
+   ├─ Y(s) PFE → γ(s)/A(s)  +  [H(jω₀) (A/2)/(s-jω₀)] + conjugate
+   ├─ y(t) = y_t(t) + A|H(jω₀)| cos(ω₀ t + ∠H(jω₀)),  t ≥ 0
+   └─ y_t(t): transient (시스템 폴, decay), y_ss(t): steady-state
+   │
+   ▼
+[§12] Arbitrary Signal: Y(s) = E/A + F/D_X → y_t + y_ss
+</code></pre>
+<hr />
+<h2 id="2-rlc-회로로부터의-transfer-function-ch63-p7">2. RLC 회로로부터의 Transfer Function (Ch.6.3 p.7)</h2>
+<h3 id="21-s-variable-impedance--페이저법의-일반화">2.1 s-variable Impedance — 페이저법의 일반화</h3>
+<p>앞에서 Frequency Response를 구할 때는 RLC 회로 컴포넌트를 <strong>임피던스(주파수 $j\omega$ 기준)</strong>로 바꾸고 인풋·출력을 <strong>페이저(phasor)</strong>로 바꾼 뒤 DC 회로처럼 해석했다. 이제 LT 기반으로 <strong>$s$로 일반화</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>컴포넌트</th>
+<th>시간 영역</th>
+<th>$j\omega$ 임피던스 (이전)</th>
+<th><strong>$s$-variable 임피던스 (현재)</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>저항 $R$</td>
+<td>$v = Ri$</td>
+<td>$Z_R = R$</td>
+<td>$Z_R(s) = R$</td>
+</tr>
+<tr>
+<td>인덕터 $L$</td>
+<td>$v = L\,di/dt$</td>
+<td>$Z_L = j\omega L$</td>
+<td>$\boxed{\;Z_L(s) = Ls\;}$</td>
+</tr>
+<tr>
+<td>캐패시터 $C$</td>
+<td>$i = C\,dv/dt$</td>
+<td>$Z_C = 1/(j\omega C)$</td>
+<td>$\boxed{\;Z_C(s) = 1/(Cs)\;}$</td>
+</tr>
+</tbody>
+</table>
+<p>★ <strong>변환 규칙: $j\omega \to s$.</strong> 입력·출력은 LT로 바꾼다 ($x(t) \to X(s)$, $y(t) \to Y(s)$).</p>
+<blockquote>
+<p><strong>"$s$는 복소수이지만 현재 단계에서는 복소수인지 아닌지 모르는 형태로 그냥 $s$의 다항식 형태로 나오게 됩니다. 그래서 라프라스 변환을 다루면 다루기가 훨씬 더 수월합니다."</strong> — STT 인용. <strong>$s$를 추상 변수로 다룰 수 있다는 점이 LT의 결정적 이점.</strong></p>
+</blockquote>
+<h3 id="22-예제--rlc-직렬--양단-출력-슬라이드-7">2.2 예제 — RLC 직렬, $C$ 양단 출력 (슬라이드 7)</h3>
+<pre><code>   X(s) ────╱╲╱╲────╲▒▒▒▒▒╱────┬──── Y(s)
+            R         Ls         │
+                                 │  1/(Cs)
+                                 │
+                                ─┴─
+                                GND
+</code></pre>
+<p><strong>Voltage Divider</strong> (페이저 회로처럼):</p>
+<p>$$Y(s) = \left[\dfrac{1/(Cs)}{R + Ls + 1/(Cs)}\right] X(s)$$</p>
+<h3 id="23-표준형-standard-form--분모-최고차-계수--1">2.3 표준형 (Standard Form) — 분모 최고차 계수 = 1</h3>
+<p>위 식의 분자·분모에 $Cs$ 를 곱해 분모를 다항식으로:</p>
+<p>$$Y(s) = \left[\dfrac{1}{LCs^2 + RCs + 1}\right] X(s)$$</p>
+<p>분자·분모를 $LC$ 로 나눠 <strong>$s^2$ 계수를 1</strong>로 (표준형):</p>
+<p>$$\boxed{\;H(s) = \dfrac{1/(LC)}{s^2 + (R/L)\,s + 1/(LC)}\;}$$</p>
+<p>★ <strong>두 가지 핵심 형식 변환</strong> (반드시 익혀야 함):
+1. <strong>분모를 다항식 형태로</strong> (분수 사라지게).
+2. <strong>표준형</strong> — 분모 최고차 계수를 1로 (전체에 적절한 상수를 곱해 정렬).</p>
+<blockquote>
+<p><strong>"표준 형태 스탠더드 폼으로 나타내야 된다. 그리고 LTI 시스템의 전달 함수는 반드시 레셔널 펑션의 형태를 갖는다."</strong> — STT 인용.</p>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/13_2_pole_zero_freq.html">13_2_pole_zero_freq.html</a>
+Pole/Zero를 s-plane에서 드래그하면 $|H(\omega)|$ 곡선이 실시간 갱신. pole이 $j\omega$ 축에 가까울수록 peak가 sharper/taller 해지는 것을 직접 관찰. 이 인터랙티브는 §3.5·§4.3와 워크시트 [3]·[4]의 핵심 직관을 한 화면에 통합.</p>
+</blockquote>
+<hr />
+<h2 id="3-lti-시스템의-pole-and-zero-ch63-p910">3. LTI 시스템의 Pole and Zero (Ch.6.3 p.9~10)</h2>
+<h3 id="31-정의-슬라이드-9">3.1 정의 (슬라이드 9)</h3>
+<p>LTI 시스템의 전달함수가 다음 표준형으로 주어질 때:</p>
+<p>$$H(s) = \dfrac{b_M s^M + \cdots + b_1 s + b_0}{s^N + a_{N-1} s^{N-1} + \cdots + a_1 s + a_0} = \dfrac{B(s)}{A(s)}$$</p>
+<table>
+<thead>
+<tr>
+<th>용어</th>
+<th>정의 (s-plane 상의 점)</th>
+<th>결정 다항식</th>
+<th>개수</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Poles</strong> $\{p_i\}$</td>
+<td>$|H(s)| \to \infty$ 가 되는 $s$ 값</td>
+<td>$A(s)$ 의 근</td>
+<td>$N$개</td>
+</tr>
+<tr>
+<td><strong>Zeros</strong> $\{z_i\}$</td>
+<td>$|H(s)| = 0$ 이 되는 $s$ 값</td>
+<td>$B(s)$ 의 근</td>
+<td>$M$개</td>
+</tr>
+</tbody>
+</table>
+<p>★ <strong>이 정의는 "LTI 시스템"의 pole/zero</strong> — 신호의 pole/zero가 아님에 주의 (STT 강조).</p>
+<h3 id="32-인수분해-형태-슬라이드-9">3.2 인수분해 형태 (슬라이드 9)</h3>
+<p>분모와 분자를 인수분해 (실수 계수 → 복소 켤레 쌍으로 나옴):</p>
+<p>$$\boxed{\;H(s) = \dfrac{b_M (s - z_1)(s - z_2) \cdots (s - z_M)}{(s - p_1)(s - p_2) \cdots (s - p_N)}\;}$$</p>
+<p>검증:
+- $s = z_i$ → 분자 = 0 → $|H(z_i)| = 0$ ✓
+- $s = p_i$ → 분모 = 0 → $|H(p_i)| = \infty$ ✓</p>
+<h3 id="33-proper-rational-조건-">3.3 Proper Rational 조건 ★</h3>
+<p>$$\boxed{\;N &gt; M\;}$$</p>
+<p>이유 (STT):</p>
+<blockquote>
+<p><strong>"임펄스를 넣는데 임플스가 그대로 나온다, 예 바람직하지 않은 거죠. … 그래서 실제에서 만들 수 있는 LTI 시스템은 반드시 분모 당항식의 차수가 분자 당항식의 차수보다 큽니다."</strong></p>
+</blockquote>
+<p>→ <strong>Pole 개수 ≥ Zero 개수 + 1.</strong> 그렇지 않으면 $h(t)$ 에 $\delta(t)$ 또는 그 도함수 텀이 나타남 (1교시 §6.1 제약 그대로).</p>
+<h3 id="34-no-common-roots-슬라이드-9">3.4 No Common Roots (슬라이드 9)</h3>
+<p>$B(s)$와 $A(s)$에 공통 근이 있으면 <strong>분자/분모에서 동시 상쇄</strong>:</p>
+<p>$$\dfrac{s - z_i}{s - p_j}\bigg|_{z_i = p_j} = 1\ \text{(상쇄)}$$</p>
+<p>★ <strong>같은 위치에 zero와 pole이 동시에 존재할 수 없다</strong> — 인수분해 후 반드시 정리.</p>
+<h3 id="35-pole-zero-plot-예제-슬라이드-10">3.5 Pole-Zero plot 예제 (슬라이드 10)</h3>
+<p>3차 미분방정식:
+$$\dddot{y} + 6\ddot{y} + 10\dot{y} + 8y = 2\ddot{x} + 12\dot{x} + 20 x$$</p>
+<p><strong>Transfer Function</strong> (inspection):
+$$H(s) = \dfrac{2s^2 + 12s + 20}{s^3 + 6s^2 + 10s + 8}$$</p>
+<p><strong>인수분해</strong>:
+$$H(s) = \dfrac{2(s + 3 - j)(s + 3 + j)}{(s + 4)(s + 1 - j)(s + 1 + j)} \qquad (b_M = 2)$$</p>
+<p><strong>Zeros</strong>: $s = -3 \pm j$ (복소 공역 쌍)
+<strong>Poles</strong>: $s = -4$ (실수) , $s = -1 \pm j$ (복소 공역 쌍)</p>
+<p><strong>Pole-Zero plot</strong> (○ = zero, × = pole):</p>
+<pre><code>        jω
+        │
+       +1┤  ○        ×
+         │
+         ┼──×─────────── σ
+       -4│         -1
+         │
+       -1┤  ○        ×
+         │
+</code></pre>
+<h3 id="36-pole-zero-plot으로--복원-슬라이드-10">3.6 Pole-Zero plot으로 $H(s)$ 복원 (슬라이드 10)</h3>
+<p><strong>Pole과 zero의 집합 $\{z_i\}, \{p_i\}$ 을 알면 $H(s)$ 를 결정할 수 있다 — 단, 곱 상수 $b_M$ 은 제외.</strong></p>
+<p>→ <strong>Pole-zero plot은 곱 상수 $b_M$ (scaling factor / gain) 정보가 빠진다.</strong> $b_M$ 은 <strong>시스템 설계자가 임의로 정하는 값</strong>.</p>
+<blockquote>
+<p><strong>"$b_M$ 스케일 팩터는 시스템 설계자가 필요한 대로 이득이기 때문에 조정하면 됩니다."</strong> — STT 인용.</p>
+</blockquote>
+<p>→ <strong>시스템의 주요 특징(주파수 응답 형태, 안정성, 시상수)은 전부 pole-zero 위치로 결정</strong>된다. ★★★</p>
+<hr />
+<h2 id="4-pole-zero-plot으로-보는--와-frequency-response">4. Pole-Zero Plot으로 보는 $|H(s)|$ 와 Frequency Response</h2>
+<h3 id="41--표면도-슬라이드-11">4.1 $|H(s)|$ 표면도 (슬라이드 11)</h3>
+<p>s-평면 위의 모든 점 $s = \sigma + j\omega$ 에서 $|H(s)|$ 를 계산하여 <strong>3차원 표면</strong>으로 시각화:</p>
+<table>
+<thead>
+<tr>
+<th>위치</th>
+<th>$|H(s)|$ 값</th>
+<th>형상</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pole $s = p_i$</td>
+<td>$\infty$</td>
+<td><strong>무한히 솟은 봉우리</strong> (★)</td>
+</tr>
+<tr>
+<td>Zero $s = z_i$</td>
+<td>$0$</td>
+<td><strong>0인 골짜기</strong> (★)</td>
+</tr>
+<tr>
+<td>그 외 영역</td>
+<td>유한값, 연속</td>
+<td>"탄성 막(elastic membrane)" 처럼 부드럽게 변화</td>
+</tr>
+</tbody>
+</table>
+<pre><code>       |H(s)|
+                                  ←  pole에서 무한히 솟음
+         ▲   /─\
+         │  /   \           
+         │ /     \←──── 봉우리들이
+         │/   ○   \      pole 위에서
+         │ zero    \     올라간 모양
+         ┼─────────┼──── jω축
+         │ (골짜기)
+        σ
+</code></pre>
+<p>★ <strong>물리적 비유</strong>: pole 위치에 텐트 폴이 세워져 천을 무한히 위로 들어 올리고, zero 위치에 무거운 추가 천을 바닥에 박은 모양.</p>
+<h3 id="42-roc와--슬라이드-11">4.2 ROC와 $|H(s)|$ (슬라이드 11)</h3>
+<p><strong>ROC (Region of Convergence)</strong> = $|H(s)|$ 가 <strong>수렴</strong>하는 영역.</p>
+<blockquote>
+<p>Pole 위치에서는 $|H(s)| \to \infty$ 이므로 LT 적분이 발산 → <strong>Pole은 ROC에 포함될 수 없다.</strong></p>
+</blockquote>
+<p>ROC 결정 규칙:
+$$\boxed{\;\text{ROC} = \{s : \mathrm{Re}\{s\} &gt; \max_i \mathrm{Re}\{p_i\}\}\;}$$</p>
+<p>→ <strong>가장 오른쪽에 있는 pole</strong>의 실수값 오른쪽 (수직선) <strong>전체 반평면</strong>. (Causal 시스템 가정.)</p>
+<h3 id="43-frequency-response---표면의-축-슬라이스--슬라이드-1314">4.3 Frequency Response = $|H(s)|$ 표면의 $j\omega$축 슬라이스 ★★★ (슬라이드 13~14)</h3>
+<p>$$\boxed{\;H(\omega) = H(s)\big|_{s = j\omega}\;}$$</p>
+<p>조건: <strong>ROC가 $j\omega$축을 포함해야 한다</strong> (즉, <strong>시스템이 stable</strong>) — §6에서 명확화.</p>
+<p><strong>기하적 해석</strong>:</p>
+<p>$|H(s)|$ 의 3D 표면을 $j\omega$축을 따라 칼로 자른 <strong>단면(slice)</strong> = $|H(\omega)|$.</p>
+<pre><code>   |H(s)|                        |H(ω)|
+                                 ▲
+        \ /─\                    │     ╱╲
+         /   \←pole              │    ╱  ╲ ← pole 근처에서 봉우리
+        / ○  /                   │   ╱    ╲
+       /─────/────  j ω축 슬라이스 ━━▶│  ╱      ╲___
+                                 │
+                                 ┼─────────────── ω
+                                 0
+</code></pre>
+<h3 id="44-pole-위치와-frequency-response-슬라이드-14">4.4 Pole 위치와 Frequency Response (슬라이드 14)</h3>
+<table>
+<thead>
+<tr>
+<th>Pole 위치</th>
+<th>$|H(\omega)|$ 거동</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>$j\omega$축에 가까이</strong> ($\sigma_1$ 작음)</td>
+<td>해당 주파수에서 <strong>sharper, taller peak</strong></td>
+</tr>
+<tr>
+<td><strong>$j\omega$축에서 멀리</strong> ($\sigma_2$ 큼)</td>
+<td><strong>flatter, lower peak</strong></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>"폴이 $j\omega$축에 가깝게 이동을 하게 되면 더 강력한 더 강한 어 효과를 주게 된다. 그리고 이것이 샤프하고 토월한 그런 특성을 갖는다."</strong> — STT 인용.</p>
+</blockquote>
+<p><strong>노란 박스 (슬라이드 14)</strong>:</p>
+<blockquote>
+<p>By <strong>visualizing</strong> what $|H(s)|$ will look like based on where poles and zeros are, an engineer <strong>gains the ability to know what kind of transfer function is needed</strong> to achieve a desired frequency response.</p>
+</blockquote>
+<p>★ <strong>공학적 함의</strong>: pole-zero plot을 보고 원하는 frequency response인지 판단 → 원하는 응답이 나오도록 pole-zero 위치를 <strong>설계</strong>.</p>
+<hr />
+<h2 id="5-ct-system-relationships--big-picture-슬라이드-1516">5. CT System Relationships — Big Picture (슬라이드 15~16)</h2>
+<h3 id="51-5가지-표현-사이의-변환-그래프">5.1 5가지 표현 사이의 변환 그래프</h3>
+<pre><code>   ┌─────── Time Domain ────────┐   ┌──── Freq Domain ───┐
+   │                            │   │                    │
+   │  Differential   ◄─Inspection─►  Transfer Function   │
+   │  Equation        LT in Theory      H(s) = B/A       │
+   │      ▲                     │           ▲    ▲       │
+   │      │                     │           │    │       │
+   │      │ Char.                          s=jω             
+   │      │ Modes                  Laplace  ▼    ▼       │
+   │      ▼                       Transform                
+   │  Impulse Response  ──Fourier─►  Frequency Response  │
+   │  h(t)               Transform   H(ω) = H(s)|_(s=jω) │
+   │                            │                         
+   │                            │   Pole-Zero Diagram     │
+   └────────────────────────────┘   └────────────────────┘
+</code></pre>
+<h3 id="52-6-sources--different-representations-표-슬라이드-16">5.2 6 sources — "Different Representations" 표 (슬라이드 16)</h3>
+<table>
+<thead>
+<tr>
+<th>시작점</th>
+<th>얻을 수 있는 것</th>
+<th>조건</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Differential Equation</strong></td>
+<td>TF, h(t), Poles &amp; Zeros, (H(ω) if causal &amp; stable)</td>
+<td>항상</td>
+</tr>
+<tr>
+<td><strong>Impulse Response $h(t)$</strong></td>
+<td>TF, DE, Poles &amp; Zeros, (H(ω) if causal &amp; stable)</td>
+<td>항상</td>
+</tr>
+<tr>
+<td><strong>Transfer Function $H(s)$</strong></td>
+<td>DE, h(t), Poles &amp; Zeros, (H(ω) if causal &amp; stable)</td>
+<td>항상</td>
+</tr>
+<tr>
+<td><strong>Frequency Response $H(\omega)$</strong></td>
+<td>TF, DE, Poles &amp; Zeros, h(t)</td>
+<td>항상 (★ $j\omega$축이 이미 ROC 안에 있음)</td>
+</tr>
+<tr>
+<td><strong>Pole-Zero plot</strong> ★</td>
+<td>(scaling factor 제외) TF, DE, h(t), (H(ω) if causal &amp; stable)</td>
+<td>$b_M$ 임의</td>
+</tr>
+<tr>
+<td><strong>Circuit Diagram (RLC)</strong></td>
+<td>TF, DE, Poles &amp; Zeros, H(ω)</td>
+<td>항상 (★ RLC는 항상 H(ω) 존재)</td>
+</tr>
+</tbody>
+</table>
+<p>★ <strong>두 가지 특이 사례 짚기</strong>:</p>
+<ol>
+<li>
+<p><strong>$H(\omega)$가 주어진 경우 — 항상 모든 것을 얻을 수 있다.</strong> 이유:</p>
+<blockquote>
+<p><strong>"프리퀀시 리스폰스가 존재한다는 것은 $j\omega$축이 전달 함수의 ROC 범위에 들어간다는 것입니다."</strong> — STT.</p>
+</blockquote>
+</li>
+<li>
+<p><strong>Pole-zero plot이 주어진 경우 — $b_M$ 만 모른다.</strong> $b_M$ 은 설계자가 결정.</p>
+</li>
+<li>
+<p><strong>RLC 회로 — Frequency Response를 직접 얻을 수 있다.</strong> 이유:</p>
+<blockquote>
+<p><strong>"RLC 서킷으로 구성되는 회로는 반드시 전달 함수의 수렴 범위에 $j\omega$축을 포함하기 때문입니다."</strong> — STT.</p>
+</blockquote>
+</li>
+</ol>
+<hr />
+<h2 id="6-lti-system-stability--bibo-definition-ch64-p46">6. LTI System Stability — BIBO Definition (Ch.6.4 p.4~6)</h2>
+<h3 id="61-직관적-정의-슬라이드-4">6.1 직관적 정의 (슬라이드 4)</h3>
+<blockquote>
+<p><strong>"A stable system is one whose output does not keep getting bigger and bigger, in response to an input that does not keep getting bigger."</strong></p>
+</blockquote>
+<p>→ <strong>유한한 입력에 유한한 출력으로 응답하는 시스템.</strong></p>
+<h3 id="62-수학적-정의--bibo-bounded-input-bounded-output-stability-슬라이드-5">6.2 수학적 정의 — BIBO (Bounded-Input Bounded-Output) Stability (슬라이드 5)</h3>
+<p>시스템이 <strong>BIBO stable</strong> 이려면:</p>
+<p>$$\boxed{\;\text{For any bounded input } |x(t)| \leq C_1 &lt; \infty,\ \forall t \geq 0 \text{ (with } x(t) = 0, t &lt; 0\text{)},\ \text{output is bounded: } |y(t)| \leq C_2 &lt; \infty\;}$$</p>
+<p>★ "어떤 $C_1, C_2$ 가 <strong>존재한다</strong>" — $C_1, C_2$ 의 구체적 크기는 상관없음.</p>
+<h3 id="63-두-가지-stability-check-슬라이드-5-10">6.3 두 가지 Stability Check (슬라이드 5, 10)</h3>
+<p>$$\boxed{\;\int_{-\infty}^{\infty} |h(t)|\, dt &lt; \infty\;} \quad \equiv \quad \boxed{\;\mathrm{Re}\{p_i\} &lt; 0\ \text{for all } i = 1, 2, \ldots, N\;}$$</p>
+<p>★ <strong>두 조건이 등가</strong> (슬라이드 10 한 줄로 정리).</p>
+<ul>
+<li><strong>조건 1</strong>: $h(t)$ 의 <strong>절대 적분 가능</strong> (absolute integrability).</li>
+<li><strong>조건 2</strong> (★ 실용적): <strong>모든 pole이 s-평면의 "open" left-half에 위치</strong>.</li>
+</ul>
+<p>→ <strong>체크하기 쉬운 쪽은 조건 2</strong> (pole 위치만 보면 됨). STT 강조:</p>
+<blockquote>
+<p><strong>"이 스태빌리티는 시스템의 폴이 어디에 있나를 가지고 금방 체크할 수가 있습니다."</strong></p>
+</blockquote>
+<h3 id="64-open-left-half-olh-of-s-plane-슬라이드-6">6.4 Open Left-Half (OLH) of s-plane (슬라이드 6)</h3>
+<pre><code>        j Im{s}, jω
+            ▲
+            │
+    ████████│  ← s-평면 OLH 영역
+    ██OLH ██│      (분홍색)
+    ████████│
+    ────────┼────────── Re{s}, σ
+    ████████│
+    ██████ █│
+    ████████│
+            │
+       ↑    ⫶
+   j ω-axis (점선)
+   = 경계,
+   OLH에 포함 안 됨!
+</code></pre>
+<p>★ <strong>"Open"의 의미</strong>: $j\omega$축은 <strong>빼고</strong> 순수 LHP만. 즉 $\mathrm{Re}\{p_i\} &lt; 0$ (등호 없음).</p>
+<table>
+<thead>
+<tr>
+<th>영역</th>
+<th>Pole 위치</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>OLH</strong> ($\sigma &lt; 0$)</td>
+<td>✓</td>
+<td><strong>BIBO Stable</strong></td>
+</tr>
+<tr>
+<td><strong>$j\omega$축</strong> ($\sigma = 0$) — distinct</td>
+<td>△</td>
+<td><strong>Marginally Stable</strong> (§8)</td>
+</tr>
+<tr>
+<td><strong>$j\omega$축</strong> ($\sigma = 0$) — repeated</td>
+<td>✗</td>
+<td><strong>Unstable</strong></td>
+</tr>
+<tr>
+<td><strong>RHP</strong> ($\sigma &gt; 0$)</td>
+<td>✗</td>
+<td><strong>Unstable</strong></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="7-모든-pole이-lhp--stability-증명-스케치-슬라이드-79">7. 모든 Pole이 LHP — Stability 증명 스케치 (슬라이드 7~9)</h2>
+<h3 id="71-pfe---4-후보-슬라이드-7">7.1 PFE → $h_i(t)$ 4 후보 (슬라이드 7)</h3>
+<p>$H(s)$ 를 PFE 한 뒤 ILT를 취하면:</p>
+<p>$$h(t) = h_1(t) + h_2(t) + \cdots + h_p(t)$$</p>
+<p>각 $h_i(t)$ 는 <strong>4 가지 후보</strong> 중 하나:</p>
+<table>
+<thead>
+<tr>
+<th>Pole 종류</th>
+<th>$h_i(t)$ 형태</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Distinct real pole $p_i$</td>
+<td>$c_i\, e^{p_i t}\, u(t)$</td>
+</tr>
+<tr>
+<td>Repeated real pole $p_i$ (중복도 $k+1$)</td>
+<td>$c_i\, t^k\, e^{p_i t}\, u(t)$</td>
+</tr>
+<tr>
+<td>Distinct complex pole pair $\sigma_i \pm j\omega_i$</td>
+<td>$c_i\, e^{\sigma_i t} \cos(\omega_i t + \theta_i)\, u(t)$</td>
+</tr>
+<tr>
+<td>Repeated complex pole pair (중복도 $k+1$)</td>
+<td>$c_i\, t^k\, e^{\sigma_i t} \cos(\omega_i t + \theta_i)\, u(t)$</td>
+</tr>
+</tbody>
+</table>
+<h3 id="72-distinct-case-슬라이드-8">7.2 Distinct case (슬라이드 8)</h3>
+<ul>
+<li>Real: $e^{p_i t}$ 는 $p_i &lt; 0$ 이면 디케이.</li>
+<li>Complex: $e^{\sigma_i t} \cos(\cdot)$ 는 $\sigma_i &lt; 0$ 이면 디케이.</li>
+</ul>
+<p>→ <strong>공통: "pole의 real part가 negative"</strong> 이면 디케이.</p>
+<blockquote>
+<p><strong>"This decay is fast enough to ensure absolute integrability… and thus stability."</strong> — 슬라이드 8.</p>
+</blockquote>
+<h3 id="73-repeated-case---vs--race-슬라이드-8">7.3 Repeated case — $t^k$ vs $e^{\sigma t}$ Race (슬라이드 8)</h3>
+<pre><code>t^k             e^(σt) (σ &lt; 0)
+↑                 ↓
+시간에 따라 증가  시간에 따라 디케이
+   &quot;Who wins?&quot;
+</code></pre>
+<p>★ <strong>결론: The decaying exponential wins!!!</strong> ($\sigma &lt; 0$ 일 때)</p>
+<p>→ 어떤 $k$ (다항식 차수)이든 결국 지수 감쇠가 다항식 증가를 압도. 절대 적분 가능 유지.</p>
+<h3 id="74-결론--stability-condition-슬라이드-9">7.4 결론 — Stability Condition (슬라이드 9)</h3>
+<p>$$\boxed{\;\text{An } N^{\text{th}}\text{ order system is stable iff } \mathrm{Re}\{p_i\} &lt; 0\ \text{for } \mathbf{all}\ i = 1, 2, \ldots, N\;}$$</p>
+<p>★ <strong>"all"</strong> 강조 — <strong>단 하나라도</strong> RHP나 $j\omega$축에 있으면 unstable.</p>
+<pre><code>          jω
+          │
+       × ─┼─       ✗ (j ω축에 있으면 unstable — repeated case)
+          │
+   × ────┼──── σ
+          │           모든 ×가 이 점선 왼쪽(OLH)에 있어야 stable
+       × ─┼─
+          │
+</code></pre>
+<hr />
+<h2 id="8-marginally-stable-슬라이드-1213">8. Marginally Stable (슬라이드 12~13)</h2>
+<h3 id="81-정의-슬라이드-12">8.1 정의 (슬라이드 12)</h3>
+<blockquote>
+<p>A system is said to be "marginally stable" if it has <strong>at least one distinct pole on the $j\omega$ axis</strong> but <strong>no repeated poles on $j\omega$</strong>.</p>
+</blockquote>
+<pre><code>       Marginally Stable                Not Marginally Stable
+        jω                                 jω
+        │  ×                                │  ×
+        │  ○ ← distinct                    │  ○
+        │     pole                          │  ×× ← repeated! ✗
+   ─────┼─────  σ                    ─────┼─────  σ
+        │  ○                                │  ×× ← repeated! ✗
+        │  ×                                │  ○
+</code></pre>
+<p>→ <strong>단순극(simple pole)</strong> 이 $j\omega$축에 <strong>딱 하나(또는 켤레쌍으로 하나)</strong> 있는 것은 marginally stable. <strong>같은 위치에 중복</strong>되어 있으면 unstable.</p>
+<h3 id="82--marginally-stable은-좋지-않다-슬라이드-12-빨간-박스">8.2 ★ Marginally Stable은 좋지 않다 (슬라이드 12 빨간 박스)</h3>
+<blockquote>
+<p>Marginally stable systems are <strong>not a good idea</strong> in most applications because they will still tend to get <strong>large outputs under certain conditions</strong>…</p>
+</blockquote>
+<p>★ <strong>이유</strong>: 입력 주파수가 시스템의 $j\omega$축 pole 주파수와 일치하면 → <strong>공명(resonance)</strong> → 출력이 $t \cdot \cos(\omega_0 t)$ 형태로 <strong>무한 발산</strong>.</p>
+<p>(1교시 워크시트 W.9의 $y'' + 4y = 4 \cos(2t) u(t)$ 예시가 정확히 이 경우.)</p>
+<h3 id="83-stable-system--roc가-축-포함---존재-슬라이드-12">8.3 Stable System ⇔ ROC가 $j\omega$축 포함 ⇔ $H(\omega)$ 존재 (슬라이드 12)</h3>
+<blockquote>
+<p>Every stable system has an $H(s)$ whose ROC includes the $j\omega$ axis… therefore, <strong>the FT-based frequency response $H(\omega)$ exists</strong>.</p>
+</blockquote>
+<pre><code>        jω
+        │
+        │ ← ROC boundary (가장 오른쪽 pole의 실수값)
+        │  ┊
+   ×    │  ┊  ████ ROC (j ω축 포함!)
+        │  ┊  ████
+   ×────┼──┊──████─ σ
+        │  ┊  ████
+   ×    │  ┊  ████
+        │  ┊
+</code></pre>
+<p>★ <strong>이 인과 관계가 본 강의의 핵심 결과 중 하나</strong>:</p>
+<p>$$\boxed{\;\text{Stable}\ \Leftrightarrow\ \text{ROC includes } j\omega \text{-axis}\ \Leftrightarrow\ H(\omega) = H(s)\big|_{s=j\omega} \text{ exists}\;}$$</p>
+<hr />
+<h2 id="9-rlc-회로-안정성--4-케이스-슬라이드-1521">9. RLC 회로 안정성 — 4 케이스 (슬라이드 15~21)</h2>
+<h3 id="91-일반-hs-rlc-직렬-c-양단-출력--23-결과">9.1 일반 H(s) (RLC 직렬, C 양단 출력 — §2.3 결과)</h3>
+<p>$$H(s) = \dfrac{1/(LC)}{s^2 + (R/L)\, s + 1/(LC)}$$</p>
+<p><strong>Quadratic formula</strong> 로 분모 0 풀이:</p>
+<p>$$\boxed{\;p_{1,2} = -\dfrac{R}{2L} \pm \sqrt{\left(\dfrac{R}{2L}\right)^2 - \dfrac{1}{LC}}\;}$$</p>
+<p>판별식 부호에 따라 4 케이스 분류 ($L, C$ 고정, $R$ 가변):</p>
+<h3 id="92-case-1---marginally-stable-슬라이드-16">9.2 Case 1: $R = 0$ — Marginally Stable (슬라이드 16)</h3>
+<p>$$p_{1,2} = \pm \sqrt{-\dfrac{1}{LC}} = \pm j \dfrac{1}{\sqrt{LC}}$$</p>
+<p>→ <strong>순허수 켤레쌍</strong> → $j\omega$축 위 → <strong>Marginally Stable</strong>.</p>
+<p><strong>$H(s)$ &amp; $h(t)$</strong>:
+$$H(s) = \dfrac{1/(LC)}{s^2 + 1/(LC)}, \qquad h(t) = \dfrac{1}{\sqrt{LC}} \sin\!\left(\dfrac{1}{\sqrt{LC}}\, t\right) u(t)$$</p>
+<pre><code>   h(t)
+    ▲   ╱╲    ╱╲    ╱╲    ╱╲      ← 영구 지속 정현파
+    │  ╱  ╲  ╱  ╲  ╱  ╲  ╱  ╲       (LC 발진기)
+    ┼──────────────────────── t
+    │ ╲  ╱ ╲  ╱ ╲  ╱ ╲  ╱
+    │  ╲╱   ╲╱   ╲╱   ╲╱
+</code></pre>
+<p>★ <strong>"Looks like an oscillator!!"</strong> (슬라이드 16). ∫|h(t)|dt = ∞ → BIBO 불만족.</p>
+<p><strong>Resonance 경고</strong>: 같은 주파수 $\cos(t/\sqrt{LC}) u(t)$ 를 입력으로 넣으면:
+$$Y(s) = H(s) X(s) = \dfrac{1/(LC) \cdot s}{[s^2 + 1/(LC)]^2}$$
+→ 분모에 <strong>중근</strong> → $y(t) = \dfrac{1}{2\sqrt{LC}}\, t\, \sin(t/\sqrt{LC})\, u(t)$ → ★ <strong>$t$에 비례해 무한 발산</strong>.</p>
+<h3 id="93-case-2---underdamped-stable-슬라이드-17">9.3 Case 2: $0 &lt; R &lt; 2L/\sqrt{LC}$ — Underdamped (Stable, 슬라이드 17)</h3>
+<p>판별식 $(R/2L)^2 &lt; 1/(LC)$ → 음수:</p>
+<p>$$p_{1,2} = -\dfrac{R}{2L} \pm j\omega_0, \qquad \omega_0 \triangleq \sqrt{\dfrac{1}{LC} - \left(\dfrac{R}{2L}\right)^2}$$</p>
+<p>→ <strong>복소 켤레쌍, LHP</strong>. $\mathrm{Re}\{p\} = -R/(2L) &lt; 0$ → <strong>Stable</strong>.</p>
+<p>$$h(t) = A\, e^{-(R/2L)t} \cos(\omega_0 t + \theta)\, u(t)$$</p>
+<pre><code>   h(t)
+    ▲    ╱╲
+    │   ╱  ╲    ╱─╲
+    │  ╱    ╲  ╱   ╲    ╱─╲
+    ┼─╱──────╲╱─────╲──╱───╲────── t  ← 감쇠 진동
+    │       ╲╱       ╲╱     ╲─╱
+    │   …………………………………………… ← 포락선 e^(-Rt/2L)
+</code></pre>
+<p>→ <strong>Stable with decaying oscillatory $h(t)$</strong>.</p>
+<h3 id="94-case-3---overdamped-stable-슬라이드-18">9.4 Case 3: $R &gt; 2L/\sqrt{LC}$ — Overdamped (Stable, 슬라이드 18)</h3>
+<p>판별식 $(R/2L)^2 &gt; 1/(LC)$ → 양수:</p>
+<p>$$p_{1,2} = -\dfrac{R}{2L} \pm \sqrt{\left(\dfrac{R}{2L}\right)^2 - \dfrac{1}{LC}} = \sigma_1, \sigma_2 \quad (\text{둘 다 실수, 둘 다 } &lt; 0)$$</p>
+<p>→ <strong>두 개 distinct real, LHP</strong> → <strong>Stable</strong>.</p>
+<p>$$h(t) = c_1 e^{\sigma_1 t} u(t) + c_2 e^{\sigma_2 t} u(t)$$</p>
+<pre><code>   h(t)
+    ▲ 
+    │╲
+    │ ╲                        ← 진동 없이 단조 디케이
+    │  ╲___
+    ┼──────────────────────── t
+</code></pre>
+<p>→ <strong>Stable with decaying non-oscillatory $h(t)$</strong>.</p>
+<h3 id="95-case-4---critically-damped-stable-슬라이드-19">9.5 Case 4: $R = 2L/\sqrt{LC}$ — Critically Damped (Stable, 슬라이드 19)</h3>
+<p>판별식 = 0:</p>
+<p>$$p_1 = p_2 = -\dfrac{R}{2L} \quad (\text{중근, 실수, } &lt; 0)$$</p>
+<p>→ <strong>Repeated real pole, LHP</strong> → <strong>Stable</strong> (slide 12에서 "repeated on $j\omega$" 와 달리 LHP의 repeated는 안정).</p>
+<p>$$h(t) = c\, t\, e^{-(R/2L)t}\, u(t)$$</p>
+<pre><code>   h(t)
+    ▲    ╱─╲
+    │   ╱   ╲
+    │  ╱     ╲___              ← 처음 올라갔다가 디케이
+    ┼─╱──────────────────── t   (t · e^(-αt) 형태)
+</code></pre>
+<h3 id="96-r-값에-따른-pole-궤적-슬라이드-21-">9.6 R 값에 따른 Pole 궤적 (슬라이드 21) ★★★</h3>
+<pre><code>           jω
+            ▲   R=0 ●  (j ω축 위)
+            │  ●
+       0&lt;R&lt; │ ●
+       2L/√LC│●
+   ╳╳╳╳╳╳╳╳●╳────────── σ   R = 2L/√LC (중근)
+            │●          R &gt; 2L/√LC : 실수축 위 두 점
+       0&lt;R&lt; │ ●
+       2L/√LC│  ●
+            │   ●
+            │   R=0 ●
+</code></pre>
+<p>★ <strong>R이 증가하면</strong>:
+- pole pair가 $j\omega$축 위(R=0) → LHP로 곡선 그리며 진입 (R 증가) → 중근(R=2L/√LC) → 실수축 위 두 점으로 분리 (R 더 증가)
+- <strong>Damping 강도가 증가</strong> — STT 비유:</p>
+<blockquote>
+<p><strong>"저항이 크다는 말은 오실레이션 할 수 있는 가능성이 줄어든다. 그래서 오실레이션을 댐핑한다. 무거운 거 올려놓으면 진동을 잘할 수 없어요."</strong></p>
+</blockquote>
+<h3 id="97-r-값에-따른--거동-요약-슬라이드-20">9.7 R 값에 따른 $h(t)$ 거동 요약 (슬라이드 20)</h3>
+<pre><code>   Marginally           Stable                        
+   stable     ←──────────────────────────────→        
+              │                                        
+   ●          │                       │                
+   R=0      0 │ 0&lt;R&lt;2L/√LC   R=2L/√LC │   R&gt;2L/√LC
+              │              (중근)     │              
+   ↓          ↓               ↓        ↓               
+   h(t)       h(t)           h(t)      h(t)            
+   영구       감쇠            올라갔다  진동 없이       
+   진동       진동            디케이    디케이          
+</code></pre>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/13_2_rlc_r_sweep.html">13_2_rlc_r_sweep.html</a>
+$R$ 슬라이더로 0~3·$2L/\sqrt{LC}$ 범위를 휘저으며 pole 위치 · $h(t)$ · $|H(\omega)|$ 세 패널이 동시에 변하는 모습 관찰. 4 케이스 경계(R=0, R=2L/√LC)를 가로지를 때 거동이 어떻게 질적 점프하는지 직접 확인.</p>
+</blockquote>
+<hr />
+<h2 id="10--vs--효과-분리-슬라이드-2228">10. $\sigma_0$ vs $\omega_0$ 효과 분리 (슬라이드 22~28)</h2>
+<p>Case 2 (underdamped) 의 $H(s)$ 를 다음과 같이 쓰면:</p>
+<p>$$p_{1,2} = -\sigma_0 \pm j\omega_0, \qquad \sigma_0 = R/(2L),\ \omega_0 = \sqrt{1/(LC) - (R/2L)^2}$$</p>
+<p>$$h(t) = A\, e^{-\sigma_0 t} \cos(\omega_0 t + \theta)\, u(t)$$</p>
+<table>
+<thead>
+<tr>
+<th>파라미터</th>
+<th>의미</th>
+<th>변화 효과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$\sigma_0$ (= pole의 $-$실수값)</td>
+<td><strong>Damping</strong>, $j\omega$축으로부터의 거리</td>
+<td>$\sigma_0$ ↓ ($j\omega$축에 가까이) → $h(t)$ 더 오래 지속 + $|H(\omega)|$ peak 더 sharp/tall</td>
+</tr>
+<tr>
+<td>$\omega_0$ (= pole의 허수값)</td>
+<td><strong>Oscillation frequency</strong></td>
+<td>$\omega_0$ ↑ → $h(t)$ 진동 주기 짧아짐 + $|H(\omega)|$ peak 위치가 $\pm\omega_0$ 로 이동</td>
+</tr>
+</tbody>
+</table>
+<h3 id="101--변화-효과-슬라이드-2325--고정">10.1 $\sigma_0$ 변화 효과 (슬라이드 23~25, $\omega_0 = 866$ 고정)</h3>
+<table>
+<thead>
+<tr>
+<th>$\sigma_0$ (1/sec)</th>
+<th>$h(t)$ 지속 시간</th>
+<th>$|H(\omega)|$ peak 높이</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>500</td>
+<td>짧음 (~0.01 sec)</td>
+<td>~1 (낮고 broad)</td>
+</tr>
+<tr>
+<td>200</td>
+<td>중간 (~0.03 sec)</td>
+<td>~2</td>
+</tr>
+<tr>
+<td>50</td>
+<td>길음 (~0.1 sec)</td>
+<td>~9 (높고 sharp)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="102--변화-효과-슬라이드-2628--고정">10.2 $\omega_0$ 변화 효과 (슬라이드 26~28, $\sigma_0 = 200$ 고정)</h3>
+<table>
+<thead>
+<tr>
+<th>$\omega_0$ (rad/sec)</th>
+<th>$h(t)$ 진동 주기</th>
+<th>$|H(\omega)|$ peak 위치</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>866</td>
+<td>긴 주기</td>
+<td>$\omega = \pm 866$</td>
+</tr>
+<tr>
+<td>1200</td>
+<td>중간</td>
+<td>$\omega = \pm 1200$ (더 바깥쪽)</td>
+</tr>
+<tr>
+<td>2500</td>
+<td>짧음 (촘촘)</td>
+<td>$\omega = \pm 2500$ (훨씬 바깥쪽)</td>
+</tr>
+</tbody>
+</table>
+<p>★ <strong>두 파라미터의 효과 분리</strong>:
+- $\sigma_0$ ↔ <strong>얼마나 빨리 감쇠하나 + peak 폭</strong> (시상수·Q-factor 관련)
+- $\omega_0$ ↔ <strong>어떤 주파수에서 공진하나 + 진동 속도</strong></p>
+<blockquote>
+<p>🎚️ <strong>인터랙티브 시각화</strong>: <a href="./interactive/13_2_sigma_omega.html">13_2_sigma_omega.html</a>
+$\sigma_0$, $\omega_0$ 두 독립 슬라이더로 pole 위치를 LHP 안에서 이동시키며 $h(t)$와 $|H(\omega)|$ 양쪽 변화를 동시에 관찰. 슬라이드 23~28 6장의 효과를 한 화면에 통합.</p>
+</blockquote>
+<hr />
+<h2 id="11-lti-system-response-to-sinusoid--causal-슬라이드-3033">11. LTI System Response to Sinusoid — Causal! (슬라이드 30~33)</h2>
+<h3 id="111-causal-sinusoid-input">11.1 Causal Sinusoid Input</h3>
+<p>이전(FT 기반)에는 $x(t) = A\cos(\omega_0 t + \theta)$ 가 $-\infty &lt; t &lt; \infty$ 인 양방향 정현파였다. LT 기반에서는 <strong>causal</strong> 신호:</p>
+<p>$$x(t) = \begin{cases} A\cos(\omega_0 t + \theta), &amp; t \geq 0 \\ 0, &amp; t &lt; 0 \end{cases} = A\cos(\omega_0 t + \theta)\, u(t)$$</p>
+<p>편의상 $\theta = 0$ 로 단순화 (선형성으로 일반 $\theta$ 처리 가능):</p>
+<p>$$X(s) = \dfrac{As}{s^2 + \omega_0^2} = \dfrac{As}{(s + j\omega_0)(s - j\omega_0)}$$</p>
+<p>(LT table — sine/cosine pair 직접 적용.)</p>
+<h3 id="112-pfe--transient--steady-state-분리-슬라이드-31">11.2 PFE — Transient + Steady-State 분리 (슬라이드 31)</h3>
+<p><strong>Zero-state 가정</strong> (IC 모두 0):</p>
+<p>$$Y(s) = H(s) X(s) = \dfrac{As\, B(s)}{A(s)\, (s + j\omega_0)(s - j\omega_0)}$$</p>
+<p>PFE:</p>
+<p>$$Y(s) = \underbrace{\dfrac{\gamma(s)}{A(s)}}_{Y_t(s)} + \underbrace{\dfrac{(A/2) H(j\omega_0)}{s - j\omega_0} + \dfrac{(A/2) \overline{H(j\omega_0)}}{s + j\omega_0}}_{Y_{ss}(s)}$$</p>
+<table>
+<thead>
+<tr>
+<th>부분</th>
+<th>분모의 폴</th>
+<th>ILT 후</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$\gamma(s)/A(s)$</td>
+<td><strong>시스템 폴</strong> ($A(s)$의 근)</td>
+<td><strong>Transient response</strong> $y_t(t)$</td>
+</tr>
+<tr>
+<td>$(A/2)H(j\omega_0)/(s \mp j\omega_0)$</td>
+<td><strong>입력 폴</strong> ($\pm j\omega_0$)</td>
+<td><strong>Steady-state response</strong> $y_{ss}(t)$</td>
+</tr>
+</tbody>
+</table>
+<h3 id="113-ilt-결과-슬라이드-31">11.3 ILT 결과 (슬라이드 31)</h3>
+<p>$$\boxed{\;y(t) = y_t(t) + A\, |H(j\omega_0)|\, \cos(\omega_0 t + \angle H(j\omega_0)), \qquad t \geq 0\;}$$</p>
+<p><strong>비교</strong>: 이전 FT 방식과 두 가지 차이:
+1. <strong>$t \geq 0$ 만 정의</strong> (causal!)
+2. <strong>추가 항 $y_t(t)$ 존재</strong> (transient)</p>
+<h3 id="114-transient--거동-슬라이드-32">11.4 Transient $y_t(t)$ 거동 (슬라이드 32)</h3>
+<p>$$Y_t(s) = \dfrac{\gamma(s)}{A(s)}$$</p>
+<p>★ <strong>$A(s)$는 시스템의 특성다항식</strong> → 그 근이 시스템 폴.</p>
+<ul>
+<li>시스템이 <strong>stable</strong> ⇒ 모든 폴이 LHP ⇒ $y_t(t)$ 가 <strong>decay</strong> (디케이).</li>
+<li><strong>얼마나 빨리 디케이?</strong> pole의 real part가 결정.</li>
+<li><strong>$j\omega$축에 가장 가까운 pole이 "dominant"</strong> — 가장 오래 살아남는 항.</li>
+<li>충분한 시간 후, 살아남는 것은:</li>
+</ul>
+<p>$$\boxed{\;y_{ss}(t) = A\, |H(j\omega_0)|\, \cos(\omega_0 t + \angle H(j\omega_0)), \quad t \geq 0\;}$$</p>
+<p>★ <strong>Steady-state response는 FT 기반 결과와 정확히 동일</strong>.</p>
+<h3 id="115-rc-회로-예시-슬라이드-33-rc--1-sec">11.5 RC 회로 예시 (슬라이드 33, RC = 1 sec)</h3>
+<pre><code>   y_t(t)       (transient)
+    ▲
+    │\           ← 초기 음의 transient에서 0으로 디케이
+    │ \
+    ┼──\___________________ t
+    0  ~5sec (5τ 후 거의 0)
+
+   y_ss(t)      (steady-state)
+    ▲   ╱╲    ╱╲    ╱╲    ╱╲
+    │  ╱  ╲  ╱  ╲  ╱  ╲  ╱  ╲     ← 영구 코사인
+    ┼─────────────────────── t
+    │ ╲╱   ╲╱   ╲╱   ╲╱
+
+   y(t) = y_t + y_ss
+    ▲      
+    │ ╲╱╲╱╲╱╲╱╲╱╲╱╲    ← 시작 부분 transient + 정상상태로 수렴
+    ┼─────────────────────── t
+       (처음 ~5sec 동안 transient가 보임,
+        그 후엔 y_ss 와 거의 같음)
+</code></pre>
+<hr />
+<h2 id="12-arbitrary-signal에-대한-response-슬라이드-34">12. Arbitrary Signal에 대한 Response (슬라이드 34)</h2>
+<p>일반 입력 $X(s) = N_X(s)/D_X(s)$ (rational) 에 대해:</p>
+<p>$$Y(s) = H(s) X(s) = \dfrac{B(s) N_X(s)}{A(s)\, D_X(s)}$$</p>
+<p>$X(s)$와 $H(s)$ 에 <strong>공통 폴이 없으면</strong> PFE:</p>
+<p>$$Y(s) = \underbrace{\dfrac{E(s)}{A(s)}}_{Y_t(s)} + \underbrace{\dfrac{F(s)}{D_X(s)}}_{Y_{ss}(s)}$$</p>
+<table>
+<thead>
+<tr>
+<th>부분</th>
+<th>분모</th>
+<th>시간 영역</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Transient</strong> $y_t(t)$</td>
+<td>System Den. $A(s)$</td>
+<td><strong>시스템 stable 이면 디케이</strong></td>
+</tr>
+<tr>
+<td><strong>Steady-State</strong> $y_{ss}(t)$</td>
+<td>Signal Den. $D_X(s)$</td>
+<td><strong>입력이 지속되는 한 유지</strong></td>
+</tr>
+</tbody>
+</table>
+<p>$$\boxed{\;y(t) = y_t(t) + y_{ss}(t)\;}$$</p>
+<p>★ <strong>시스템 stable 가정</strong> 하에 일반 입력 → 출력 분해의 완성된 형태. (공통 폴이 있을 경우 중근 → $t \cdot e^{p t}$ 형태로 수정 — 1교시 §6.2, 워크시트 W.7 참고.)</p>
+<blockquote>
+<p>$E(s), F(s)$ 는 PFE 과정에서 나오는 "어떤" 다항식 — 구체적 형태는 입력·시스템에 따라 다름.</p>
+</blockquote>
+<hr />
+<h2 id="w-워크시트-연습-문제">W. 워크시트 연습 문제</h2>
+<blockquote>
+<p><strong>출처</strong>: <code>../13주차/worksheet/worksheet(13주차-2교시).pdf</code>
+모범답안은 본 정리노트에 포함하지 않음 (CLAUDE.md <code>worksheet 모범답안 모음(누적)/</code> 참조 금지). 풀이는 별도 자료에서 확인.</p>
+</blockquote>
+<h3 id="w1-transfer-function-of-an-lti-system--ae">W.1 Transfer Function of an LTI System — (a)~(e)</h3>
+<blockquote>
+<p><strong>(a)</strong> LTI 시스템의 전달함수(transfer function)를 입력신호의 라플라스 변환 및 출력신호의 라플라스 변환을 이용하여 정의하세요.</p>
+<p><strong>(b)</strong> $a_3 \dfrac{d^3 y(t)}{dt^3} + a_2 \dfrac{d^2 y(t)}{dt^2} + a_1 \dfrac{dy(t)}{dt} + a_0 y(t) = b_2 \dfrac{d^2 x(t)}{dt^2} + b_1 \dfrac{dx(t)}{dt} + b_0 x(t)$ 로 정의되는 LTI 시스템의 전달함수를 구하세요.</p>
+<p><strong>(c)</strong> $4 \dfrac{d^2 y(t)}{dt^2} + 5 \dfrac{dy(t)}{dt} + y(t) = 4 \dfrac{dx(t)}{dt} + 8 x(t)$ 로 정의되는 LTI 시스템의 전달함수를 구하세요. 시스템의 pole과 zero를 구하고, pole-zero plot을 스케치하세요.</p>
+<p><strong>(d)</strong> $4 \dfrac{d^3 y(t)}{dt^3} - 3 \dfrac{d^2 y(t)}{dt^2} - 9 \dfrac{dy(t)}{dt} - 2 y(t) = 4 \dfrac{d^2 x(t)}{dt^2} - 4 \dfrac{dx(t)}{dt} - 8 x(t)$ 로 정의되는 LTI 시스템의 전달함수를 구하세요. 시스템의 pole과 zero를 구하고, pole-zero plot을 스케치하세요.</p>
+<p><strong>(e)</strong> $4 \dfrac{d^2 y(t)}{dt^2} - 5 \dfrac{dy(t)}{dt} + y(t) = 4 \dfrac{dx(t)}{dt} + 4 x(t)$ 로 정의되는 LTI 시스템의 전달함수를 구하세요. 시스템의 pole과 zero를 구하고, pole-zero plot을 스케치하세요.</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#31-정의-슬라이드-9">§3.1~3.2 Pole/Zero 정의</a>, <a href="#35-pole-zero-plot-예제-슬라이드-10">§3.5 Pole-Zero plot 예제</a>, <a href="#7-모든-pole이-lhp--stability-증명-스케치-슬라이드-79">§7 안정성 조건</a></li>
+<li><strong>접근 단서</strong>:</li>
+<li>(a) Zero-state 가정 → $H(s) = Y(s)/X(s)$.</li>
+<li>(b) 표준형으로: 양변 전체에 $1/a_3$ 곱해 분모 최고차 계수 1로 → $H(s) = (b_2 s^2 + b_1 s + b_0)/(a_3 s^3 + a_2 s^2 + a_1 s + a_0)$.</li>
+<li>(c) 표준형: $H(s) = (s + 2)/(s^2 + 1.25 s + 0.25) = (s+2)/[(s+1)(s+0.25)]$. Zero: $-2$. Pole: $-1, -0.25$ — 둘 다 LHP → <strong>stable</strong>.</li>
+<li>(d) 분모 3차 다항식 — 인수정리(±1, ±2 대입) 또는 합성제법으로 인수분해. <strong>분모 계수가 일부 음수</strong> → 일부 pole이 RHP일 가능성. <strong>★ Stable 인지 확인 필요</strong>.</li>
+<li>(e) 표준형: $H(s) = (s+1)/(s^2 - 1.25 s + 0.25) = (s+1)/[(s-1)(s-0.25)]$. Pole: $+1, +0.25$ — 둘 다 RHP → <strong>unstable</strong>! Zero-pole plot에서 pole 위치 확인.</li>
+</ul>
+<h3 id="w2-transfer-function-from-rlc-circuit-그림-회로">W.2 Transfer Function from RLC Circuit (그림 회로)</h3>
+<blockquote>
+<p>다음의 회로 [$L$ — $C$ — $R$ 직렬, $R$ 양단 출력 ($y(t)$)] 를 고려하라.</p>
+<p><strong>(a)</strong> 입력신호 $x(t)$ 에 대한 출력신호 $y(t)$ 로 정의되는 LTI 시스템의 전달함수를 구하세요.</p>
+<p><strong>(b)</strong> 시스템의 pole과 zero를 구하세요.</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#21-s-variable-impedance--페이저법의-일반화">§2.1 s-variable Impedance</a>, <a href="#22-예제--rlc-직렬--양단-출력-슬라이드-7">§2.2 Voltage Divider</a>, <a href="#23-표준형-standard-form--분모-최고차-계수--1">§2.3 표준형 변환</a></li>
+<li><strong>접근 단서</strong>:</li>
+<li>$Z_L(s) = Ls$, $Z_C(s) = 1/(Cs)$, $Z_R(s) = R$.</li>
+<li><strong>출력이 $R$ 양단</strong> (이전 슬라이드 예제와 다름!) → Voltage Divider: $Y(s) = \dfrac{R}{Ls + 1/(Cs) + R} X(s)$.</li>
+<li>분자·분모에 $Cs$ → $H(s) = \dfrac{RCs}{LCs^2 + RCs + 1}$.</li>
+<li>표준형 ($s^2$ 계수 1): $H(s) = \dfrac{(R/L)\, s}{s^2 + (R/L)\, s + 1/(LC)}$.</li>
+<li><strong>Zero</strong>: $s = 0$ (분자 = 0). <strong>Pole</strong>: §9.1과 동일 quadratic → $p_{1,2} = -R/(2L) \pm \sqrt{(R/2L)^2 - 1/(LC)}$.</li>
+</ul>
+<h3 id="w3-frequency-response-of-an-lti-system--ad">W.3 Frequency Response of an LTI System — (a)~(d)</h3>
+<blockquote>
+<p>다음 각 전달함수로 주어진 LTI 시스템의 pole-zero plot을 그리고, 주파수 응답(진폭)을 수식으로 구하고 스케치하세요.</p>
+<p><strong>(a)</strong> $H(s) = \dfrac{s}{s^2 + 4s - 12}$</p>
+<p><strong>(b)</strong> $H(s) = \dfrac{s}{s^2 + 2s + 5}$</p>
+<p><strong>(c)</strong> $H(s) = \dfrac{s-1}{s^2 + 2s - 3}$</p>
+<p><strong>(d)</strong> $H(s) = \dfrac{s-3}{s^2 + 3s + 2}$</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#35-pole-zero-plot-예제-슬라이드-10">§3.5 Pole-Zero plot 예제</a>, <a href="#43-frequency-response---표면의-축-슬라이스--슬라이드-1314">§4.3 Frequency Response = jω축 슬라이스</a>, <a href="#44-pole-위치와-frequency-response-슬라이드-14">§4.4 Pole 위치와 응답</a></li>
+<li><strong>접근 단서</strong>:</li>
+<li>(a) 분모 인수분해: $s^2 + 4s - 12 = (s+6)(s-2)$ → pole $-6, +2$ — <strong>하나가 RHP! unstable</strong> → $H(\omega)$ 정의 안 됨 (ROC가 $j\omega$축 포함 안 함). 그래도 형식적으로 $H(s)|_{s=j\omega}$ 진폭 계산 가능. $|H(\omega)| = |j\omega| / |(j\omega+6)(j\omega-2)| = \omega/\sqrt{(\omega^2+36)(\omega^2+4)}$.</li>
+<li>(b) $s^2 + 2s + 5 = (s+1)^2 + 4$ → pole $-1 \pm j2$ — LHP → <strong>stable</strong>. Zero: $s=0$. $|H(\omega)| = \omega/\sqrt{(5-\omega^2)^2 + 4\omega^2}$. Bandpass 형태 (zero at DC, peak 근처에서 sharper).</li>
+<li>(c) $s^2 + 2s - 3 = (s+3)(s-1)$ → pole $-3, +1$ → <strong>unstable</strong>. 분자 $s-1$ = pole $+1$ 과 <strong>상쇄(common root)</strong> → $H(s) = 1/(s+3)$ — 1차 시스템으로 축소! 이후 stable LPF로 분석.</li>
+<li>(d) $s^2 + 3s + 2 = (s+1)(s+2)$ → pole $-1, -2$ — LHP → <strong>stable</strong>. Zero: $s = +3$ (RHP zero — non-minimum phase!). $|H(\omega)|$ 계산 시 $|j\omega - 3| = \sqrt{\omega^2 + 9}$ 사용 (RHP zero라도 진폭 응답에는 정상적으로 기여).</li>
+</ul>
+<h3 id="w4-responses-from-a-pole-zero-plot--ad">W.4 Responses from a Pole-Zero Plot — (a)~(d)</h3>
+<blockquote>
+<p>다음에 주어지는 각각의 pole-zero plot에 대하여 LTI 시스템의 전달함수와 주파수 응답(진폭)을 수식으로 구하세요.</p>
+<p><strong>(a)</strong> Zeros: $+1$ (실수). Poles: $-2$, $-1 \pm j1$.</p>
+<p><strong>(b)</strong> Zeros: $0$ (원점). Poles: $-2$, $\pm j2$.</p>
+<p><strong>(c)</strong> Zeros: $\pm j2$. Poles: $-2$, $+1$.</p>
+<p><strong>(d)</strong> Zeros: $+1$. Poles: $-2$, $-1 \pm j2$.</p>
+</blockquote>
+<ul>
+<li><strong>관련 개념</strong>: <a href="#32-인수분해-형태-슬라이드-9">§3.2 인수분해 형태</a>, <a href="#36-pole-zero-plot으로--복원-슬라이드-10">§3.6 Pole-Zero plot으로 H(s) 복원</a>, <a href="#4-pole-zero-plot으로-보는--와-frequency-response">§4 |H(s)| 표면도와 frequency response</a></li>
+<li><strong>접근 단서</strong>:</li>
+<li>공통: $H(s) = b_M \cdot \dfrac{\prod(s - z_i)}{\prod(s - p_j)}$. <strong>$b_M$ 은 plot으로부터 결정 불가</strong> → 일반성을 잃지 않고 $b_M = 1$ 가정 (또는 미정 상수로 표기).</li>
+<li>(a) $H(s) = (s - 1)/[(s+2)(s+1-j)(s+1+j)] = (s-1)/[(s+2)(s^2+2s+2)]$. Pole이 모두 LHP → stable, RHP zero (s=1) → non-minimum phase.</li>
+<li>(b) $H(s) = s / [(s+2)(s^2 + 4)]$. <strong>Pole 두 개가 $j\omega$축 위 ($\pm j2$)</strong> → <strong>marginally stable</strong> (★ 슬라이드 12 케이스). 입력이 $\cos(2t)$면 resonance.</li>
+<li>(c) $H(s) = (s^2 + 4) / [(s+2)(s-1)]$. Pole $+1$ → <strong>unstable</strong>.</li>
+<li>(d) $H(s) = (s-1)/[(s+2)(s^2 + 2s + 5)]$. Pole 모두 LHP → stable, RHP zero (s=1) → non-minimum phase. $|H(\omega)|$: 분자에 $\sqrt{1 + \omega^2}$, 분모에 $\sqrt{4 + \omega^2} \cdot \sqrt{(5-\omega^2)^2 + 4\omega^2}$.</li>
+</ul>
+<hr />
+<h2 id="끝-2-한-페이지-요약">(끝-2). 한 페이지 요약</h2>
+<pre><code>┌──────────────────────────────────────────────────────────────────┐
+│  RLC 회로                                                          │
+│  R, L, C → Z_R = R, Z_L = Ls, Z_C = 1/(Cs)                       │
+│  Voltage Divider → 표준형 H(s) = B(s)/A(s) (분모 최고차 = 1)        │
+└────────────────────┬─────────────────────────────────────────────┘
+                     │  인수분해
+                     ▼
+┌──────────────────────────────────────────────────────────────────┐
+│  H(s) = b_M · ∏(s - z_i) / ∏(s - p_j)                            │
+│  Zeros {z_i}: B(s) = 0 — |H(s)| = 0 인 점                         │
+│  Poles {p_j}: A(s) = 0 — |H(s)| = ∞ 인 점                         │
+│  ★ Proper rational: N &gt; M                                         │
+│  ★ No common roots: z_i ≠ p_j                                     │
+│  ★ Pole-Zero plot으로 H(s) 결정 (단, b_M 제외)                     │
+└────────────────────┬─────────────────────────────────────────────┘
+                     │  s-plane 위에 ○ ×
+                     ▼
+┌──────────────────────────────────────────────────────────────────┐
+│  |H(s)| 표면도 — 탄성 막                                            │
+│  Pole에서 무한 봉우리 ⛰️, Zero에서 0 골짜기                          │
+│  ROC = max_i Re{p_i} 의 오른쪽 (수직선)                            │
+└────────────────────┬─────────────────────────────────────────────┘
+                     │  s = jω 단면
+                     ▼
+┌──────────────────────────────────────────────────────────────────┐
+│  Frequency Response H(ω) = H(s)|_{s=jω}                          │
+│  ★ Pole이 jω축에 가까울수록 → sharper, taller peak                  │
+│  ★ jω축이 ROC에 포함되어야 H(ω) 존재 (= Stable!)                    │
+└────────────────────┬─────────────────────────────────────────────┘
+                     │
+                     ▼
+┌──────────────────────────────────────────────────────────────────┐
+│  BIBO STABILITY ⇔ 모든 pole이 OLH(Open Left-Half)                │
+│     Re{p_i} &lt; 0  for all i = 1, …, N                             │
+│  ⇔ ∫|h(t)|dt &lt; ∞                                                  │
+│  ⇔ ROC includes jω-axis                                          │
+│  ⇔ H(ω) exists                                                   │
+│                                                                  │
+│  Marginally Stable: distinct pole on jω-axis (resonance 위험)     │
+│  Unstable: RHP pole or repeated jω pole                          │
+└────────────────────┬─────────────────────────────────────────────┘
+                     │  RLC 4 케이스 ($R$ sweep, $L,C$ fixed)
+                     ▼
+┌──────────────────────────────────────────────────────────────────┐
+│  R = 0        : ±j/√LC      jω축 위      Marginally Stable        │
+│  0&lt;R&lt;2L/√LC   : -R/2L ±jω₀  LHP 복소     Underdamped (감쇠 진동)   │
+│  R = 2L/√LC   : -R/2L (중근) LHP 실수    Critically damped        │
+│  R &gt; 2L/√LC   : σ₁, σ₂ (실수) LHP 두 점  Overdamped (단조 디케이)   │
+└────────────────────┬─────────────────────────────────────────────┘
+                     │  사인 입력 (causal)
+                     ▼
+┌──────────────────────────────────────────────────────────────────┐
+│  x(t) = A cos(ω₀ t) u(t),  Y(s) = H(s) X(s)                      │
+│                                                                  │
+│   PFE → Y(s) =  γ(s)/A(s)  +  [(A/2)H(jω₀)/(s-jω₀) + conj.]      │
+│                 ↓                  ↓                              │
+│   Inverse LT:   y_t(t)             y_ss(t)                        │
+│                  ↓                  ↓                              │
+│   y(t) = y_t(t) + A|H(jω₀)| cos(ω₀ t + ∠H(jω₀)),   t ≥ 0          │
+│         ────────  ─────────────────────────────                  │
+│         시스템 폴        steady-state                              │
+│         (stable이면     (FT 기반 결과와 동일!)                      │
+│          디케이)                                                  │
+└──────────────────────────────────────────────────────────────────┘
+</code></pre>
+<hr />
+<h2 id="끝-1-시험퀴즈-포인트-체크리스트">(끝-1). 시험·퀴즈 포인트 체크리스트</h2>
+<h3 id="본문-개념-212">본문 개념 (§2~§12)</h3>
+<ul>
+<li><input type="checkbox" disabled> <strong>s-variable impedance</strong> $Z_L(s) = Ls$, $Z_C(s) = 1/(Cs)$ 정확히 쓸 수 있나? Frequency Response 풀 때 $j\omega$ → $s$ 변환 즉시? — §2.1</li>
+<li><input type="checkbox" disabled> <strong>표준형(standard form) 변환</strong>: 분모 최고차 계수를 1로 만드는 절차 (RLC 예제 5단계) 즉답 가능? — §2.3</li>
+<li><input type="checkbox" disabled> <strong>Pole/Zero 정의</strong> $|H(s)| \to \infty$ vs $|H(s)| = 0$ — 어느 다항식의 근에 해당하는지 매핑 가능? — §3.1</li>
+<li><input type="checkbox" disabled> <strong>Proper rational 조건</strong> $N &gt; M$ 의 물리적 이유 (h(t)에 $\delta$ 텀이 들어가지 않으려면) 설명 가능? — §3.3</li>
+<li><input type="checkbox" disabled> <strong>No common roots</strong> — 공통 인수 상쇄 후 정리하는 절차 적용 가능? — §3.4</li>
+<li><input type="checkbox" disabled> <strong>Pole-Zero plot 그리기</strong> — 인수분해 결과로부터 ○ × s-plane 위에 즉시 배치 가능? — §3.5</li>
+<li><input type="checkbox" disabled> <strong>Pole-Zero plot으로 $H(s)$ 복원</strong> — $b_M$ 만 미지로 두고 나머지는 결정 가능? — §3.6</li>
+<li><input type="checkbox" disabled> <strong>$|H(s)|$ 표면도 형상</strong> — pole = 무한 봉우리, zero = 0 골짜기, ROC 위치 즉답? — §4.1~4.2</li>
+<li><input type="checkbox" disabled> <strong>Frequency Response = $j\omega$축 단면</strong> — slicing 방향 이해? — §4.3</li>
+<li><input type="checkbox" disabled> <strong>Pole이 $j\omega$축에 가까울수록 peak가 sharp/tall</strong> 메커니즘 (분모 $|j\omega - p|$ 가 작아지므로) 설명 가능? — §4.4</li>
+<li><input type="checkbox" disabled> <strong>CT System Relationships 6 sources 표</strong> — DE/h(t)/H(s)/H(ω)/Pole-Zero/Circuit 각각에서 얻을 수 있는 것·조건 즉답? — §5.2</li>
+<li><input type="checkbox" disabled> <strong>BIBO Stability 수학적 정의</strong> $|x| \leq C_1 &lt; \infty \Rightarrow |y| \leq C_2 &lt; \infty$ 정확히 쓸 수 있나? — §6.2</li>
+<li><input type="checkbox" disabled> <strong>두 stability check 등가성</strong> $\int |h| dt &lt; \infty \Leftrightarrow \mathrm{Re}\{p_i\} &lt; 0\ \forall i$ — §6.3</li>
+<li><input type="checkbox" disabled> <strong>Open Left-Half (OLH)</strong>: "open"의 의미 — $j\omega$축 빼고 LHP만 — §6.4</li>
+<li><input type="checkbox" disabled> <strong>PFE → $h_i(t)$ 4 형태</strong> (real/complex × distinct/repeated) — 각 형태 즉답? — §7.1</li>
+<li><input type="checkbox" disabled> <strong>Decay 조건 "real part negative"</strong> 두 distinct 케이스에 공통 적용? — §7.2</li>
+<li><input type="checkbox" disabled> <strong>Repeated case: $t^k$ vs $e^{\sigma t}$ race — exp wins</strong> ($\sigma &lt; 0$ 일 때) — §7.3</li>
+<li><input type="checkbox" disabled> <strong>Marginally Stable 정의</strong>: distinct on $j\omega$ ✓, repeated on $j\omega$ ✗ — §8.1</li>
+<li><input type="checkbox" disabled> <strong>Marginally stable이 좋지 않은 이유</strong> — resonance (입력 주파수가 시스템 자연주파수와 일치 → 발산) — §8.2</li>
+<li><input type="checkbox" disabled> <strong>Stable ⇔ ROC가 $j\omega$축 포함 ⇔ $H(\omega)$ 존재</strong> 3-way 동치 즉답? — §8.3</li>
+<li><input type="checkbox" disabled> <strong>RLC 4 케이스 ($R$ 값)</strong> — Marginal ($R=0$) / Underdamped / Critically / Overdamped 임계 $R = 2L/\sqrt{LC}$ — §9</li>
+<li><input type="checkbox" disabled> <strong>R 값에 따른 pole 궤적</strong> — $j\omega$축에서 곡선 진입 → 중근 → 실수 두 점 분리 — §9.6</li>
+<li><input type="checkbox" disabled> <strong>$\sigma_0$ vs $\omega_0$ 효과 분리</strong> — damping(폭) vs oscillation(주파수) — §10</li>
+<li><input type="checkbox" disabled> <strong>Causal sinusoid 입력에 대한 응답 분해</strong>: $y(t) = y_t(t) + A|H(j\omega_0)| \cos(\omega_0 t + \angle H(j\omega_0))$ — §11.3</li>
+<li><input type="checkbox" disabled> <strong>Steady-state vs Transient</strong> — 분모가 시스템 vs 입력으로부터 — §11.2~11.4</li>
+<li><input type="checkbox" disabled> <strong>Dominant pole</strong> = $j\omega$축에 가장 가까운 pole (transient에서 가장 오래 살아남음) — §11.4</li>
+<li><input type="checkbox" disabled> <strong>Arbitrary signal 응답</strong>: $y(t) = y_t(t) + y_{ss}(t)$, $y_t$ ← $A(s)$, $y_{ss}$ ← $D_X(s)$ — §12</li>
+</ul>
+<h3 id="워크시트-적용-w">워크시트 적용 (§W)</h3>
+<ul>
+<li><input type="checkbox" disabled> <strong>W.1(a)</strong>: $H(s) = Y(s)/X(s)$ zero-state 가정 정의 한 줄로? — §3.1</li>
+<li><input type="checkbox" disabled> <strong>W.1(b)</strong>: 3차 ODE의 일반 transfer function 표준형(분모 최고차 계수 1) 즉답? — §3, 1교시 §6.1</li>
+<li><input type="checkbox" disabled> <strong>W.1(c)</strong>: $(s+2)/[(s+1)(s+0.25)]$ 인수분해 + pole-zero plot 모두 LHP → <strong>stable</strong> 확인? — §3.5, §6.3</li>
+<li><input type="checkbox" disabled> <strong>W.1(d)</strong>: 3차 분모 인수분해 (인수정리 ±1, ±2 시도) → 일부 pole이 RHP일 가능성 → stability 검증? — §7.4</li>
+<li><input type="checkbox" disabled> <strong>W.1(e)</strong>: pole 모두 RHP ($+1, +0.25$) → <strong>unstable</strong> 명확히 인식? — §7.4</li>
+<li><input type="checkbox" disabled> <strong>W.2(a)</strong>: RLC 직렬, <strong>$R$ 양단 출력</strong> → Voltage Divider → $H(s) = (R/L)s / [s^2 + (R/L)s + 1/(LC)]$ 표준형 도출? — §2.2, §2.3</li>
+<li><input type="checkbox" disabled> <strong>W.2(b)</strong>: zero는 $s = 0$ (분자), pole은 §9.1 quadratic — 임계 R 케이스 식별 가능? — §3.1</li>
+<li><input type="checkbox" disabled> <strong>W.3(a)</strong>: $s^2 + 4s - 12 = (s+6)(s-2)$ → RHP pole → unstable. 형식적 $|H(\omega)|$ 계산은 가능. — §3.5, §6.3</li>
+<li><input type="checkbox" disabled> <strong>W.3(b)</strong>: $(s+1)^2 + 4$ → LHP 복소 켤레 pole → stable. Bandpass 형태 $|H(\omega)|$ — §4.4</li>
+<li><input type="checkbox" disabled> <strong>W.3(c)</strong>: $(s-1)$ 이 분자/분모에 동시 → <strong>common root 상쇄</strong> → $H(s) = 1/(s+3)$ 1차 LPF로 축소! — §3.4</li>
+<li><input type="checkbox" disabled> <strong>W.3(d)</strong>: RHP zero ($s=3$, non-minimum phase) + LHP pole 두 개 → stable이지만 <strong>위상 응답이 특수</strong>. 진폭만 보면 정상. — §3, §6.3</li>
+<li><input type="checkbox" disabled> <strong>W.4(a)~(d)</strong>: pole-zero plot으로부터 $H(s)$ 복원, $b_M$ 미정 상수로 두고 $|H(\omega)|$ 도출? — §3.6, §3.2</li>
+<li><input type="checkbox" disabled> <strong>W.4(b)</strong>: pole이 $\pm j2$ ($j\omega$축 위) → <strong>marginally stable</strong> 식별 + 입력 $\cos(2t)$ resonance 위험 인식? — §8.1, §8.2</li>
+<li><input type="checkbox" disabled> <strong>W.4(c)</strong>: pole $s=+1$ (RHP) → <strong>unstable</strong> 인식? — §7.4</li>
+</ul>
+<hr />
+<h2 id="끝-직전-강의13주차-1교시와의-연결-흐름">(끝). 직전 강의(13주차 1교시)와의 연결 흐름</h2>
+<table>
+<thead>
+<tr>
+<th>13주차 1교시 — LT로 ODE 풀기 본격 적용</th>
+<th>13주차 2교시 — Transfer Function 활용 + Stability</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$H(s) \triangleq B(s)/A(s) = \mathcal{L}\{h(t)\}$ 정의 (Ch.6.3 도입)</td>
+<td><strong>확장</strong>: RLC 회로로부터 직접 도출 (s-variable impedance) → §2</td>
+</tr>
+<tr>
+<td>미방 inspection으로 $H(s) = B/A$ 즉시 도출</td>
+<td><strong>인수분해</strong>로 pole-zero 추출 → s-plane 시각화 (§3)</td>
+</tr>
+<tr>
+<td>특성방정식 $A(s) = 0$ 의 근 = "시스템 모드"</td>
+<td><strong>이름 통일</strong>: A(s) 근 = system pole (시스템의 특성) → §3.1</td>
+</tr>
+<tr>
+<td>2차 시스템 4 케이스 ($\xi$값별 s-plane 분포)</td>
+<td><strong>일반화</strong>: pole 위치 = $|H(s)|$ 봉우리 + $H(\omega)$ 단면 (§4)</td>
+</tr>
+<tr>
+<td>Zero-Input + Zero-State (Transient + Steady-State) 3-항 분해</td>
+<td><strong>Stability</strong> = "모든 pole LHP" → transient 디케이 보장 (§6~7)</td>
+</tr>
+<tr>
+<td>안정성 언급 ("LHP 모든 근 → decay") — §9 Summarizing Remarks</td>
+<td><strong>BIBO 정의 + 수학적 등가성</strong> ($\int|h|&lt;\infty$ ⇔ Re{p}&lt;0) 완성 (§6.3)</td>
+</tr>
+<tr>
+<td>사인 입력에 대한 응답 (FT 기반 양방향 사인)</td>
+<td><strong>Causal sinusoid 응답</strong> = transient + steady-state, $y_{ss}$ = $A\|H(j\omega_0)\|\cos(\omega_0 t + \angle H(j\omega_0))$ (§11)</td>
+</tr>
+<tr>
+<td>Improper rational 제약 ($M &lt; N$)</td>
+<td><strong>Stability ⇔ ROC가 $j\omega$축 포함 ⇔ $H(\omega)$ 존재</strong> 의 핵심 결과 (§8.3)</td>
+</tr>
+<tr>
+<td>12주차 PFE 4 케이스 (distinct/repeated × real/complex)</td>
+<td><strong>모두 동원</strong>: 각 케이스가 stability 증명 (decay) + RLC 4 케이스 (marginal/under/crit/over) 모두에 사용 (§7.1, §9)</td>
+</tr>
+<tr>
+<td>(예고: 6.4절 System Stability)</td>
+<td>→ <strong>6.4절 완성</strong> — BIBO + Marginally Stable + RLC 4 케이스 + $\sigma_0/\omega_0$ 효과 + 사인 응답 분해</td>
+</tr>
+</tbody>
+</table>
+<div class="rh-footer">자동 생성 읽기 뷰 — 정본: <code>13주차_2교시_정리노트.md</code> · KaTeX 수식 렌더 · 다크/라이트 자동</div>
+</main>
+<script defer src="./assets/katex/katex.min.js"></script>
+<script defer src="./assets/katex/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,strict:false});"></script>
+</body>
+</html>

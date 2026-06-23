@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>정현파 시스템 응답 — Interactive</title>
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --bg:#fafafa; --panel:#ffffff; --text:#1a1a1a; --muted:#6a6a6a; --border:#e4e4e4;
+    --accent:#0066cc; --grid:#ececec; --axis:#9aa0a6;
+    --in:#6a6a6a; --out:#1f6fd6; --ok:#1f9c63; --warn:#c47d00;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0f1115; --panel:#181b22; --text:#e6e6e6; --muted:#9aa0a6; --border:#2a2f3a;
+      --accent:#4cc2ff; --grid:#242a34; --axis:#5b6470;
+      --in:#9aa0a6; --out:#4cc2ff; --ok:#36d29a; --warn:#e0a93b;
+    }
+  }
+  body{margin:0;background:var(--bg);color:var(--text);line-height:1.6;padding:24px;
+    font-family:"Pretendard",-apple-system,"Segoe UI","Apple SD Gothic Neo",sans-serif}
+  h1{font-size:1.4rem;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:.85rem;margin-bottom:18px}
+  .sub code{background:var(--panel);padding:1px 6px;border-radius:5px;border:1px solid var(--border)}
+  .layout{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}
+  @media (max-width:880px){.layout{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px}
+  svg{width:100%;height:auto;display:block}
+  .ctrl{margin-top:16px}
+  .ctrl label{display:flex;justify-content:space-between;font-size:.86rem;font-weight:600;margin-bottom:6px}
+  .ctrl input[type=range]{width:100%;accent-color:var(--accent)}
+  .val{color:var(--accent);font-variant-numeric:tabular-nums}
+  .card h2{font-size:1rem;margin:0 0 10px;border-bottom:1px solid var(--border);padding-bottom:6px}
+  .row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--border);font-size:.9rem}
+  .row b{font-variant-numeric:tabular-nums;color:var(--accent)}
+  .eq{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:9px 11px;margin:12px 0;
+    font-size:.86rem;overflow-x:auto;white-space:nowrap}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem;margin-top:10px;color:var(--muted)}
+  .legend i{display:inline-block;width:16px;height:0;border-top-width:3px;border-top-style:solid;vertical-align:middle;margin-right:5px}
+  .note{font-size:.82rem;color:var(--muted);margin-top:12px}
+  .grid-line{stroke:var(--grid);stroke-width:1}
+  .axis-line{stroke:var(--axis);stroke-width:1.1}
+  .axis-text{fill:var(--muted);font-size:11px}
+  .curve-in{fill:none;stroke:var(--in);stroke-width:1.6;stroke-dasharray:4 3}
+  .curve-out{fill:none;stroke:var(--out);stroke-width:2.4}
+  .dot-in{fill:var(--in)}
+  .dot-out{fill:var(--out)}
+</style>
+</head>
+<body>
+  <h1>② DT LTI 시스템의 정현파 응답</h1>
+  <div class="sub">출처: <code>15주차_2교시_정리노트.md</code> §3.1 · 시스템 H(Ω)=1/(1+e<sup>−jΩ</sup>)</div>
+
+  <div class="layout">
+    <div class="panel">
+      <svg id="plot" viewBox="0 0 620 360" role="img" aria-label="정현파 입력과 시스템 출력의 시간파형">
+        <g id="grid"></g>
+        <line id="zero" class="axis-line"></line>
+        <polyline id="cIn" class="curve-in" points=""></polyline>
+        <polyline id="cOut" class="curve-out" points=""></polyline>
+        <g id="dots"></g>
+      </svg>
+      <div class="legend">
+        <span><i style="border-color:var(--in);border-top-style:dashed"></i>입력 cos(Ω₀n)</span>
+        <span><i style="border-color:var(--out)"></i>출력 |H(Ω₀)|cos(Ω₀n+∠H(Ω₀))</span>
+      </div>
+      <div class="ctrl">
+        <label>입력 주파수 <span class="val">Ω₀/π = <span id="vW"></span></span></label>
+        <input id="sW" type="range" min="0.05" max="0.9" step="0.01" value="0.25">
+      </div>
+      <div class="note">LTI 시스템은 정현파에 <b>두 가지</b>만 한다: 진폭 ×|H(Ω₀)|, 위상 +∠H(Ω₀). 주파수 Ω₀ 자체는 불변.</div>
+    </div>
+
+    <div class="panel card">
+      <h2>상태</h2>
+      <div class="row"><span>입력 주파수 Ω₀/π</span><b id="rW"></b></div>
+      <div class="row"><span>진폭 이득 |H(Ω₀)|</span><b id="rMag"></b></div>
+      <div class="row"><span>위상 이동 ∠H(Ω₀)/π</span><b id="rPh"></b></div>
+      <div class="eq">|H(Ω)| = 1/(2|cos(Ω/2)|),  ∠H(Ω) = Ω/2</div>
+      <p style="font-size:.88rem;margin:.4rem 0">H(Ω) = 1/(1+e<sup>−jΩ</sup>) = e<sup>jΩ/2</sup>/(2cos(Ω/2)) — <b>선형 위상</b> Ω/2.</p>
+      <div class="note">★ Ω₀ → π 로 갈수록 cos(Ω₀/2)→0 이라 <b>|H|→∞</b>(극점) — 출력 진폭이 폭증한다.</div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  var W=620,H=360, mL=40,mR=16,mT=14,mB=34;
+  var pw=W-mL-mR, ph=H-mT-mB;
+  var nmax=24, ymax=1.2;
+  function mx(n){return mL+(n/nmax)*pw;}
+  function my(a){return mT+(1-(a+ymax)/(2*ymax))*ph;}
+
+  var gGrid=document.getElementById('grid');
+  var zero=document.getElementById('zero');
+  var cIn=document.getElementById('cIn');
+  var cOut=document.getElementById('cOut');
+  var gDots=document.getElementById('dots');
+  var sW=document.getElementById('sW');
+
+  function svg(t){return document.createElementNS('http://www.w3.org/2000/svg',t);}
+
+  function drawGrid(){
+    gGrid.textContent='';
+    var i,ln,tx;
+    for(i=0;i<=nmax;i+=4){
+      ln=svg('line');ln.setAttribute('class','grid-line');
+      ln.setAttribute('x1',mx(i));ln.setAttribute('y1',mT);ln.setAttribute('x2',mx(i));ln.setAttribute('y2',mT+ph);gGrid.appendChild(ln);
+      tx=svg('text');tx.setAttribute('class','axis-text');tx.setAttribute('x',mx(i));tx.setAttribute('y',mT+ph+16);tx.setAttribute('text-anchor','middle');tx.textContent=i;gGrid.appendChild(tx);
+    }
+    var xl=svg('text');xl.setAttribute('class','axis-text');xl.setAttribute('x',mL+pw);xl.setAttribute('y',mT+ph+30);xl.setAttribute('text-anchor','end');xl.textContent='n  (샘플)';gGrid.appendChild(xl);
+  }
+
+  function update(){
+    var w0=parseFloat(sW.value)*Math.PI;       // Ω0 (rad/sample)
+    var mag=1/(2*Math.cos(w0/2));               // |H(Ω0)|
+    var ph0=w0/2;                               // ∠H(Ω0)
+    ymax=Math.max(1.2, mag*1.12);
+    // zero axis
+    zero.setAttribute('x1',mL);zero.setAttribute('y1',my(0));zero.setAttribute('x2',mL+pw);zero.setAttribute('y2',my(0));
+    // continuous underlying curves
+    var Npt=480, pIn='', pOut='', i, t;
+    for(i=0;i<=Npt;i++){
+      t=nmax*i/Npt;
+      pIn+=mx(t).toFixed(1)+','+my(Math.cos(w0*t)).toFixed(1)+' ';
+      pOut+=mx(t).toFixed(1)+','+my(mag*Math.cos(w0*t+ph0)).toFixed(1)+' ';
+    }
+    cIn.setAttribute('points',pIn);
+    cOut.setAttribute('points',pOut);
+    // sample dots at integer n
+    gDots.textContent='';
+    for(i=0;i<=nmax;i++){
+      var di=svg('circle');di.setAttribute('class','dot-in');di.setAttribute('cx',mx(i));di.setAttribute('cy',my(Math.cos(w0*i)));di.setAttribute('r',2.2);gDots.appendChild(di);
+      var docc=svg('circle');docc.setAttribute('class','dot-out');docc.setAttribute('cx',mx(i));docc.setAttribute('cy',my(mag*Math.cos(w0*i+ph0)));docc.setAttribute('r',2.6);gDots.appendChild(docc);
+    }
+    document.getElementById('vW').textContent=parseFloat(sW.value).toFixed(2);
+    document.getElementById('rW').textContent=parseFloat(sW.value).toFixed(2);
+    document.getElementById('rMag').textContent=mag.toFixed(3);
+    document.getElementById('rPh').textContent=(ph0/Math.PI).toFixed(3);
+  }
+
+  sW.addEventListener('input',update);
+  drawGrid(); update();
+})();
+</script>
+</body>
+</html>

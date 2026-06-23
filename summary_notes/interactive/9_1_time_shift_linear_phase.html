@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time-Shift 선형 위상 — Interactive</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --border: #e0e0e0;
+    --accent: #0066cc;
+    --grid: #d4d4d4;
+    --axis: #5a5a5a;
+    --f1: #d94e3a;   /* 1Hz - red/orange */
+    --f1-soft: rgba(217, 78, 58, 0.15);
+    --f2: #2c6fb1;   /* 2Hz - blue */
+    --f2-soft: rgba(44, 111, 177, 0.15);
+    --highlight: #e8a43a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --border: #2c303a;
+      --accent: #4cc2ff;
+      --grid: #2c303a;
+      --axis: #707683;
+      --f1: #ff7a5c;
+      --f1-soft: rgba(255, 122, 92, 0.18);
+      --f2: #6db4f1;
+      --f2-soft: rgba(109, 180, 241, 0.18);
+      --highlight: #f1c64a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.55;
+    font-size: 14px;
+  }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .sub code { background: var(--panel); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border); font-size: 12px; }
+  .layout { display: grid; grid-template-columns: 1fr 360px; gap: 20px; }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px;
+  }
+  .panel h2 { font-size: 15px; margin: 0 0 12px; font-weight: 600; color: var(--text); }
+  .panel h3 { font-size: 13px; margin: 16px 0 6px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  svg { display: block; width: 100%; height: auto; max-width: 100%; }
+  .controls { margin-bottom: 12px; }
+  .ctl-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+  .ctl-row label { font-size: 13px; min-width: 60px; }
+  .ctl-row input[type=range] { flex: 1; accent-color: var(--accent); }
+  .ctl-row .val { font-variant-numeric: tabular-nums; min-width: 60px; text-align: right; font-size: 13px; color: var(--accent); font-weight: 600; }
+  .toggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; font-size: 13px; }
+  .toggle input { accent-color: var(--accent); }
+  .stat { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px 12px; background: var(--bg); border-radius: 6px; border: 1px solid var(--border); font-size: 13px; margin: 8px 0; }
+  .stat .key { color: var(--muted); }
+  .stat .val { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .legend { display: flex; gap: 16px; font-size: 12px; margin: 6px 0 12px; flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 8px; padding: 10px 12px; background: var(--bg); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; }
+  .formula { background: var(--bg); border: 1px solid var(--border); padding: 10px 12px; border-radius: 6px; font-family: "JetBrains Mono", "Consolas", monospace; font-size: 13px; margin: 8px 0; }
+  .axis-label { fill: var(--axis); font-size: 11px; }
+  .grid-line { stroke: var(--grid); stroke-width: 1; }
+  .axis-line { stroke: var(--axis); stroke-width: 1.2; }
+  .wave-original { fill: none; stroke-width: 2; stroke-linecap: round; opacity: 0.4; stroke-dasharray: 4 4; }
+  .wave-shifted { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+  .f1 { stroke: var(--f1); }
+  .f2 { stroke: var(--f2); }
+  .f1-bg { fill: var(--f1-soft); }
+  .f2-bg { fill: var(--f2-soft); }
+  .marker-line { stroke: var(--highlight); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .phase-arrow { stroke: var(--highlight); stroke-width: 2; fill: var(--highlight); }
+  .tick-text { fill: var(--axis); font-size: 11px; }
+</style>
+</head>
+<body>
+  <h1>Time-Shift Property — 선형 위상 시각화</h1>
+  <div class="sub">
+    출처: <code>9주차_1교시_정리노트.md</code> §3 — Time-Shift Property (P2)
+    · 슬라이드 p.7~11 (Supplementary 1)
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>시간 영역 — 1 Hz / 2 Hz 사인파의 동시 지연</h2>
+      <div class="legend">
+        <span><i style="background: var(--f1);"></i>sin(2π·1·t) — 1 Hz</span>
+        <span><i style="background: var(--f2);"></i>sin(2π·2·t) — 2 Hz</span>
+        <span style="color: var(--muted);"><i style="background: var(--axis); opacity: 0.4;"></i>원본 (점선)</span>
+      </div>
+      <svg id="time-svg" viewBox="0 0 720 320" preserveAspectRatio="xMidYMid meet"></svg>
+
+      <h3 style="margin-top: 20px;">위상 spectrum (∠Y(f) = ∠X(f) − 2π·f·t₀)</h3>
+      <svg id="phase-svg" viewBox="0 0 720 200" preserveAspectRatio="xMidYMid meet"></svg>
+
+      <div class="note">
+        ★ 핵심: 두 사인파에 <b>동일한 시간 지연 t₀</b>를 적용해도, 발생하는 위상은
+        <code>−2π·f·t₀</code> 로 <b>주파수에 비례해서 다르다</b>. 1 Hz는 −90°,
+        2 Hz는 −180° 등. 이것이 "<b>모양 보존 ⇔ 선형 위상</b>"의 직관.
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>제어판</h2>
+      <div class="controls">
+        <div class="ctl-row">
+          <label for="t0">t₀ (초)</label>
+          <input type="range" id="t0" min="0" max="0.5" step="0.005" value="0.25">
+          <span class="val" id="t0-val">0.250</span>
+        </div>
+        <div class="ctl-row">
+          <label class="toggle">
+            <input type="checkbox" id="forceConstant">
+            <span>두 주파수에 같은 위상 강제 (선형 위상 깨기)</span>
+          </label>
+        </div>
+        <div class="ctl-row">
+          <label class="toggle">
+            <input type="checkbox" id="showSum" checked>
+            <span>합 신호 (1Hz + 2Hz) 동시 표시</span>
+          </label>
+        </div>
+      </div>
+
+      <h3>현재 상태</h3>
+      <div class="stat">
+        <span class="key">1 Hz의 위상</span>
+        <span class="val" id="phase1">−90°</span>
+        <span class="key">2 Hz의 위상</span>
+        <span class="val" id="phase2">−180°</span>
+        <span class="key">위상 비례?</span>
+        <span class="val" id="ratio">2배 ✓ (선형)</span>
+      </div>
+
+      <h3>핵심 수식</h3>
+      <div class="formula">
+        F{x(t − t₀)} = e<sup>−jωt₀</sup> · X(ω)<br>
+        |Y(ω)| = |X(ω)|<br>
+        ∠Y(ω) = ∠X(ω) − ω·t₀
+      </div>
+
+      <h3>관찰 포인트</h3>
+      <div class="note" style="border-color: var(--f1);">
+        <b>"같은 위상 강제" 토글 ON</b>: 1Hz, 2Hz 모두 −90° → 합 신호의 모양이
+        원본과 <b>완전히 달라짐</b>. 시간축에서 "단순 지연"이 아니라 왜곡됨.
+      </div>
+      <div class="note" style="border-color: var(--accent); margin-top: 8px;">
+        <b>OFF (선형 위상)</b>: 1Hz=−2π·1·t₀, 2Hz=−2π·2·t₀ → 합 신호의
+        모양이 원본과 <b>정확히 동일</b>, 단지 t₀ 만큼 이동.
+      </div>
+    </div>
+  </div>
+
+<script>
+(function() {
+  const PI = Math.PI;
+  const t0Slider = document.getElementById('t0');
+  const t0Val = document.getElementById('t0-val');
+  const forceConstant = document.getElementById('forceConstant');
+  const showSum = document.getElementById('showSum');
+  const phase1El = document.getElementById('phase1');
+  const phase2El = document.getElementById('phase2');
+  const ratioEl = document.getElementById('ratio');
+  const timeSvg = document.getElementById('time-svg');
+  const phaseSvg = document.getElementById('phase-svg');
+
+  const W = 720, H = 320;
+  const padL = 50, padR = 16, padT = 18, padB = 36;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  // Time domain plot config
+  const tMin = 0, tMax = 2.5;       // seconds
+  const yMin = -2.4, yMax = 2.4;
+  function tx(t) { return padL + (t - tMin) / (tMax - tMin) * plotW; }
+  function ty(y) { return padT + (yMax - y) / (yMax - yMin) * plotH; }
+
+  // Phase plot config
+  const fMin = 0, fMax = 3;
+  const phMin = -2 * PI, phMax = PI / 4;
+  const phPadL = 50, phPadR = 16, phPadT = 18, phPadB = 36;
+  const phPlotW = W - phPadL - phPadR;
+  const phPlotH = 200 - phPadT - phPadB;
+  function fx(f) { return phPadL + (f - fMin) / (fMax - fMin) * phPlotW; }
+  function pyy(p) { return phPadT + (phMax - p) / (phMax - phMin) * phPlotH; }
+
+  function clearSvg(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function svgEl(name, attrs) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+
+  function drawTimeAxes() {
+    // Grid (horizontal)
+    for (let y = -2; y <= 2; y++) {
+      timeSvg.appendChild(svgEl('line', { class: 'grid-line', x1: padL, y1: ty(y), x2: padL + plotW, y2: ty(y), opacity: y === 0 ? 0 : 0.4 }));
+    }
+    // Vertical grid (every 0.25s)
+    for (let t = 0; t <= tMax + 1e-6; t += 0.5) {
+      timeSvg.appendChild(svgEl('line', { class: 'grid-line', x1: tx(t), y1: padT, x2: tx(t), y2: padT + plotH, opacity: 0.4 }));
+    }
+    // x-axis at y=0
+    timeSvg.appendChild(svgEl('line', { class: 'axis-line', x1: padL, y1: ty(0), x2: padL + plotW, y2: ty(0) }));
+    // y-axis
+    timeSvg.appendChild(svgEl('line', { class: 'axis-line', x1: padL, y1: padT, x2: padL, y2: padT + plotH }));
+    // ticks
+    for (let t = 0; t <= tMax + 1e-6; t += 0.5) {
+      const tk = svgEl('text', { class: 'tick-text', x: tx(t), y: padT + plotH + 14, 'text-anchor': 'middle' });
+      tk.textContent = t.toFixed(1);
+      timeSvg.appendChild(tk);
+    }
+    for (let y = -2; y <= 2; y++) {
+      if (y === 0) continue;
+      const tk = svgEl('text', { class: 'tick-text', x: padL - 6, y: ty(y) + 4, 'text-anchor': 'end' });
+      tk.textContent = y;
+      timeSvg.appendChild(tk);
+    }
+    const xLabel = svgEl('text', { class: 'axis-label', x: padL + plotW, y: padT + plotH + 30, 'text-anchor': 'end' });
+    xLabel.textContent = 't (sec)';
+    timeSvg.appendChild(xLabel);
+  }
+
+  function drawPhaseAxes() {
+    for (let f = 0; f <= fMax + 1e-6; f += 0.5) {
+      phaseSvg.appendChild(svgEl('line', { class: 'grid-line', x1: fx(f), y1: phPadT, x2: fx(f), y2: phPadT + phPlotH, opacity: 0.35 }));
+    }
+    // horizontal grid at every π/2
+    for (let p = -2 * PI; p <= PI / 4 + 1e-6; p += PI / 2) {
+      phaseSvg.appendChild(svgEl('line', { class: 'grid-line', x1: phPadL, y1: pyy(p), x2: phPadL + phPlotW, y2: pyy(p), opacity: p === 0 ? 0 : 0.35 }));
+    }
+    phaseSvg.appendChild(svgEl('line', { class: 'axis-line', x1: phPadL, y1: pyy(0), x2: phPadL + phPlotW, y2: pyy(0) }));
+    phaseSvg.appendChild(svgEl('line', { class: 'axis-line', x1: phPadL, y1: phPadT, x2: phPadL, y2: phPadT + phPlotH }));
+    // ticks
+    for (let f = 0; f <= fMax + 1e-6; f += 0.5) {
+      const tk = svgEl('text', { class: 'tick-text', x: fx(f), y: phPadT + phPlotH + 14, 'text-anchor': 'middle' });
+      tk.textContent = f.toFixed(1);
+      phaseSvg.appendChild(tk);
+    }
+    const labels = [['0', 0], ['−π/2', -PI/2], ['−π', -PI], ['−3π/2', -3 * PI / 2], ['−2π', -2 * PI]];
+    for (const [s, p] of labels) {
+      const tk = svgEl('text', { class: 'tick-text', x: phPadL - 6, y: pyy(p) + 4, 'text-anchor': 'end' });
+      tk.textContent = s;
+      phaseSvg.appendChild(tk);
+    }
+    const xLabel = svgEl('text', { class: 'axis-label', x: phPadL + phPlotW, y: phPadT + phPlotH + 30, 'text-anchor': 'end' });
+    xLabel.textContent = 'f (Hz)';
+    phaseSvg.appendChild(xLabel);
+    const yLabel = svgEl('text', { class: 'axis-label', x: phPadL - 36, y: phPadT + 6 });
+    yLabel.textContent = '∠Y(f)';
+    phaseSvg.appendChild(yLabel);
+  }
+
+  function pathFor(samples) {
+    let d = '';
+    for (let i = 0; i < samples.length; i++) {
+      const [t, y] = samples[i];
+      const X = tx(t), Y = ty(y);
+      d += (i === 0 ? 'M' : 'L') + X.toFixed(2) + ',' + Y.toFixed(2) + ' ';
+    }
+    return d;
+  }
+
+  function generateSamples(f, theta, N) {
+    const out = [];
+    for (let i = 0; i <= N; i++) {
+      const t = tMin + (tMax - tMin) * i / N;
+      const y = Math.sin(2 * PI * f * t + theta);
+      out.push([t, y]);
+    }
+    return out;
+  }
+
+  function generateSumSamples(theta1, theta2, N) {
+    const out = [];
+    for (let i = 0; i <= N; i++) {
+      const t = tMin + (tMax - tMin) * i / N;
+      const y = Math.sin(2 * PI * 1 * t + theta1) + Math.sin(2 * PI * 2 * t + theta2);
+      out.push([t, y]);
+    }
+    return out;
+  }
+
+  function render() {
+    const t0 = parseFloat(t0Slider.value);
+    t0Val.textContent = t0.toFixed(3);
+    const force = forceConstant.checked;
+    const sumOn = showSum.checked;
+
+    // Compute phases
+    const f1 = 1, f2 = 2;
+    const theta1 = -2 * PI * f1 * t0;
+    let theta2;
+    if (force) {
+      theta2 = theta1; // force same phase
+    } else {
+      theta2 = -2 * PI * f2 * t0;
+    }
+
+    // Display phases (degrees)
+    const deg1 = (theta1 * 180 / PI).toFixed(1);
+    const deg2 = (theta2 * 180 / PI).toFixed(1);
+    phase1El.textContent = deg1 + '°';
+    phase2El.textContent = deg2 + '°';
+    if (force) {
+      ratioEl.textContent = '강제 같음 ✗ (왜곡)';
+      ratioEl.style.color = 'var(--f1)';
+    } else {
+      ratioEl.textContent = '2배 ✓ (선형)';
+      ratioEl.style.color = 'var(--accent)';
+    }
+
+    // === Time domain plot ===
+    clearSvg(timeSvg);
+    drawTimeAxes();
+
+    const N = 360;
+    // Original (no shift)
+    const orig1 = generateSamples(f1, 0, N);
+    const orig2 = generateSamples(f2, 0, N);
+    // Shifted
+    const shift1 = generateSamples(f1, theta1, N);
+    const shift2 = generateSamples(f2, theta2, N);
+
+    // Bands
+    timeSvg.appendChild(svgEl('rect', {
+      class: 'f1-bg', x: padL, y: padT, width: plotW, height: plotH * 0.3, opacity: 0.0
+    }));
+
+    // Originals (dashed)
+    if (!sumOn) {
+      timeSvg.appendChild(svgEl('path', { class: 'wave-original f1', d: pathFor(orig1) }));
+      timeSvg.appendChild(svgEl('path', { class: 'wave-original f2', d: pathFor(orig2) }));
+    }
+
+    if (sumOn) {
+      // Sum waves
+      const origSum = generateSumSamples(0, 0, N);
+      const shiftSum = generateSumSamples(theta1, theta2, N);
+      timeSvg.appendChild(svgEl('path', { class: 'wave-original', style: 'stroke: var(--axis); opacity: 0.4', d: pathFor(origSum) }));
+      timeSvg.appendChild(svgEl('path', { class: 'wave-shifted', style: 'stroke: var(--accent)', d: pathFor(shiftSum) }));
+      // Legend update
+      const lab = svgEl('text', { class: 'tick-text', x: padL + plotW - 8, y: padT + 14, 'text-anchor': 'end', style: 'fill: var(--accent); font-weight: 600;' });
+      lab.textContent = '합 신호 (지연 후) — 보라/파랑';
+      timeSvg.appendChild(lab);
+    } else {
+      timeSvg.appendChild(svgEl('path', { class: 'wave-shifted f1', d: pathFor(shift1) }));
+      timeSvg.appendChild(svgEl('path', { class: 'wave-shifted f2', d: pathFor(shift2) }));
+    }
+
+    // === Phase spectrum plot ===
+    clearSvg(phaseSvg);
+    drawPhaseAxes();
+
+    // Phase line: ∠Y(f) = -2π·f·t0 (for general f, plotted as line)
+    if (!force) {
+      // Linear phase line
+      const x1f = fMin, x2f = fMax;
+      const ph1 = -2 * PI * x1f * t0;
+      const ph2 = -2 * PI * x2f * t0;
+      // Clip to phMin
+      const X1 = fx(x1f);
+      const X2 = fx(x2f);
+      const Y1 = pyy(Math.max(phMin, Math.min(phMax, ph1)));
+      const Y2 = pyy(Math.max(phMin, Math.min(phMax, ph2)));
+      phaseSvg.appendChild(svgEl('line', {
+        x1: X1, y1: Y1, x2: X2, y2: Y2,
+        stroke: 'var(--accent)', 'stroke-width': '2', 'stroke-dasharray': '6 4', opacity: '0.7'
+      }));
+      const lab = svgEl('text', { class: 'tick-text', x: fx(2.7), y: pyy(-2 * PI * 2.7 * t0) - 6, 'text-anchor': 'middle', style: 'fill: var(--accent); font-size: 11px;' });
+      lab.textContent = 'slope = −2π·t₀';
+      phaseSvg.appendChild(lab);
+    } else {
+      // Constant phase line at theta1
+      phaseSvg.appendChild(svgEl('line', {
+        x1: fx(fMin), y1: pyy(theta1), x2: fx(fMax), y2: pyy(theta1),
+        stroke: 'var(--f1)', 'stroke-width': '2', 'stroke-dasharray': '6 4', opacity: '0.7'
+      }));
+      const lab = svgEl('text', { class: 'tick-text', x: fx(2.5), y: pyy(theta1) - 6, 'text-anchor': 'middle', style: 'fill: var(--f1); font-size: 11px;' });
+      lab.textContent = '상수 위상 (강제)';
+      phaseSvg.appendChild(lab);
+    }
+
+    // 1 Hz marker
+    const X1 = fx(1);
+    const Y1 = pyy(theta1);
+    phaseSvg.appendChild(svgEl('line', { class: 'marker-line', x1: X1, y1: pyy(0), x2: X1, y2: Y1, style: 'stroke: var(--f1); opacity: 0.6;' }));
+    phaseSvg.appendChild(svgEl('circle', { cx: X1, cy: Y1, r: 5, style: 'fill: var(--f1); stroke: var(--bg); stroke-width: 2;' }));
+    const lab1 = svgEl('text', { class: 'tick-text', x: X1 + 8, y: Y1 + 4, style: 'fill: var(--f1); font-size: 11px; font-weight: 600;' });
+    lab1.textContent = '1 Hz: ' + deg1 + '°';
+    phaseSvg.appendChild(lab1);
+
+    // 2 Hz marker
+    const X2 = fx(2);
+    const Y2 = pyy(theta2);
+    phaseSvg.appendChild(svgEl('line', { class: 'marker-line', x1: X2, y1: pyy(0), x2: X2, y2: Y2, style: 'stroke: var(--f2); opacity: 0.6;' }));
+    phaseSvg.appendChild(svgEl('circle', { cx: X2, cy: Y2, r: 5, style: 'fill: var(--f2); stroke: var(--bg); stroke-width: 2;' }));
+    const lab2 = svgEl('text', { class: 'tick-text', x: X2 + 8, y: Y2 + 4, style: 'fill: var(--f2); font-size: 11px; font-weight: 600;' });
+    lab2.textContent = '2 Hz: ' + deg2 + '°';
+    phaseSvg.appendChild(lab2);
+  }
+
+  t0Slider.addEventListener('input', render);
+  forceConstant.addEventListener('change', render);
+  showSum.addEventListener('change', render);
+  render();
+})();
+</script>
+</body>
+</html>

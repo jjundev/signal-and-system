@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pole-Zero ↔ Frequency Response — Interactive</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --border: #e0e0e0;
+    --accent: #0066cc;
+    --pole: #d22030;
+    --zero: #1e8b3a;
+    --axis: #888;
+    --grid: #ececec;
+    --curve: #0066cc;
+    --shadow: rgba(0,0,0,0.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --border: #2a2f3a;
+      --accent: #4cc2ff;
+      --pole: #ff5566;
+      --zero: #58d672;
+      --axis: #7a7a7a;
+      --grid: #232830;
+      --curve: #4cc2ff;
+      --shadow: rgba(0,0,0,0.4);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.5;
+  }
+  h1 { margin: 0 0 4px 0; font-size: 22px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+  .sub code { background: var(--panel); padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    max-width: 1400px;
+  }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    box-shadow: 0 1px 3px var(--shadow);
+  }
+  .panel h2 { margin: 0 0 8px 0; font-size: 15px; font-weight: 600; color: var(--accent); }
+  .hint { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  svg { display: block; width: 100%; height: auto; }
+  .legend { display: flex; gap: 14px; font-size: 12px; margin: 6px 0 0; flex-wrap: wrap; }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .swatch-pole { color: var(--pole); font-weight: bold; font-size: 16px; }
+  .swatch-zero { color: var(--zero); font-weight: bold; font-size: 16px; }
+  .info-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-top: 10px;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  .info-card .label { color: var(--muted); display: inline-block; min-width: 70px; }
+  .info-card .val { font-family: ui-monospace, "SF Mono", Consolas, monospace; }
+  .formula { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 13px; background: var(--bg); padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); margin: 8px 0; }
+  .btn-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  button {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    font-family: inherit;
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+</style>
+</head>
+<body>
+<h1>Pole-Zero ↔ Frequency Response</h1>
+<div class="sub">
+  출처: <code>13주차_2교시_정리노트.md</code> §3.5·§4 · 워크시트 [3]·[4]
+  &nbsp;|&nbsp; pole/zero를 끌어서 <code>|H(ω)|</code> 변화를 관찰하세요.
+</div>
+
+<div class="layout">
+  <div class="panel">
+    <h2>① s-plane (드래그 가능)</h2>
+    <div class="hint">● pole pair (켤레 자동) · ○ zero — 클릭/드래그로 이동. LHP/RHP 자유 (단, RHP면 unstable!).</div>
+    <svg id="splane" viewBox="0 0 400 400"></svg>
+    <div class="legend">
+      <span class="legend-item"><span class="swatch-pole">×</span> pole</span>
+      <span class="legend-item"><span class="swatch-zero">○</span> zero</span>
+    </div>
+    <div class="btn-row">
+      <button id="preset-bandpass">Preset: Bandpass</button>
+      <button id="preset-lowpass">Preset: Lowpass</button>
+      <button id="preset-resonance">Preset: 공명 (jω 가까이)</button>
+      <button id="preset-marginal">Preset: Marginally Stable</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>② |H(ω)| — Frequency Response (진폭)</h2>
+    <div class="hint">pole이 jω축에 가까울수록 해당 주파수에서 peak가 sharp/tall 해진다.</div>
+    <svg id="hplot" viewBox="0 0 400 220"></svg>
+    <div class="formula" id="formula">H(s) = (s - z) / [(s - p)(s - p*)]</div>
+    <div class="info-card">
+      <div><span class="label">Pole:</span> <span class="val" id="pole-info">-0.5 ± j2.0</span></div>
+      <div><span class="label">Zero:</span> <span class="val" id="zero-info">0 (원점)</span></div>
+      <div><span class="label">상태:</span> <span class="val" id="status">Stable (모든 pole이 LHP)</span></div>
+      <div><span class="label">Peak ω:</span> <span class="val" id="peak-info">≈ ±2.0</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const svgNS = "http://www.w3.org/2000/svg";
+
+  // s-plane: viewBox 400x400, center (200,200)
+  // σ range [-5, 5], ω range [-5, 5]
+  const SP_SIZE = 400;
+  const SP_CENTER = 200;
+  const SP_SCALE = 30; // px per unit
+  function sp_x(sigma) { return SP_CENTER + sigma * SP_SCALE; }
+  function sp_y(omega) { return SP_CENTER - omega * SP_SCALE; }
+  function px2sigma(x) { return (x - SP_CENTER) / SP_SCALE; }
+  function px2omega(y) { return -(y - SP_CENTER) / SP_SCALE; }
+
+  // State: pole pair at sigma=-0.5, omega=±2.0; zero at origin (real)
+  let state = {
+    pole: { sigma: -0.5, omega: 2.0 }, // upper pole; lower is conjugate
+    zero: { sigma: 0.0, omega: 0.0 }
+  };
+
+  const splane = document.getElementById("splane");
+
+  function drawSplane() {
+    splane.innerHTML = "";
+
+    // grid
+    const grid = document.createElementNS(svgNS, "g");
+    for (let i = -5; i <= 5; i++) {
+      if (i === 0) continue;
+      const v = document.createElementNS(svgNS, "line");
+      v.setAttribute("x1", sp_x(i)); v.setAttribute("y1", 0);
+      v.setAttribute("x2", sp_x(i)); v.setAttribute("y2", SP_SIZE);
+      v.setAttribute("stroke", "var(--grid)"); v.setAttribute("stroke-width", "1");
+      grid.appendChild(v);
+      const h = document.createElementNS(svgNS, "line");
+      h.setAttribute("x1", 0); h.setAttribute("y1", sp_y(i));
+      h.setAttribute("x2", SP_SIZE); h.setAttribute("y2", sp_y(i));
+      h.setAttribute("stroke", "var(--grid)"); h.setAttribute("stroke-width", "1");
+      grid.appendChild(h);
+    }
+    splane.appendChild(grid);
+
+    // axes
+    const xa = document.createElementNS(svgNS, "line");
+    xa.setAttribute("x1", 0); xa.setAttribute("y1", SP_CENTER);
+    xa.setAttribute("x2", SP_SIZE); xa.setAttribute("y2", SP_CENTER);
+    xa.setAttribute("stroke", "var(--axis)"); xa.setAttribute("stroke-width", "1.5");
+    splane.appendChild(xa);
+    const ya = document.createElementNS(svgNS, "line");
+    ya.setAttribute("x1", SP_CENTER); ya.setAttribute("y1", 0);
+    ya.setAttribute("x2", SP_CENTER); ya.setAttribute("y2", SP_SIZE);
+    ya.setAttribute("stroke", "var(--axis)"); ya.setAttribute("stroke-width", "1.5");
+    splane.appendChild(ya);
+
+    // labels
+    const labels = [
+      ["σ", SP_SIZE - 12, SP_CENTER - 6],
+      ["jω", SP_CENTER + 8, 12],
+      ["0", SP_CENTER + 4, SP_CENTER + 12]
+    ];
+    labels.forEach(([t, x, y]) => {
+      const l = document.createElementNS(svgNS, "text");
+      l.setAttribute("x", x); l.setAttribute("y", y);
+      l.setAttribute("fill", "var(--muted)"); l.setAttribute("font-size", "12");
+      l.textContent = t;
+      splane.appendChild(l);
+    });
+
+    // ROC boundary (vertical line through max Re{p})
+    const rocX = sp_x(state.pole.sigma);
+    const rocLine = document.createElementNS(svgNS, "line");
+    rocLine.setAttribute("x1", rocX); rocLine.setAttribute("y1", 0);
+    rocLine.setAttribute("x2", rocX); rocLine.setAttribute("y2", SP_SIZE);
+    rocLine.setAttribute("stroke", "var(--accent)");
+    rocLine.setAttribute("stroke-width", "1.5");
+    rocLine.setAttribute("stroke-dasharray", "5,3");
+    rocLine.setAttribute("opacity", "0.5");
+    splane.appendChild(rocLine);
+
+    // Zero (drag handle)
+    const zX = sp_x(state.zero.sigma), zY = sp_y(state.zero.omega);
+    const zHandle = document.createElementNS(svgNS, "circle");
+    zHandle.setAttribute("cx", zX); zHandle.setAttribute("cy", zY);
+    zHandle.setAttribute("r", 12);
+    zHandle.setAttribute("fill", "transparent");
+    zHandle.setAttribute("stroke", "var(--zero)");
+    zHandle.setAttribute("stroke-width", "3");
+    zHandle.setAttribute("cursor", "grab");
+    zHandle.dataset.target = "zero";
+    splane.appendChild(zHandle);
+
+    // Pole (upper) — draggable
+    const pX = sp_x(state.pole.sigma), pY = sp_y(state.pole.omega);
+    const pHandle = drawX(pX, pY, "var(--pole)", true);
+    pHandle.dataset.target = "pole";
+    splane.appendChild(pHandle);
+
+    // Pole (lower conjugate) — read-only
+    const pY2 = sp_y(-state.pole.omega);
+    const p2 = drawX(pX, pY2, "var(--pole)", false);
+    splane.appendChild(p2);
+  }
+
+  function drawX(cx, cy, color, draggable) {
+    const g = document.createElementNS(svgNS, "g");
+    const s = 9;
+    const l1 = document.createElementNS(svgNS, "line");
+    l1.setAttribute("x1", cx-s); l1.setAttribute("y1", cy-s);
+    l1.setAttribute("x2", cx+s); l1.setAttribute("y2", cy+s);
+    l1.setAttribute("stroke", color); l1.setAttribute("stroke-width", "3");
+    l1.setAttribute("stroke-linecap", "round");
+    g.appendChild(l1);
+    const l2 = document.createElementNS(svgNS, "line");
+    l2.setAttribute("x1", cx-s); l2.setAttribute("y1", cy+s);
+    l2.setAttribute("x2", cx+s); l2.setAttribute("y2", cy-s);
+    l2.setAttribute("stroke", color); l2.setAttribute("stroke-width", "3");
+    l2.setAttribute("stroke-linecap", "round");
+    g.appendChild(l2);
+    if (draggable) {
+      const hit = document.createElementNS(svgNS, "circle");
+      hit.setAttribute("cx", cx); hit.setAttribute("cy", cy);
+      hit.setAttribute("r", 14);
+      hit.setAttribute("fill", "transparent");
+      hit.setAttribute("cursor", "grab");
+      g.appendChild(hit);
+    }
+    return g;
+  }
+
+  // Drag handling
+  let dragTarget = null;
+  splane.addEventListener("pointerdown", (e) => {
+    const target = e.target.closest("[data-target]");
+    if (target) {
+      dragTarget = target.dataset.target;
+      splane.setPointerCapture(e.pointerId);
+    }
+  });
+  splane.addEventListener("pointermove", (e) => {
+    if (!dragTarget) return;
+    const pt = splane.createSVGPoint();
+    pt.x = e.clientX; pt.y = e.clientY;
+    const loc = pt.matrixTransform(splane.getScreenCTM().inverse());
+    const sigma = Math.max(-5, Math.min(5, px2sigma(loc.x)));
+    const omega = Math.max(-5, Math.min(5, px2omega(loc.y)));
+    if (dragTarget === "pole") {
+      // restrict pole upper half (omega > 0) for clarity
+      state.pole.sigma = sigma;
+      state.pole.omega = Math.max(0.05, Math.abs(omega));
+    } else if (dragTarget === "zero") {
+      state.zero.sigma = sigma;
+      state.zero.omega = omega;
+    }
+    update();
+  });
+  splane.addEventListener("pointerup", () => { dragTarget = null; });
+  splane.addEventListener("pointercancel", () => { dragTarget = null; });
+
+  // Frequency response plot
+  const hplot = document.getElementById("hplot");
+  function drawHplot() {
+    hplot.innerHTML = "";
+    const W = 400, H = 220, padL = 40, padR = 10, padT = 14, padB = 28;
+    const omegaMax = 6;
+    function px(om) { return padL + (om + omegaMax) / (2*omegaMax) * (W - padL - padR); }
+    function py(val, maxVal) { return H - padB - (val / maxVal) * (H - padT - padB); }
+
+    // compute |H(omega)|
+    const samples = 401;
+    const points = [];
+    let maxVal = 0;
+    for (let i = 0; i < samples; i++) {
+      const om = -omegaMax + 2*omegaMax * i / (samples-1);
+      const v = computeH(om);
+      points.push({om, v});
+      if (v > maxVal) maxVal = v;
+    }
+    if (maxVal < 0.5) maxVal = 0.5;
+    maxVal *= 1.1;
+
+    // grid
+    for (let i = -6; i <= 6; i++) {
+      const x = px(i);
+      const ln = document.createElementNS(svgNS, "line");
+      ln.setAttribute("x1", x); ln.setAttribute("y1", padT);
+      ln.setAttribute("x2", x); ln.setAttribute("y2", H - padB);
+      ln.setAttribute("stroke", "var(--grid)"); ln.setAttribute("stroke-width", "1");
+      hplot.appendChild(ln);
+    }
+    // x-axis
+    const xa = document.createElementNS(svgNS, "line");
+    xa.setAttribute("x1", padL); xa.setAttribute("y1", H - padB);
+    xa.setAttribute("x2", W - padR); xa.setAttribute("y2", H - padB);
+    xa.setAttribute("stroke", "var(--axis)"); xa.setAttribute("stroke-width", "1.5");
+    hplot.appendChild(xa);
+    // y-axis
+    const ya = document.createElementNS(svgNS, "line");
+    ya.setAttribute("x1", padL); ya.setAttribute("y1", padT);
+    ya.setAttribute("x2", padL); ya.setAttribute("y2", H - padB);
+    ya.setAttribute("stroke", "var(--axis)"); ya.setAttribute("stroke-width", "1.5");
+    hplot.appendChild(ya);
+
+    // x labels
+    [-6, -4, -2, 0, 2, 4, 6].forEach(t => {
+      const txt = document.createElementNS(svgNS, "text");
+      txt.setAttribute("x", px(t)); txt.setAttribute("y", H - 8);
+      txt.setAttribute("fill", "var(--muted)"); txt.setAttribute("font-size", "11");
+      txt.setAttribute("text-anchor", "middle");
+      txt.textContent = t;
+      hplot.appendChild(txt);
+    });
+    const xlab = document.createElementNS(svgNS, "text");
+    xlab.setAttribute("x", W - 4); xlab.setAttribute("y", H - padB - 6);
+    xlab.setAttribute("fill", "var(--muted)"); xlab.setAttribute("font-size", "11");
+    xlab.setAttribute("text-anchor", "end");
+    xlab.textContent = "ω";
+    hplot.appendChild(xlab);
+    const ylab = document.createElementNS(svgNS, "text");
+    ylab.setAttribute("x", padL - 6); ylab.setAttribute("y", padT + 10);
+    ylab.setAttribute("fill", "var(--muted)"); ylab.setAttribute("font-size", "11");
+    ylab.setAttribute("text-anchor", "end");
+    ylab.textContent = "|H(ω)|";
+    hplot.appendChild(ylab);
+
+    // curve
+    let path = "M";
+    let peakOm = 0, peakVal = 0;
+    points.forEach((p, i) => {
+      path += `${px(p.om).toFixed(1)},${py(p.v, maxVal).toFixed(1)} `;
+      if (i > 0) path = path.replace(/^M/, "M");
+      if (p.v > peakVal) { peakVal = p.v; peakOm = p.om; }
+    });
+    const curve = document.createElementNS(svgNS, "polyline");
+    curve.setAttribute("points", points.map(p => `${px(p.om).toFixed(1)},${py(p.v, maxVal).toFixed(1)}`).join(" "));
+    curve.setAttribute("fill", "none");
+    curve.setAttribute("stroke", "var(--curve)");
+    curve.setAttribute("stroke-width", "2.2");
+    hplot.appendChild(curve);
+
+    // peak marker
+    if (peakVal > 0.1) {
+      const pk = document.createElementNS(svgNS, "circle");
+      pk.setAttribute("cx", px(peakOm)); pk.setAttribute("cy", py(peakVal, maxVal));
+      pk.setAttribute("r", 4);
+      pk.setAttribute("fill", "var(--accent)");
+      hplot.appendChild(pk);
+    }
+
+    return { peakOm, peakVal };
+  }
+
+  function computeH(omega) {
+    // H(jω) = (jω - z) / [(jω - p)(jω - p*)]
+    // numerator: jω - z = (-z.sigma) + j(ω - z.omega)
+    const numR = -state.zero.sigma;
+    const numI = omega - state.zero.omega;
+    const numMag = Math.sqrt(numR*numR + numI*numI);
+    // denominator: (jω - p)(jω - p*) where p = sigma + j*omega_p
+    // |jω - p| = sqrt(sigma^2 + (ω - omega_p)^2)
+    // |jω - p*| = sqrt(sigma^2 + (ω + omega_p)^2)
+    const sp = state.pole.sigma, op = state.pole.omega;
+    const d1 = Math.sqrt(sp*sp + (omega - op)*(omega - op));
+    const d2 = Math.sqrt(sp*sp + (omega + op)*(omega + op));
+    const denMag = d1 * d2;
+    if (denMag < 1e-10) return 100;
+    return numMag / denMag;
+  }
+
+  function update() {
+    drawSplane();
+    const peakInfo = drawHplot();
+    // info card
+    document.getElementById("pole-info").textContent =
+      `${state.pole.sigma.toFixed(2)} ± j${state.pole.omega.toFixed(2)}`;
+    if (Math.abs(state.zero.sigma) < 0.05 && Math.abs(state.zero.omega) < 0.05) {
+      document.getElementById("zero-info").textContent = "0 (원점)";
+    } else if (Math.abs(state.zero.omega) < 0.05) {
+      document.getElementById("zero-info").textContent = state.zero.sigma.toFixed(2);
+    } else {
+      document.getElementById("zero-info").textContent =
+        `${state.zero.sigma.toFixed(2)} + j${state.zero.omega.toFixed(2)}`;
+    }
+    // status
+    let status;
+    if (state.pole.sigma > 0.01) {
+      status = "✗ Unstable (pole in RHP)";
+    } else if (Math.abs(state.pole.sigma) < 0.05) {
+      status = "△ Marginally Stable (pole on jω-axis)";
+    } else {
+      status = "✓ Stable (all poles in LHP)";
+    }
+    document.getElementById("status").textContent = status;
+    // peak
+    if (peakInfo.peakVal > 0.1) {
+      document.getElementById("peak-info").textContent =
+        `ω ≈ ±${Math.abs(peakInfo.peakOm).toFixed(2)}, |H| ≈ ${peakInfo.peakVal.toFixed(2)}`;
+    } else {
+      document.getElementById("peak-info").textContent = "(뚜렷한 peak 없음)";
+    }
+    // formula
+    const sp = state.pole.sigma, op = state.pole.omega;
+    const aCoef = -2*sp;
+    const cCoef = sp*sp + op*op;
+    const zStr = (Math.abs(state.zero.sigma) < 0.05 && Math.abs(state.zero.omega) < 0.05)
+      ? "s"
+      : (Math.abs(state.zero.omega) < 0.05
+          ? `(s ${state.zero.sigma > 0 ? "- " + state.zero.sigma.toFixed(2) : "+ " + Math.abs(state.zero.sigma).toFixed(2)})`
+          : "(s² complex zero)");
+    document.getElementById("formula").textContent =
+      `H(s) = ${zStr} / (s² ${aCoef >= 0 ? "+ " : "- "}${Math.abs(aCoef).toFixed(2)}s + ${cCoef.toFixed(2)})`;
+  }
+
+  // Presets
+  document.getElementById("preset-bandpass").addEventListener("click", () => {
+    state.pole = { sigma: -0.5, omega: 2.0 };
+    state.zero = { sigma: 0, omega: 0 };
+    update();
+  });
+  document.getElementById("preset-lowpass").addEventListener("click", () => {
+    state.pole = { sigma: -1.5, omega: 0.05 };
+    state.zero = { sigma: -10, omega: 0 };
+    update();
+  });
+  document.getElementById("preset-resonance").addEventListener("click", () => {
+    state.pole = { sigma: -0.15, omega: 2.5 };
+    state.zero = { sigma: 0, omega: 0 };
+    update();
+  });
+  document.getElementById("preset-marginal").addEventListener("click", () => {
+    state.pole = { sigma: -0.02, omega: 2.0 };
+    state.zero = { sigma: 0, omega: 0 };
+    update();
+  });
+
+  update();
+})();
+</script>
+</body>
+</html>

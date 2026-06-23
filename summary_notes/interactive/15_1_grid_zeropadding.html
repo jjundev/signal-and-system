@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grid 오차 & Zero-padding — Interactive</title>
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --bg:#fafafa; --panel:#ffffff; --text:#1a1a1a; --muted:#6a6a6a; --border:#e4e4e4;
+    --accent:#0066cc; --grid:#ececec; --axis:#9aa0a6;
+    --main:#7b3fd2; --sample:#0f7fae; --warn:#c47d00; --ok:#1f9c63;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0f1115; --panel:#181b22; --text:#e6e6e6; --muted:#9aa0a6; --border:#2a2f3a;
+      --accent:#4cc2ff; --grid:#242a34; --axis:#5b6470;
+      --main:#b98bff; --sample:#4cc2ff; --warn:#e0a93b; --ok:#36d29a;
+    }
+  }
+  body{margin:0;background:var(--bg);color:var(--text);line-height:1.6;padding:24px;
+    font-family:"Pretendard",-apple-system,"Segoe UI","Apple SD Gothic Neo",sans-serif}
+  h1{font-size:1.4rem;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:.85rem;margin-bottom:18px}
+  .sub code{background:var(--panel);padding:1px 6px;border-radius:5px;border:1px solid var(--border)}
+  .layout{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}
+  @media (max-width:880px){.layout{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px}
+  svg{width:100%;height:auto;display:block}
+  .ctrl{margin-top:16px}
+  .ctrl label{display:flex;justify-content:space-between;font-size:.86rem;font-weight:600;margin-bottom:6px}
+  .ctrl input[type=range]{width:100%;accent-color:var(--accent)}
+  .val{color:var(--accent);font-variant-numeric:tabular-nums}
+  .card h2{font-size:1rem;margin:0 0 10px;border-bottom:1px solid var(--border);padding-bottom:6px}
+  .row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--border);font-size:.9rem}
+  .row b{font-variant-numeric:tabular-nums;color:var(--accent)}
+  .eq{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:9px 11px;margin:12px 0;
+    font-size:.88rem;overflow-x:auto;white-space:nowrap}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem;margin-top:10px;color:var(--muted)}
+  .legend i{display:inline-block;width:16px;height:0;border-top-width:3px;border-top-style:solid;vertical-align:middle;margin-right:5px}
+  .legend i.dot{width:10px;height:10px;border-radius:50%;border-top:0}
+  .note{font-size:.82rem;color:var(--muted);margin-top:12px}
+  .flag{font-size:.84rem;font-weight:600;margin-top:10px;padding:8px 10px;border-radius:8px;
+    background:var(--bg);border:1px solid var(--border)}
+  .grid-line{stroke:var(--grid);stroke-width:1}
+  .axis-line{stroke:var(--axis);stroke-width:1.1}
+  .axis-text{fill:var(--muted);font-size:11px}
+  .curve-main{fill:none;stroke:var(--main);stroke-width:2.4}
+  .sample-dot{fill:var(--sample);stroke:var(--panel);stroke-width:1.2}
+  .sample-stem{stroke:var(--sample);stroke-width:1.4;opacity:.45}
+</style>
+</head>
+<body>
+  <h1>③ Grid 오차 &amp; Zero-padding — 격자 샘플링의 대가</h1>
+  <div class="sub">출처: <code>15주차_1교시_정리노트.md</code> §3.3 · DFT Processing</div>
+
+  <div class="layout">
+    <div class="panel">
+      <svg id="plot" viewBox="0 0 620 360" role="img" aria-label="DTFT_N 곡선과 DFT 격자 샘플 그래프">
+        <g id="grid"></g>
+        <polyline id="cMain" class="curve-main" points=""></polyline>
+        <g id="dots"></g>
+      </svg>
+      <div class="legend">
+        <span><i style="border-color:var(--main)"></i>DTFT<sub>N</sub> 곡선 (고정, N=8 rect)</span>
+        <span><i class="dot" style="background:var(--sample)"></i>DFT 샘플 X<sub>zp</sub>[k]</span>
+      </div>
+      <div class="ctrl">
+        <label>DFT 점 수 (zero-padding) <span class="val">N<sub>zp</sub> = <span id="vNzp"></span></span></label>
+        <input id="sNzp" type="range" min="8" max="96" step="1" value="8">
+      </div>
+      <div class="flag" id="flag"></div>
+    </div>
+
+    <div class="panel card">
+      <h2>상태</h2>
+      <div class="row"><span>데이터 길이 N (고정)</span><b>8</b></div>
+      <div class="row"><span>DFT 점 수 N<sub>zp</sub></span><b id="rNzp"></b></div>
+      <div class="row"><span>점 간격 2π/N<sub>zp</sub> (Ω/π)</span><b id="rGap"></b></div>
+      <div class="row"><span>추가된 zero 개수</span><b id="rZero"></b></div>
+      <div class="eq">X<sub>zp</sub>[k] = X<sub>N</sub>(Ω<sub>k</sub>),  Ω<sub>k</sub> = 2πk/N<sub>zp</sub></div>
+      <p style="font-size:.88rem;margin:.4rem 0">DFT는 고정된 DTFT<sub>N</sub> 곡선을 등간격 격자에서 <b>찍을</b> 뿐. 점이 듬성하면 곡선 모양을 못 본다(grid error).</p>
+      <div class="note">★ zero-padding은 <b>점 간격·개수만</b> 바꾼다 — 곡선 모양·정보는 <b>불변</b>. (새 정보가 생기지 않음)</div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  var W=620,H=360, mL=48,mR=16,mT=14,mB=36;
+  var pw=W-mL-mR, ph=H-mT-mB;
+  var xmin=-1, xmax=1, ymax=1.12;
+  var N=8;  // 데이터 길이 고정
+  function mx(r){return mL+(r-xmin)/(xmax-xmin)*pw;}
+  function my(y){return mT+(1-y/ymax)*ph;}
+
+  var gGrid=document.getElementById('grid');
+  var cMain=document.getElementById('cMain');
+  var gDots=document.getElementById('dots');
+  var sNzp=document.getElementById('sNzp');
+
+  // 길이 N rect 시퀀스의 DTFT 크기 = Dirichlet, 피크 N → /N 정규화
+  function dirichlet(w){
+    var s=Math.sin(w/2);
+    if(Math.abs(s)<1e-9) return 1;            // Ω=0 극한 = 1
+    return Math.abs(Math.sin(N*w/2)/s)/N;
+  }
+  function svg(tag){return document.createElementNS('http://www.w3.org/2000/svg',tag);}
+
+  function drawGrid(){
+    gGrid.textContent='';
+    var xt=[-1,-0.5,0,0.5,1], i,ln,tx;
+    for(i=0;i<xt.length;i++){
+      ln=svg('line'); ln.setAttribute('class','grid-line');
+      ln.setAttribute('x1',mx(xt[i])); ln.setAttribute('y1',mT);
+      ln.setAttribute('x2',mx(xt[i])); ln.setAttribute('y2',mT+ph); gGrid.appendChild(ln);
+      tx=svg('text'); tx.setAttribute('class','axis-text');
+      tx.setAttribute('x',mx(xt[i])); tx.setAttribute('y',mT+ph+16); tx.setAttribute('text-anchor','middle');
+      tx.textContent=(xt[i]===0?'0':xt[i]); gGrid.appendChild(tx);
+    }
+    var yt=[0,0.5,1];
+    for(i=0;i<yt.length;i++){
+      ln=svg('line'); ln.setAttribute('class','grid-line');
+      ln.setAttribute('x1',mL); ln.setAttribute('y1',my(yt[i]));
+      ln.setAttribute('x2',mL+pw); ln.setAttribute('y2',my(yt[i])); gGrid.appendChild(ln);
+      tx=svg('text'); tx.setAttribute('class','axis-text');
+      tx.setAttribute('x',mL-6); tx.setAttribute('y',my(yt[i])+3); tx.setAttribute('text-anchor','end');
+      tx.textContent=yt[i].toFixed(1); gGrid.appendChild(tx);
+    }
+    var ax=svg('line'); ax.setAttribute('class','axis-line');
+    ax.setAttribute('x1',mL); ax.setAttribute('y1',mT+ph); ax.setAttribute('x2',mL+pw); ax.setAttribute('y2',mT+ph); gGrid.appendChild(ax);
+    var xl=svg('text'); xl.setAttribute('class','axis-text');
+    xl.setAttribute('x',mL+pw); xl.setAttribute('y',mT+ph+30); xl.setAttribute('text-anchor','end');
+    xl.textContent='Ω/π  (디지털 주파수)'; gGrid.appendChild(xl);
+  }
+
+  function drawCurve(){
+    var Npt=600, p='', i, r, w;
+    for(i=0;i<=Npt;i++){
+      r=xmin+(xmax-xmin)*i/Npt; w=r*Math.PI;
+      p+=mx(r).toFixed(1)+','+my(dirichlet(w)).toFixed(1)+' ';
+    }
+    cMain.setAttribute('points',p);
+  }
+
+  function update(){
+    var Nzp=parseInt(sNzp.value,10);
+    gDots.textContent='';
+    var k,w,r,y,cx,cy;
+    for(k=0;k<Nzp;k++){
+      w=2*Math.PI*k/Nzp;
+      if(w>Math.PI) w-=2*Math.PI;           // [-π,π]로 wrap (slide: 오른쪽 절반을 아래로)
+      r=w/Math.PI;
+      if(r<xmin-1e-9||r>xmax+1e-9) continue;
+      y=dirichlet(w);
+      cx=mx(r); cy=my(y);
+      var st=svg('line'); st.setAttribute('class','sample-stem');
+      st.setAttribute('x1',cx); st.setAttribute('y1',my(0));
+      st.setAttribute('x2',cx); st.setAttribute('y2',cy); gDots.appendChild(st);
+      var dt=svg('circle'); dt.setAttribute('class','sample-dot');
+      dt.setAttribute('cx',cx); dt.setAttribute('cy',cy); dt.setAttribute('r',3.2); gDots.appendChild(dt);
+    }
+    document.getElementById('vNzp').textContent=Nzp;
+    document.getElementById('rNzp').textContent=Nzp;
+    document.getElementById('rGap').textContent=(2/Nzp).toFixed(3);
+    document.getElementById('rZero').textContent=(Nzp-N);
+    var flag=document.getElementById('flag');
+    if(Nzp===N){
+      flag.style.color='var(--warn)';
+      flag.textContent='⚠ N_zp = N : DFT 점이 Dirichlet 영점에 정확히 찍혀 DC(Ω=0) 하나만 보인다 → grid error 최대. zero-padding을 늘려보세요.';
+    }else if(Nzp<2*N){
+      flag.style.color='var(--text)';
+      flag.textContent='점이 늘었지만 아직 듬성 — 주엽·사이드로브 모양이 불완전하게 드러난다.';
+    }else{
+      flag.style.color='var(--ok)';
+      flag.textContent='✓ 점이 촘촘 — 같은 DTFT_N 곡선의 형태(주엽+사이드로브)가 잘 드러난다. (정보는 그대로)';
+    }
+  }
+
+  sNzp.addEventListener('input',update);
+  drawGrid(); drawCurve(); update();
+})();
+</script>
+</body>
+</html>

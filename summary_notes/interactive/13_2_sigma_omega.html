@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>σ₀ vs ω₀ Separation Effect — Interactive</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --border: #e0e0e0;
+    --accent: #0066cc;
+    --pole: #d22030;
+    --axis: #888;
+    --grid: #ececec;
+    --curve-h: #0066cc;
+    --curve-H: #c83fbf;
+    --sigma-color: #0a8f3a;
+    --omega-color: #c83fbf;
+    --shadow: rgba(0,0,0,0.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --border: #2a2f3a;
+      --accent: #4cc2ff;
+      --pole: #ff5566;
+      --axis: #7a7a7a;
+      --grid: #232830;
+      --curve-h: #4cc2ff;
+      --curve-H: #e07be0;
+      --sigma-color: #5dd676;
+      --omega-color: #e07be0;
+      --shadow: rgba(0,0,0,0.4);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.5;
+  }
+  h1 { margin: 0 0 4px 0; font-size: 22px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+  .sub code { background: var(--panel); padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    max-width: 1400px;
+  }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    box-shadow: 0 1px 3px var(--shadow);
+  }
+  .panel h2 { margin: 0 0 8px 0; font-size: 15px; font-weight: 600; color: var(--accent); }
+  .hint { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  svg { display: block; width: 100%; height: auto; }
+  .controls {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin: 10px 0;
+  }
+  .slider-row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .slider-row:last-child { margin-bottom: 0; }
+  .slider-row label {
+    min-width: 90px;
+    font-size: 13px;
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  }
+  .slider-row label.sigma { color: var(--sigma-color); font-weight: 600; }
+  .slider-row label.omega { color: var(--omega-color); font-weight: 600; }
+  .slider-row input[type=range] { flex: 1; }
+  .slider-row .value {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    min-width: 70px;
+    text-align: right;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .value.sigma { color: var(--sigma-color); }
+  .value.omega { color: var(--omega-color); }
+  .info-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-top: 10px;
+    font-size: 13px;
+  }
+  .info-card .row { display: flex; justify-content: space-between; padding: 2px 0; }
+  .info-card .label { color: var(--muted); }
+  .info-card .val { font-family: ui-monospace, "SF Mono", Consolas, monospace; }
+  .preset-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  button {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 11px;
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+</style>
+</head>
+<body>
+<h1>σ₀ vs ω₀ Separation Effect</h1>
+<div class="sub">
+  출처: <code>13주차_2교시_정리노트.md</code> §10 · 슬라이드 22~28
+  &nbsp;|&nbsp; pole = -σ₀ ± jω₀ (LHP, complex conjugate). 두 슬라이더를 독립적으로 움직여 효과 분리 관찰.
+</div>
+
+<div class="layout">
+  <div class="panel">
+    <h2>① s-plane — Pole 위치</h2>
+    <div class="hint">×: pole pair (-σ₀ ± jω₀). 녹색 거리 = σ₀ (damping), 자홍색 높이 = ω₀ (frequency).</div>
+    <svg id="splane" viewBox="0 0 400 400"></svg>
+    <div class="controls">
+      <div class="slider-row">
+        <label class="sigma">σ₀ (damping)</label>
+        <input id="sigma-slider" type="range" min="10" max="1000" step="10" value="200">
+        <span class="value sigma" id="sigma-val">200</span>
+      </div>
+      <div class="slider-row">
+        <label class="omega">ω₀ (rad/s)</label>
+        <input id="omega-slider" type="range" min="100" max="3000" step="20" value="866">
+        <span class="value omega" id="omega-val">866</span>
+      </div>
+      <div class="preset-row">
+        <button data-s="500" data-o="866">σ₀=500, ω₀=866 (slide 23)</button>
+        <button data-s="200" data-o="866">σ₀=200, ω₀=866 (slide 24)</button>
+        <button data-s="50" data-o="866">σ₀=50, ω₀=866 (slide 25)</button>
+        <button data-s="200" data-o="1200">σ₀=200, ω₀=1200 (slide 27)</button>
+        <button data-s="200" data-o="2500">σ₀=200, ω₀=2500 (slide 28)</button>
+      </div>
+    </div>
+    <div class="info-card">
+      <div class="row"><span class="label">Pole:</span><span class="val" id="pole-info">-200 ± j866</span></div>
+      <div class="row"><span class="label">시상수 τ = 1/σ₀:</span><span class="val" id="tau-info">5.00 ms</span></div>
+      <div class="row"><span class="label">주기 T = 2π/ω₀:</span><span class="val" id="period-info">7.26 ms</span></div>
+      <div class="row"><span class="label">Q-factor ≈ ω₀/(2σ₀):</span><span class="val" id="q-info">2.16</span></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>② 임펄스 응답 h(t)</h2>
+    <svg id="hplot" viewBox="0 0 400 200"></svg>
+    <h2 style="margin-top:14px">③ 주파수 응답 |H(ω)|</h2>
+    <svg id="Hplot" viewBox="0 0 400 200"></svg>
+  </div>
+</div>
+
+<script>
+(function() {
+  const svgNS = "http://www.w3.org/2000/svg";
+  let sigma0 = 200, omega0 = 866;
+
+  const sigmaSlider = document.getElementById("sigma-slider");
+  const omegaSlider = document.getElementById("omega-slider");
+  const sigmaVal = document.getElementById("sigma-val");
+  const omegaVal = document.getElementById("omega-val");
+
+  // s-plane: σ range [-1100, 100], ω range [-3000, 3000]
+  const splane = document.getElementById("splane");
+  const SP_SIZE = 400;
+  const SP_CENTER_X = 320; // shift right so LHP visible
+  const SP_CENTER_Y = 200;
+  const SIGMA_RANGE = 1200; // total
+  const OMEGA_RANGE = 6000;
+  function sp_x(s) { return SP_CENTER_X + s * (SP_SIZE * 0.8) / SIGMA_RANGE; }
+  function sp_y(o) { return SP_CENTER_Y - o * (SP_SIZE * 0.85) / OMEGA_RANGE; }
+
+  function drawSplane() {
+    splane.innerHTML = "";
+    // grid (σ)
+    for (let s = -1000; s <= 0; s += 200) {
+      const x = sp_x(s);
+      const ln = document.createElementNS(svgNS, "line");
+      ln.setAttribute("x1", x); ln.setAttribute("y1", 0);
+      ln.setAttribute("x2", x); ln.setAttribute("y2", SP_SIZE);
+      ln.setAttribute("stroke", "var(--grid)"); ln.setAttribute("stroke-width", "1");
+      splane.appendChild(ln);
+    }
+    // grid (ω)
+    for (let o = -2500; o <= 2500; o += 500) {
+      const y = sp_y(o);
+      const ln = document.createElementNS(svgNS, "line");
+      ln.setAttribute("x1", 0); ln.setAttribute("y1", y);
+      ln.setAttribute("x2", SP_SIZE); ln.setAttribute("y2", y);
+      ln.setAttribute("stroke", "var(--grid)"); ln.setAttribute("stroke-width", "1");
+      splane.appendChild(ln);
+    }
+    // axes
+    const xa = document.createElementNS(svgNS, "line");
+    xa.setAttribute("x1", 0); xa.setAttribute("y1", SP_CENTER_Y);
+    xa.setAttribute("x2", SP_SIZE); xa.setAttribute("y2", SP_CENTER_Y);
+    xa.setAttribute("stroke", "var(--axis)"); xa.setAttribute("stroke-width", "1.5");
+    splane.appendChild(xa);
+    const ya = document.createElementNS(svgNS, "line");
+    ya.setAttribute("x1", SP_CENTER_X); ya.setAttribute("y1", 0);
+    ya.setAttribute("x2", SP_CENTER_X); ya.setAttribute("y2", SP_SIZE);
+    ya.setAttribute("stroke", "var(--axis)"); ya.setAttribute("stroke-width", "1.5");
+    splane.appendChild(ya);
+
+    // labels
+    [["σ", SP_SIZE - 12, SP_CENTER_Y - 6], ["jω", SP_CENTER_X + 8, 12]].forEach(([t, x, y]) => {
+      const l = document.createElementNS(svgNS, "text");
+      l.setAttribute("x", x); l.setAttribute("y", y);
+      l.setAttribute("fill", "var(--muted)"); l.setAttribute("font-size", "12");
+      l.textContent = t;
+      splane.appendChild(l);
+    });
+    [-1000, -500, 500, 1000].forEach(v => {
+      if (v <= 0) {
+        const txt = document.createElementNS(svgNS, "text");
+        txt.setAttribute("x", sp_x(v)); txt.setAttribute("y", SP_CENTER_Y + 14);
+        txt.setAttribute("fill", "var(--muted)"); txt.setAttribute("font-size", "10");
+        txt.setAttribute("text-anchor", "middle");
+        txt.textContent = v;
+        splane.appendChild(txt);
+      }
+    });
+    [2000, 1000, -1000, -2000].forEach(v => {
+      const txt = document.createElementNS(svgNS, "text");
+      txt.setAttribute("x", SP_CENTER_X + 6); txt.setAttribute("y", sp_y(v) + 4);
+      txt.setAttribute("fill", "var(--muted)"); txt.setAttribute("font-size", "10");
+      txt.textContent = v;
+      splane.appendChild(txt);
+    });
+
+    // σ visualization (horizontal line from j-axis to pole)
+    const pX = sp_x(-sigma0), pYu = sp_y(omega0), pYl = sp_y(-omega0);
+    const sigLine = document.createElementNS(svgNS, "line");
+    sigLine.setAttribute("x1", SP_CENTER_X); sigLine.setAttribute("y1", pYu);
+    sigLine.setAttribute("x2", pX); sigLine.setAttribute("y2", pYu);
+    sigLine.setAttribute("stroke", "var(--sigma-color)");
+    sigLine.setAttribute("stroke-width", "2.5");
+    sigLine.setAttribute("stroke-dasharray", "4,3");
+    splane.appendChild(sigLine);
+    const sigLab = document.createElementNS(svgNS, "text");
+    sigLab.setAttribute("x", (SP_CENTER_X + pX)/2); sigLab.setAttribute("y", pYu - 6);
+    sigLab.setAttribute("fill", "var(--sigma-color)"); sigLab.setAttribute("font-size", "12");
+    sigLab.setAttribute("font-weight", "600");
+    sigLab.setAttribute("text-anchor", "middle");
+    sigLab.textContent = "σ₀";
+    splane.appendChild(sigLab);
+
+    // ω visualization (vertical from σ-axis to pole)
+    const omLine = document.createElementNS(svgNS, "line");
+    omLine.setAttribute("x1", pX); omLine.setAttribute("y1", SP_CENTER_Y);
+    omLine.setAttribute("x2", pX); omLine.setAttribute("y2", pYu);
+    omLine.setAttribute("stroke", "var(--omega-color)");
+    omLine.setAttribute("stroke-width", "2.5");
+    omLine.setAttribute("stroke-dasharray", "4,3");
+    splane.appendChild(omLine);
+    const omLab = document.createElementNS(svgNS, "text");
+    omLab.setAttribute("x", pX - 8); omLab.setAttribute("y", (SP_CENTER_Y + pYu)/2 + 4);
+    omLab.setAttribute("fill", "var(--omega-color)"); omLab.setAttribute("font-size", "12");
+    omLab.setAttribute("font-weight", "600");
+    omLab.setAttribute("text-anchor", "end");
+    omLab.textContent = "ω₀";
+    splane.appendChild(omLab);
+
+    // Poles ×
+    [pYu, pYl].forEach(y => {
+      const s = 10;
+      const l1 = document.createElementNS(svgNS, "line");
+      l1.setAttribute("x1", pX-s); l1.setAttribute("y1", y-s);
+      l1.setAttribute("x2", pX+s); l1.setAttribute("y2", y+s);
+      l1.setAttribute("stroke", "var(--pole)"); l1.setAttribute("stroke-width", "3.5");
+      l1.setAttribute("stroke-linecap", "round");
+      splane.appendChild(l1);
+      const l2 = document.createElementNS(svgNS, "line");
+      l2.setAttribute("x1", pX-s); l2.setAttribute("y1", y+s);
+      l2.setAttribute("x2", pX+s); l2.setAttribute("y2", y-s);
+      l2.setAttribute("stroke", "var(--pole)"); l2.setAttribute("stroke-width", "3.5");
+      l2.setAttribute("stroke-linecap", "round");
+      splane.appendChild(l2);
+    });
+  }
+
+  // h(t) plot — h(t) = e^(-σ₀ t) cos(ω₀ t) (normalized)
+  const hplot = document.getElementById("hplot");
+  function drawHt() {
+    hplot.innerHTML = "";
+    const W = 400, H = 200, padL = 36, padR = 10, padT = 14, padB = 28;
+    // tMax based on damping: ~5/σ₀ shows full decay
+    const tMax = Math.max(5/sigma0, 0.02); // sec
+    function px(t) { return padL + (t / tMax) * (W - padL - padR); }
+    const N = 401;
+    const points = [];
+    let maxV = 0, minV = 0;
+    for (let i = 0; i < N; i++) {
+      const t = i * tMax / (N-1);
+      const v = Math.exp(-sigma0 * t) * Math.cos(omega0 * t);
+      points.push({t, v});
+      if (v > maxV) maxV = v;
+      if (v < minV) minV = v;
+    }
+    const range = Math.max(maxV - minV, 0.01);
+    function py(v) { return H - padB - ((v - minV) / range) * (H - padT - padB); }
+    // zero line
+    const zline = document.createElementNS(svgNS, "line");
+    zline.setAttribute("x1", padL); zline.setAttribute("y1", py(0));
+    zline.setAttribute("x2", W - padR); zline.setAttribute("y2", py(0));
+    zline.setAttribute("stroke", "var(--axis)"); zline.setAttribute("stroke-width", "1");
+    zline.setAttribute("opacity", "0.5");
+    hplot.appendChild(zline);
+    // x axis (bottom)
+    const xa = document.createElementNS(svgNS, "line");
+    xa.setAttribute("x1", padL); xa.setAttribute("y1", H - padB);
+    xa.setAttribute("x2", W - padR); xa.setAttribute("y2", H - padB);
+    xa.setAttribute("stroke", "var(--axis)"); xa.setAttribute("stroke-width", "1.5");
+    hplot.appendChild(xa);
+    const ya = document.createElementNS(svgNS, "line");
+    ya.setAttribute("x1", padL); ya.setAttribute("y1", padT);
+    ya.setAttribute("x2", padL); ya.setAttribute("y2", H - padB);
+    ya.setAttribute("stroke", "var(--axis)"); ya.setAttribute("stroke-width", "1.5");
+    hplot.appendChild(ya);
+    // x labels
+    [0, 0.25, 0.5, 0.75, 1].forEach(f => {
+      const t = f * tMax;
+      const txt = document.createElementNS(svgNS, "text");
+      txt.setAttribute("x", px(t)); txt.setAttribute("y", H - 8);
+      txt.setAttribute("fill", "var(--muted)"); txt.setAttribute("font-size", "11");
+      txt.setAttribute("text-anchor", "middle");
+      txt.textContent = (t * 1000).toFixed(1) + "ms";
+      hplot.appendChild(txt);
+    });
+    const xlab = document.createElementNS(svgNS, "text");
+    xlab.setAttribute("x", W - 4); xlab.setAttribute("y", H - padB - 6);
+    xlab.setAttribute("fill", "var(--muted)"); xlab.setAttribute("font-size", "11");
+    xlab.setAttribute("text-anchor", "end");
+    xlab.textContent = "t";
+    hplot.appendChild(xlab);
+    const ylab = document.createElementNS(svgNS, "text");
+    ylab.setAttribute("x", padL - 6); ylab.setAttribute("y", padT + 10);
+    ylab.setAttribute("fill", "var(--muted)"); ylab.setAttribute("font-size", "11");
+    ylab.setAttribute("text-anchor", "end");
+    ylab.textContent = "h(t)";
+    hplot.appendChild(ylab);
+    // envelope ±e^(-σ₀ t)
+    const envU = points.map(p => `${px(p.t).toFixed(1)},${py(Math.exp(-sigma0*p.t)).toFixed(1)}`).join(" ");
+    const envL = points.map(p => `${px(p.t).toFixed(1)},${py(-Math.exp(-sigma0*p.t)).toFixed(1)}`).join(" ");
+    const envUEl = document.createElementNS(svgNS, "polyline");
+    envUEl.setAttribute("points", envU);
+    envUEl.setAttribute("fill", "none");
+    envUEl.setAttribute("stroke", "var(--sigma-color)");
+    envUEl.setAttribute("stroke-width", "1.2");
+    envUEl.setAttribute("stroke-dasharray", "3,3");
+    envUEl.setAttribute("opacity", "0.6");
+    hplot.appendChild(envUEl);
+    const envLEl = document.createElementNS(svgNS, "polyline");
+    envLEl.setAttribute("points", envL);
+    envLEl.setAttribute("fill", "none");
+    envLEl.setAttribute("stroke", "var(--sigma-color)");
+    envLEl.setAttribute("stroke-width", "1.2");
+    envLEl.setAttribute("stroke-dasharray", "3,3");
+    envLEl.setAttribute("opacity", "0.6");
+    hplot.appendChild(envLEl);
+    // curve
+    const curve = document.createElementNS(svgNS, "polyline");
+    curve.setAttribute("points", points.map(p => `${px(p.t).toFixed(1)},${py(p.v).toFixed(1)}`).join(" "));
+    curve.setAttribute("fill", "none");
+    curve.setAttribute("stroke", "var(--curve-h)");
+    curve.setAttribute("stroke-width", "2.2");
+    hplot.appendChild(curve);
+  }
+
+  // |H(omega)| plot
+  const Hplot = document.getElementById("Hplot");
+  function drawHw() {
+    Hplot.innerHTML = "";
+    const W = 400, H = 200, padL = 36, padR = 10, padT = 14, padB = 28;
+    const omMax = 4000;
+    function px(om) { return padL + (om + omMax) / (2*omMax) * (W - padL - padR); }
+    // |H(jω)| = 1 / |(jω - p)(jω - p*)| with p = -σ₀ + jω₀
+    // |jω - p|² = σ₀² + (ω - ω₀)²
+    // |jω - p*|² = σ₀² + (ω + ω₀)²
+    const N = 401;
+    const points = [];
+    let maxV = 0;
+    for (let i = 0; i < N; i++) {
+      const om = -omMax + 2*omMax * i / (N-1);
+      const d1 = Math.sqrt(sigma0*sigma0 + (om - omega0)*(om - omega0));
+      const d2 = Math.sqrt(sigma0*sigma0 + (om + omega0)*(om + omega0));
+      const v = 1 / (d1 * d2);
+      points.push({om, v});
+      if (v > maxV) maxV = v;
+    }
+    if (maxV < 1e-10) maxV = 1e-10;
+    function py(v) { return H - padB - (v / maxV) * (H - padT - padB); }
+    // axes
+    const xa = document.createElementNS(svgNS, "line");
+    xa.setAttribute("x1", padL); xa.setAttribute("y1", H - padB);
+    xa.setAttribute("x2", W - padR); xa.setAttribute("y2", H - padB);
+    xa.setAttribute("stroke", "var(--axis)"); xa.setAttribute("stroke-width", "1.5");
+    Hplot.appendChild(xa);
+    const ya = document.createElementNS(svgNS, "line");
+    ya.setAttribute("x1", padL); ya.setAttribute("y1", padT);
+    ya.setAttribute("x2", padL); ya.setAttribute("y2", H - padB);
+    ya.setAttribute("stroke", "var(--axis)"); ya.setAttribute("stroke-width", "1.5");
+    Hplot.appendChild(ya);
+    // x labels
+    [-3000, -1500, 0, 1500, 3000].forEach(t => {
+      const txt = document.createElementNS(svgNS, "text");
+      txt.setAttribute("x", px(t)); txt.setAttribute("y", H - 8);
+      txt.setAttribute("fill", "var(--muted)"); txt.setAttribute("font-size", "11");
+      txt.setAttribute("text-anchor", "middle");
+      txt.textContent = t;
+      Hplot.appendChild(txt);
+    });
+    const xlab = document.createElementNS(svgNS, "text");
+    xlab.setAttribute("x", W - 4); xlab.setAttribute("y", H - padB - 6);
+    xlab.setAttribute("fill", "var(--muted)"); xlab.setAttribute("font-size", "11");
+    xlab.setAttribute("text-anchor", "end");
+    xlab.textContent = "ω";
+    Hplot.appendChild(xlab);
+    const ylab = document.createElementNS(svgNS, "text");
+    ylab.setAttribute("x", padL - 6); ylab.setAttribute("y", padT + 10);
+    ylab.setAttribute("fill", "var(--muted)"); ylab.setAttribute("font-size", "11");
+    ylab.setAttribute("text-anchor", "end");
+    ylab.textContent = "|H(ω)|";
+    Hplot.appendChild(ylab);
+    // peak markers (vertical lines at ±ω₀)
+    [omega0, -omega0].forEach(op => {
+      const ln = document.createElementNS(svgNS, "line");
+      ln.setAttribute("x1", px(op)); ln.setAttribute("y1", padT);
+      ln.setAttribute("x2", px(op)); ln.setAttribute("y2", H - padB);
+      ln.setAttribute("stroke", "var(--omega-color)");
+      ln.setAttribute("stroke-width", "1");
+      ln.setAttribute("stroke-dasharray", "3,3");
+      ln.setAttribute("opacity", "0.5");
+      Hplot.appendChild(ln);
+    });
+    // curve
+    const curve = document.createElementNS(svgNS, "polyline");
+    curve.setAttribute("points", points.map(p => `${px(p.om).toFixed(1)},${py(p.v).toFixed(1)}`).join(" "));
+    curve.setAttribute("fill", "none");
+    curve.setAttribute("stroke", "var(--curve-H)");
+    curve.setAttribute("stroke-width", "2.2");
+    Hplot.appendChild(curve);
+  }
+
+  function update() {
+    drawSplane();
+    drawHt();
+    drawHw();
+    sigmaVal.textContent = sigma0.toFixed(0);
+    omegaVal.textContent = omega0.toFixed(0);
+    document.getElementById("pole-info").textContent = `-${sigma0} ± j${omega0}`;
+    document.getElementById("tau-info").textContent = (1000/sigma0).toFixed(2) + " ms";
+    document.getElementById("period-info").textContent = (1000 * 2 * Math.PI / omega0).toFixed(2) + " ms";
+    document.getElementById("q-info").textContent = (omega0 / (2 * sigma0)).toFixed(2);
+  }
+
+  sigmaSlider.addEventListener("input", () => {
+    sigma0 = parseFloat(sigmaSlider.value);
+    update();
+  });
+  omegaSlider.addEventListener("input", () => {
+    omega0 = parseFloat(omegaSlider.value);
+    update();
+  });
+
+  // Presets
+  document.querySelectorAll(".preset-row button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      sigma0 = parseFloat(btn.dataset.s);
+      omega0 = parseFloat(btn.dataset.o);
+      sigmaSlider.value = sigma0;
+      omegaSlider.value = omega0;
+      update();
+    });
+  });
+
+  update();
+})();
+</script>
+</body>
+</html>

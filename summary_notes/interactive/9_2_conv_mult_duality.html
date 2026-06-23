@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convolution ↔ Multiplication — Interactive</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --accent: #0066cc;
+    --input: #d94e6e;
+    --filter: #2a8f3d;
+    --output: #a26bd1;
+    --axis: #888888;
+    --grid: #e6e6e6;
+    --border: #d8d8d8;
+    --shadow: rgba(0, 0, 0, 0.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --accent: #4cc2ff;
+      --input: #ff7894;
+      --filter: #5fd17a;
+      --output: #c89cf5;
+      --axis: #6a6a6a;
+      --grid: #2a2e36;
+      --border: #2a2e36;
+      --shadow: rgba(0, 0, 0, 0.3);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.5;
+  }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; font-weight: 700; }
+  .sub { color: var(--muted); font-size: 0.875rem; margin-bottom: 20px; }
+  code {
+    font-family: "JetBrains Mono", "SF Mono", "Consolas", monospace;
+    background: var(--grid);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 0.9em;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    box-shadow: 0 1px 3px var(--shadow);
+  }
+  .panel h2 { font-size: 1rem; margin: 0 0 12px; color: var(--accent); }
+  svg { display: block; width: 100%; height: auto; }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .grid-line { stroke: var(--grid); stroke-width: 0.5; }
+  .input-line { fill: none; stroke: var(--input); stroke-width: 2; }
+  .input-fill { fill: var(--input); opacity: 0.15; }
+  .filter-line { fill: none; stroke: var(--filter); stroke-width: 2; }
+  .filter-fill { fill: var(--filter); opacity: 0.15; }
+  .output-line { fill: none; stroke: var(--output); stroke-width: 2.5; }
+  .output-fill { fill: var(--output); opacity: 0.3; }
+  .ref-line { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3,3; opacity: 0.5; }
+  .label { font-size: 12px; fill: var(--text); }
+  .axis-label { font-size: 11px; fill: var(--muted); }
+  .control { margin-bottom: 14px; }
+  .control label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: 0.9rem;
+  }
+  .value {
+    font-family: "JetBrains Mono", monospace;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .stat {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px dashed var(--border);
+    font-size: 0.9rem;
+  }
+  .stat:last-child { border-bottom: none; }
+  .stat-key { color: var(--muted); }
+  .stat-val { font-family: "JetBrains Mono", monospace; color: var(--text); }
+  .formula {
+    background: var(--grid);
+    padding: 10px 12px;
+    border-radius: 6px;
+    margin: 10px 0;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.85rem;
+    overflow-x: auto;
+  }
+  .key { color: var(--input); font-weight: 700; }
+  .note {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-left: 3px solid var(--accent);
+    background: var(--grid);
+    border-radius: 4px;
+  }
+  .legend {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 4px;
+    vertical-align: middle;
+    border-radius: 2px;
+  }
+</style>
+</head>
+<body>
+  <h1>Convolution ↔ Multiplication (Frequency-Domain Approach)</h1>
+  <div class="sub">
+    출처: <code>9주차_2교시_정리노트.md</code> §7 ·
+    <span class="key">x(t)*h(t) ↔ X(ω)·H(ω)</span> — 시간 영역 콘볼루션은 어렵지만 주파수 영역 곱하기는 그림 한 번이면 끝.
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>주파수 영역 — X(ω) × H(ω) = Y(ω)</h2>
+      <svg id="plot" viewBox="0 0 600 360" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="legend">
+        <span class="swatch" style="background: var(--input);"></span>입력 X(ω) (삼각, peak A)
+        &nbsp;&nbsp;
+        <span class="swatch" style="background: var(--filter);"></span>필터 H(ω) (LPF rect, cutoff ω_c)
+        &nbsp;&nbsp;
+        <span class="swatch" style="background: var(--output);"></span>출력 Y(ω) = X·H
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>제어 &amp; 상태</h2>
+
+      <div class="control">
+        <label>입력 대역폭 <code>2πB</code> (삼각 폭) <span class="value" id="Bv">8.0</span></label>
+        <input type="range" id="B" min="2" max="14" step="0.5" value="8">
+      </div>
+
+      <div class="control">
+        <label>필터 cutoff <code>ω_c</code> <span class="value" id="wcv">5.0</span></label>
+        <input type="range" id="wc" min="0.5" max="14" step="0.1" value="5">
+      </div>
+
+      <div class="control">
+        <label>필터 이득 <code>H₀</code> <span class="value" id="h0v">1.0</span></label>
+        <input type="range" id="h0" min="0.1" max="2" step="0.05" value="1">
+      </div>
+
+      <div class="stat"><span class="stat-key">통과 영역</span><span class="stat-val" id="passband">…</span></div>
+      <div class="stat"><span class="stat-key">출력 peak |Y(0)|</span><span class="stat-val" id="ypeak">…</span></div>
+      <div class="stat"><span class="stat-key">잘려나간 비율</span><span class="stat-val" id="cutFrac">…</span></div>
+
+      <div class="formula">
+        Y(ω) = X(ω) · H(ω)<br>
+        y(t) = F⁻¹{Y(ω)} = x(t) <span class="key">*</span> h(t)
+      </div>
+
+      <div class="note">
+        ★★★ 슬라이드 p.30 메시지: <b>"multiplication is much easier than convolution"</b>.
+        시간 영역에서 직접 콘볼루션하면 복잡한 적분이 필요하지만, 주파수 영역에서는 두 그래프의
+        <b>곱하기 한 번</b>으로 출력 스펙트럼이 나온다. ω_c를 줄여 LPF를 좁히면 출력에서 고주파가
+        잘려나가는 모습이 보인다.
+      </div>
+    </div>
+  </div>
+
+<script>
+(function() {
+  const svg = document.getElementById('plot');
+  const BIn = document.getElementById('B');
+  const wcIn = document.getElementById('wc');
+  const h0In = document.getElementById('h0');
+  const Bv = document.getElementById('Bv');
+  const wcv = document.getElementById('wcv');
+  const h0v = document.getElementById('h0v');
+  const passband = document.getElementById('passband');
+  const ypeak = document.getElementById('ypeak');
+  const cutFrac = document.getElementById('cutFrac');
+
+  const W = 600, H = 360;
+  const PAD_L = 50, PAD_R = 20, PAD_T = 30, PAD_B = 40;
+  const PW = W - PAD_L - PAD_R;
+  const PH = H - PAD_T - PAD_B;
+  const OMEGA_MAX = 16;
+
+  function ns(tag, attrs, parent) {
+    const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function clear() { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+
+  function omegaToX(omega) {
+    return PAD_L + (omega + OMEGA_MAX) / (2 * OMEGA_MAX) * PW;
+  }
+  // Magnitude scale: 0 at bottom, 2.0 at top (to allow filter gain up to 2)
+  function magToY(m) {
+    const maxM = 2.1;
+    return PAD_T + PH - (m / maxM) * PH;
+  }
+
+  function X(omega, B) {
+    // Triangle X(ω) = A(1 - |ω|/2πB), peak A=1 at ω=0, support [-2πB, 2πB]
+    const support = B;
+    if (Math.abs(omega) >= support) return 0;
+    return 1 - Math.abs(omega) / support;
+  }
+  function Hfilt(omega, wc, h0) {
+    return Math.abs(omega) <= wc ? h0 : 0;
+  }
+  function Y(omega, B, wc, h0) {
+    return X(omega, B) * Hfilt(omega, wc, h0);
+  }
+
+  function drawCurve(fn, B, wc, h0, lineClass, fillClass) {
+    // Sample at high resolution; detect discontinuities by chunking around critical points
+    const N = 400;
+    const pts = [];
+    for (let i = 0; i <= N; i++) {
+      const omega = -OMEGA_MAX + (2 * OMEGA_MAX * i / N);
+      pts.push([omega, fn(omega, B, wc, h0)]);
+    }
+    // Fill polygon
+    const baseY = magToY(0);
+    let fillD = '';
+    let inSegment = false;
+    pts.forEach((p, i) => {
+      const x = omegaToX(p[0]);
+      const y = magToY(p[1]);
+      if (p[1] > 0.001) {
+        if (!inSegment) {
+          if (fillD) fillD += 'Z ';
+          fillD += 'M' + x.toFixed(2) + ',' + baseY.toFixed(2) + 'L' + x.toFixed(2) + ',' + y.toFixed(2);
+          inSegment = true;
+        } else {
+          fillD += 'L' + x.toFixed(2) + ',' + y.toFixed(2);
+        }
+      } else if (inSegment) {
+        fillD += 'L' + x.toFixed(2) + ',' + baseY.toFixed(2);
+        inSegment = false;
+      }
+    });
+    if (inSegment) fillD += 'L' + omegaToX(pts[pts.length - 1][0]).toFixed(2) + ',' + baseY.toFixed(2) + 'Z';
+    if (fillD) ns('path', { d: fillD, class: fillClass }, svg);
+
+    // Line
+    let lineD = '';
+    let started = false;
+    pts.forEach(p => {
+      const x = omegaToX(p[0]);
+      const y = magToY(p[1]);
+      if (p[1] > 0.001) {
+        if (!started) {
+          lineD += 'M';
+          started = true;
+        } else {
+          lineD += 'L';
+        }
+        lineD += x.toFixed(2) + ',' + y.toFixed(2);
+      } else if (started) {
+        lineD += 'L' + x.toFixed(2) + ',' + magToY(0).toFixed(2);
+        started = false;
+      }
+    });
+    if (lineD) ns('path', { d: lineD, class: lineClass }, svg);
+  }
+
+  function draw() {
+    const B = parseFloat(BIn.value);
+    const wc = parseFloat(wcIn.value);
+    const h0 = parseFloat(h0In.value);
+    clear();
+
+    // Background frame
+    ns('rect', { x: PAD_L, y: PAD_T, width: PW, height: PH, fill: 'var(--bg)', stroke: 'var(--border)', 'stroke-width': '0.5' }, svg);
+
+    // Grid lines & ticks
+    for (let w = -OMEGA_MAX; w <= OMEGA_MAX; w += 2) {
+      const x = omegaToX(w);
+      ns('line', { x1: x, y1: PAD_T, x2: x, y2: PAD_T + PH, class: 'grid-line' }, svg);
+    }
+    for (let m = 0.5; m <= 2; m += 0.5) {
+      ns('line', { x1: PAD_L, y1: magToY(m), x2: W - PAD_R, y2: magToY(m), class: 'grid-line' }, svg);
+    }
+
+    // X axis (zero)
+    ns('line', { x1: PAD_L, y1: PAD_T + PH, x2: W - PAD_R, y2: PAD_T + PH, class: 'axis-line' }, svg);
+    ns('line', { x1: omegaToX(0), y1: PAD_T, x2: omegaToX(0), y2: PAD_T + PH, class: 'axis-line' }, svg);
+
+    // Curves (filter first, then input, output on top)
+    drawCurve(Hfilt, B, wc, h0, 'filter-line', 'filter-fill');
+    drawCurve(X, B, wc, h0, 'input-line', 'input-fill');
+    drawCurve(Y, B, wc, h0, 'output-line', 'output-fill');
+
+    // Cutoff markers (vertical)
+    ns('line', { x1: omegaToX(wc), y1: PAD_T, x2: omegaToX(wc), y2: PAD_T + PH, class: 'ref-line' }, svg);
+    ns('line', { x1: omegaToX(-wc), y1: PAD_T, x2: omegaToX(-wc), y2: PAD_T + PH, class: 'ref-line' }, svg);
+    ns('text', { x: omegaToX(wc), y: PAD_T - 8, class: 'label', 'text-anchor': 'middle', fill: 'var(--filter)' }, svg).textContent = '+ω_c';
+    ns('text', { x: omegaToX(-wc), y: PAD_T - 8, class: 'label', 'text-anchor': 'middle', fill: 'var(--filter)' }, svg).textContent = '-ω_c';
+
+    // Tick labels
+    [-OMEGA_MAX, -B, -wc, 0, wc, B, OMEGA_MAX].forEach(t => {
+      if (Math.abs(t) > OMEGA_MAX + 0.01) return;
+      const x = omegaToX(t);
+      ns('line', { x1: x, y1: PAD_T + PH, x2: x, y2: PAD_T + PH + 4, class: 'axis-line' }, svg);
+      const txt = Math.abs(t) < 0.05 ? '0' : (t > 0 ? '+' : '') + t.toFixed(1);
+      ns('text', { x: x, y: PAD_T + PH + 16, class: 'axis-label', 'text-anchor': 'middle' }, svg).textContent = txt;
+    });
+
+    // Y-axis labels
+    [0, 0.5, 1, 1.5, 2].forEach(m => {
+      ns('text', { x: PAD_L - 6, y: magToY(m) + 4, class: 'axis-label', 'text-anchor': 'end' }, svg).textContent = m.toFixed(1);
+    });
+    ns('text', { x: omegaToX(0), y: H - 8, class: 'axis-label', 'text-anchor': 'middle' }, svg).textContent = 'ω (rad/s)';
+
+    // Update HUD
+    Bv.textContent = B.toFixed(1);
+    wcv.textContent = wc.toFixed(1);
+    h0v.textContent = h0.toFixed(2);
+    passband.textContent = '[-' + wc.toFixed(1) + ', +' + wc.toFixed(1) + ']';
+    ypeak.textContent = (Y(0, B, wc, h0)).toFixed(3);
+
+    // Cut fraction (numerical integration of X minus Y over X)
+    let totX = 0, totY = 0;
+    const N = 600;
+    for (let i = 0; i < N; i++) {
+      const omega = -B + (2 * B * i / N);
+      const dx = 2 * B / N;
+      totX += X(omega, B) * dx;
+      totY += Y(omega, B, wc, h0) * dx;
+    }
+    const frac = totX > 0 ? 1 - totY / (totX * h0) : 0;
+    cutFrac.textContent = (frac * 100).toFixed(1) + '%';
+  }
+
+  BIn.addEventListener('input', draw);
+  wcIn.addEventListener('input', draw);
+  h0In.addEventListener('input', draw);
+  draw();
+})();
+</script>
+</body>
+</html>

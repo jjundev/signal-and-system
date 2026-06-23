@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aperiodic ↔ Periodic — 양방향 변환</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --panel: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6a6a6a;
+    --border: #e2e2e2;
+    --accent: #0066cc;
+    --aper: #cf3a3a;
+    --per: #2a6fdb;
+    --copy: #2a6fdb;
+    --highlight: #ff8800;
+    --axis: #888;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --panel: #181b22;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --border: #2a2e36;
+      --accent: #4cc2ff;
+      --aper: #ff6b6b;
+      --per: #6fb1ff;
+      --copy: #6fb1ff;
+      --highlight: #ffb547;
+      --axis: #6a7180;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: "Pretendard", -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { padding: 24px; max-width: 1280px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 700; }
+  .sub { color: var(--muted); margin-bottom: 18px; font-size: 13px; }
+  .sub code { background: var(--panel); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); }
+  .layout { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px;
+  }
+  .panel h2 {
+    margin: 0 0 8px; font-size: 14px; font-weight: 600;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .panel h2 .badge {
+    font-size: 11px; padding: 1px 6px; border-radius: 3px;
+    background: var(--aper); color: white;
+  }
+  .panel h2 .badge.per { background: var(--per); }
+  svg { display: block; width: 100%; height: auto; }
+  .control-row {
+    display: flex; align-items: center; gap: 10px;
+    margin: 10px 0; font-size: 13px;
+  }
+  .control-row label { flex: 0 0 110px; color: var(--muted); }
+  .control-row input[type=range] { flex: 1; }
+  .control-row .val {
+    flex: 0 0 80px; text-align: right;
+    font-variant-numeric: tabular-nums; font-weight: 600;
+  }
+  .control-row select {
+    flex: 1; padding: 4px 8px; border-radius: 5px;
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); font: inherit;
+  }
+  .formula {
+    font-family: "Consolas", "Menlo", monospace;
+    background: var(--bg); padding: 8px 10px;
+    border-radius: 6px; border: 1px solid var(--border);
+    font-size: 12.5px; margin: 8px 0; line-height: 1.5;
+  }
+  .status-card {
+    margin-top: 12px; padding: 12px;
+    border-radius: 8px; border: 1px solid var(--border);
+    font-size: 13px; line-height: 1.6;
+  }
+  .status-card .row {
+    display: flex; justify-content: space-between;
+    align-items: baseline; margin: 2px 0;
+  }
+  .status-card .row .label { color: var(--muted); }
+  .status-card .row .num {
+    font-variant-numeric: tabular-nums; font-weight: 700;
+  }
+  .status-card .verdict {
+    margin-top: 8px; padding: 6px 8px;
+    border-radius: 5px; text-align: center; font-weight: 700;
+  }
+  .status-card .verdict.ok {
+    background: rgba(255, 136, 0, 0.2); color: var(--highlight);
+  }
+  .preset {
+    display: inline-block; padding: 4px 10px;
+    margin: 2px; border-radius: 5px;
+    background: var(--bg); border: 1px solid var(--border);
+    cursor: pointer; font-size: 12px;
+  }
+  .preset:hover { background: var(--accent); color: white; border-color: var(--accent); }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .axis-label { font-size: 11px; fill: var(--muted); }
+  text { fill: var(--text); font-family: inherit; }
+</style>
+</head>
+<body>
+  <h1>Aperiodic ↔ Periodic — 양방향 관계 (T → ∞ 한계)</h1>
+  <div class="sub">
+    출처: <code>8주차_1교시_정리노트.md</code> §4 · 슬라이드 p.8 · lim_{T→∞} x_T(t) = x(t)
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="panel" style="margin-bottom: 12px;">
+        <h2><span class="badge">비주기</span> x(t) — 원본 비주기 신호</h2>
+        <svg id="aperSvg" viewBox="0 0 720 170" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <div class="panel">
+        <h2><span class="badge per">주기</span> xₜ(t) = Σ x(t − nT) — 주기 T로 반복</h2>
+        <svg id="perSvg" viewBox="0 0 720 220" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>제어 &amp; 상태</h2>
+
+      <div class="control-row">
+        <label>신호 모양</label>
+        <select id="shape">
+          <option value="rect">사각 펄스 Π(t)</option>
+          <option value="tri">삼각 펄스</option>
+          <option value="exp">단방 지수 e^(-2|t|)</option>
+        </select>
+        <span class="val"></span>
+      </div>
+
+      <div class="control-row">
+        <label>주기 T</label>
+        <input id="T" type="range" min="1.5" max="20" step="0.2" value="3">
+        <span class="val" id="Tval"></span>
+      </div>
+
+      <div style="margin: 8px 0;">
+        <strong style="font-size: 12px; color: var(--muted);">T 프리셋:</strong><br>
+        <span class="preset" data-t="1.5">T = 1.5</span>
+        <span class="preset" data-t="3">T = 3</span>
+        <span class="preset" data-t="8">T = 8</span>
+        <span class="preset" data-t="20">T → ∞ (≈20)</span>
+      </div>
+
+      <div class="status-card" id="status"></div>
+
+      <div class="formula">
+        xₜ(t) = Σ_{n=-∞}^{∞} x(t − nT)<br><br>
+        T 작음 → 카피들 가까이 (조밀)<br>
+        T 큼 → 카피들 멀리 (듬성)<br>
+        T → ∞ ⇒ xₜ(t) → x(t)
+      </div>
+
+      <div style="margin-top: 12px; font-size: 12.5px; color: var(--muted); line-height: 1.6;">
+        <strong>관찰 포인트</strong><br>
+        ① ★ 비주기 → 주기: 신호 모양 그대로 매 T초 반복.<br>
+        ② T가 작을수록 카피들이 가까워져 펄스들이 거의 붙어 보임.<br>
+        ③ T가 커지면 가운데 0번 카피만 남고 나머지는 화면 밖으로.<br>
+        ④ T → ∞에서 xₜ(t)와 x(t)가 같아짐 — <em>FT 유도의 출발점</em>.
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function() {
+    const aperSvg = document.getElementById('aperSvg');
+    const perSvg = document.getElementById('perSvg');
+    const Tel = document.getElementById('T');
+    const shapeEl = document.getElementById('shape');
+    const Tval = document.getElementById('Tval');
+    const status = document.getElementById('status');
+
+    const W = 720;
+    const padL = 50, padR = 20, padT = 18, padB = 30;
+    const aperH = 170, perH = 220;
+    const tMin = -10, tMax = 10;
+    const yMin = -0.2, yMax = 1.2;
+
+    function tToX(t) { return padL + (t - tMin) / (tMax - tMin) * (W - padL - padR); }
+    function yToY(y, panelH) {
+      const plotH = panelH - padT - padB;
+      const y0 = padT + plotH * (yMax / (yMax - yMin));
+      return y0 - y * plotH / (yMax - yMin);
+    }
+
+    // Shape functions: x(t) for one period; centered around t=0
+    function shapeFn(t, shape) {
+      if (shape === 'rect') {
+        return Math.abs(t) <= 0.5 ? 1 : 0;
+      }
+      if (shape === 'tri') {
+        const v = 1 - Math.abs(t);
+        return v > 0 ? v : 0;
+      }
+      if (shape === 'exp') {
+        // Asymptotically time-limited
+        return Math.exp(-2 * Math.abs(t));
+      }
+      return 0;
+    }
+
+    function setupAxis(svg, panelH) {
+      const y0 = yToY(0, panelH);
+      const ax = document.createElementNS('http://www.w3.org/2000/svg','line');
+      ax.setAttribute('x1', padL); ax.setAttribute('x2', W - padR);
+      ax.setAttribute('y1', y0); ax.setAttribute('y2', y0);
+      ax.setAttribute('class', 'axis-line');
+      svg.appendChild(ax);
+      for (let t = -10; t <= 10; t += 2) {
+        const xv = tToX(t);
+        const tk = document.createElementNS('http://www.w3.org/2000/svg','line');
+        tk.setAttribute('x1', xv); tk.setAttribute('x2', xv);
+        tk.setAttribute('y1', y0 - 3); tk.setAttribute('y2', y0 + 3);
+        tk.setAttribute('class', 'axis-line');
+        svg.appendChild(tk);
+        if (t !== 0) {
+          const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+          lbl.setAttribute('x', xv); lbl.setAttribute('y', y0 + 14);
+          lbl.setAttribute('class', 'axis-label');
+          lbl.setAttribute('text-anchor', 'middle');
+          lbl.textContent = t;
+          svg.appendChild(lbl);
+        }
+      }
+      const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+      lbl.setAttribute('x', W - padR); lbl.setAttribute('y', y0 + 24);
+      lbl.setAttribute('class', 'axis-label');
+      lbl.setAttribute('text-anchor', 'end');
+      lbl.textContent = 't';
+      svg.appendChild(lbl);
+    }
+
+    function drawCurve(svg, fn, color, width, panelH, dashed) {
+      const N = 600;
+      const pts = [];
+      for (let i = 0; i < N; i++) {
+        const t = tMin + (tMax - tMin) * i / (N - 1);
+        pts.push(tToX(t) + ',' + yToY(fn(t), panelH));
+      }
+      const p = document.createElementNS('http://www.w3.org/2000/svg','polyline');
+      p.setAttribute('points', pts.join(' '));
+      p.setAttribute('fill', 'none');
+      p.setAttribute('stroke', color);
+      p.setAttribute('stroke-width', width);
+      if (dashed) p.setAttribute('stroke-dasharray', '4 3');
+      svg.appendChild(p);
+    }
+
+    function render() {
+      const T = parseFloat(Tel.value);
+      const shape = shapeEl.value;
+      Tval.textContent = T.toFixed(2);
+
+      // ===== APER =====
+      while (aperSvg.firstChild) aperSvg.removeChild(aperSvg.firstChild);
+      setupAxis(aperSvg, aperH);
+      drawCurve(aperSvg, t => shapeFn(t, shape), 'var(--aper)', '2.2', aperH, false);
+
+      // ===== PER =====
+      while (perSvg.firstChild) perSvg.removeChild(perSvg.firstChild);
+      setupAxis(perSvg, perH);
+
+      // sum of shifted copies
+      const halfN = Math.ceil(10 / T) + 1;
+      const periodicFn = (t) => {
+        let s = 0;
+        for (let n = -halfN; n <= halfN; n++) {
+          s += shapeFn(t - n*T, shape);
+        }
+        return s;
+      };
+
+      // Individual copies (light)
+      for (let n = -halfN; n <= halfN; n++) {
+        if (Math.abs(n) > 10) continue;
+        if (n === 0) continue;
+        drawCurve(perSvg, t => shapeFn(t - n*T, shape), 'var(--copy)', '1.2', perH, true);
+      }
+      // n=0 copy emphasized
+      drawCurve(perSvg, t => shapeFn(t, shape), 'var(--aper)', '1.8', perH, true);
+
+      // Periodic sum
+      drawCurve(perSvg, periodicFn, 'var(--per)', '2.5', perH, false);
+
+      // Period markers (vertical lines at ±T/2 around origin)
+      const yTop = yToY(yMax * 0.95, perH);
+      const yBot = yToY(0, perH);
+      [-T/2, T/2].forEach(v => {
+        if (v < tMin || v > tMax) return;
+        const xv = tToX(v);
+        const ln = document.createElementNS('http://www.w3.org/2000/svg','line');
+        ln.setAttribute('x1', xv); ln.setAttribute('x2', xv);
+        ln.setAttribute('y1', yTop); ln.setAttribute('y2', yBot);
+        ln.setAttribute('stroke', 'var(--highlight)');
+        ln.setAttribute('stroke-width', '1.2');
+        ln.setAttribute('stroke-dasharray', '3 3');
+        ln.setAttribute('opacity', '0.7');
+        perSvg.appendChild(ln);
+      });
+      // T label
+      if (T < 12) {
+        const x1 = tToX(-T/2), x2 = tToX(T/2);
+        const yArr = yTop + 6;
+        const ln = document.createElementNS('http://www.w3.org/2000/svg','line');
+        ln.setAttribute('x1', x1); ln.setAttribute('x2', x2);
+        ln.setAttribute('y1', yArr); ln.setAttribute('y2', yArr);
+        ln.setAttribute('stroke', 'var(--highlight)');
+        ln.setAttribute('stroke-width', '1.5');
+        perSvg.appendChild(ln);
+        const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+        lbl.setAttribute('x', (x1+x2)/2); lbl.setAttribute('y', yArr - 4);
+        lbl.setAttribute('class', 'axis-label');
+        lbl.setAttribute('fill', 'var(--highlight)');
+        lbl.setAttribute('text-anchor', 'middle');
+        lbl.textContent = `T = ${T.toFixed(2)}`;
+        perSvg.appendChild(lbl);
+      }
+
+      // ===== STATUS =====
+      let h = '';
+      const shapeNames = { rect: '사각 펄스 Π(t)', tri: '삼각 펄스', exp: '단방 지수 e^(-2|t|)' };
+      h += `<div class="row"><span class="label">신호 모양</span><span class="num">${shapeNames[shape]}</span></div>`;
+      h += `<div class="row"><span class="label">주기 T</span><span class="num">${T.toFixed(2)}</span></div>`;
+      h += `<div class="row"><span class="label">f₀ = 1/T</span><span class="num">${(1/T).toFixed(4)}</span></div>`;
+      // Count copies visible
+      let copies = 0;
+      for (let n = -halfN; n <= halfN; n++) {
+        if (n*T - 1 < tMax && n*T + 1 > tMin) copies++;
+      }
+      h += `<div class="row"><span class="label">표시 영역 내 카피 수</span><span class="num">${copies}</span></div>`;
+      if (T >= 16) {
+        h += `<div class="verdict ok">★ T → ∞ 근사 — xₜ(t) ≈ x(t)</div>`;
+      } else if (T <= 2) {
+        h += `<div class="verdict ok" style="background: rgba(106, 177, 255, 0.2); color: var(--per);">카피들이 겹치기 시작 — 주기적 특성 뚜렷</div>`;
+      }
+      status.innerHTML = h;
+    }
+
+    Tel.addEventListener('input', render);
+    shapeEl.addEventListener('change', render);
+    document.querySelectorAll('.preset').forEach(btn => {
+      btn.addEventListener('click', e => {
+        Tel.value = e.currentTarget.getAttribute('data-t');
+        render();
+      });
+    });
+    render();
+  })();
+  </script>
+</body>
+</html>
